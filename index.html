@@ -328,7 +328,7 @@ SliderTickRate:1
 
 [HitObjects]
 256,192,24202,1,0,0:0:0:0:
-`,ko=new gr,Bi=new yr;window.osuStars=(n,e)=>{if(!n.length)return 0;let r=ko.decodeFromString(Eo),s=r.hitObjects[0];r.hitObjects.length=0;for(let i of n){let o=s.clone();o.startX=Math.round(i.x/2*53),o.startY=Math.round(i.y/2*53),o.startTime=i.t/e,r.hitObjects.push(o)}return Bi.createDifficultyCalculator(r).calculateWithMods(Bi.createModCombination("RX")).starRating};})();
+`,ko=new gr,Bi=new yr;window.osuStars=(n,e)=>{if(!n.length)return 0;let r=ko.decodeFromString(Eo),s=r.hitObjects[0],h=null;for(let i of [...n].sort((p,q)=>p.t-q.t)){if(h){if(Math.hypot(i.x-h.x,i.y-h.y)<1.25)continue;let o=s.clone();o.startX=Math.round(h.x/2*100),o.startY=Math.round(h.y/2*100),o.startTime=h.t/e,r.hitObjects.push(o)}h=i}return Bi.createDifficultyCalculator(r).calculateWithMods(Bi.createModCombination("RX")).starRating};})();
 </script>
 <script>
 (()=>{
@@ -588,8 +588,8 @@ const DIP=new Map(),DI=new Map();
 function diffInfo(m){
  let p=DIP.get(m.id);
  if(!p){p=Promise.resolve(rawNotes(m)).then(n=>{
-  const stars=n.length?rate(n,1):0,store=load('rhythiaTiers6');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
-  if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers6',store)}}
+  const stars=n.length?rate(n,1):0,store=load('rhythiaTiers7');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
+  if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers7',store)}}
   // Recalculate RP saved under earlier star ratings.
   const r=load('rhythiaRP4b'),h=load('rhythiaScores');
   if(n.length&&(m.id in r||m.id in load('rhythiaRP3b'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4b',r);showRP()}
@@ -597,7 +597,7 @@ function diffInfo(m){
  return p;
 }
 let rsT=0;const resortSoon=()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(S.sort==='difficulty'||S.sort==='stars')render()},60)};
-const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhythiaTiers6')[m.id]||null;
+const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhythiaTiers7')[m.id]||null;
 
 /* ---------- ranked status (admin panel can override) ---------- */
 const isRanked=m=>{const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
