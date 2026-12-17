@@ -758,6 +758,38 @@ header #search::placeholder{color:#929298}
 }
 
 </style>
+
+<style>
+/* cursor above pause */
+#mc{z-index:2147483647!important}
+/* list layout + scrolling */
+@media(min-width:901px){main{grid-template-rows:minmax(0,1fr)!important;min-height:0!important}
+#browser{height:100%!important;min-height:0!important;overflow-y:auto!important}}
+#list.rows{display:flex!important;flex-direction:column!important}
+#startTag:not([hidden]){display:block!important;color:#fff;margin:6px auto;flex:none}
+/* top bar */
+#menu header{width:min(1800px,70vw)!important;min-width:min(900px,96vw);margin:8px auto 0!important;background:#121214e6!important;border:1px solid #ffffff14!important;border-radius:10px!important;padding:8px 14px!important;gap:8px;align-items:center}
+#profileBtn{margin-right:auto!important;display:grid;grid-template-columns:40px auto;column-gap:12px;text-align:left}
+#profileBtn:before{content:"";grid-row:span 2;width:40px;height:40px;border-radius:50%;background:#bbb}
+#colTab,#allTab{font-size:18px!important;font-weight:800;padding:8px 18px!important;background:#181818!important;border:0!important;border-bottom:3px solid transparent!important}
+#allTab.on,#colTab.on{border-bottom-color:#fff!important}
+/* settings and profile panels */
+#settings,#profileModal .pmodal{position:fixed!important;left:max(12px,15.5vw)!important;right:auto!important;top:4vh!important;bottom:4vh!important;height:auto!important;max-height:none!important;width:max(360px,26vw)!important;max-width:calc(100vw - 24px)!important;border-radius:14px}
+#settings{background:#0d0d0f!important;border:2px solid #ffffff1f!important;padding:14px!important}
+@media(min-width:901px){#settingsPreview{position:fixed!important;left:43vw!important;right:auto!important;width:41vw!important;top:22vh!important;bottom:auto!important;height:auto!important}}
+.stiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stiles[hidden],.sback[hidden]{display:none}
+.stiles h3{grid-column:1/-1;margin:10px 0 0;padding-bottom:6px;border-bottom:2px solid #ffffff22}
+.stile{display:flex;align-items:center;gap:12px;padding:12px!important;background:#151517!important;text-align:left}
+.stile i{font-style:normal;font-size:22px;width:40px;height:40px;display:grid;place-items:center;background:#25213d;color:#bcb4ef;border-radius:6px}.stile b{flex:1}
+.sback{margin:8px 0}
+#profileModal .pmodal{display:flex!important;flex-direction:column;background:none!important;border:0!important;padding:0!important}
+#profileModal .phead,#profileModal .pbody{background:#0d0d0f!important;border:2px solid #ffffff1f!important;border-radius:14px!important}
+#profileModal .pbody{overflow:auto!important;min-height:0;padding:16px!important}
+#profileModal .pstats,#profileModal .pavatar+*+*+*{margin-bottom:8px}
+#pRank{display:grid;gap:10px;justify-items:center;border:2px solid #7a4a2c;border-radius:12px;padding:16px;margin-bottom:12px;flex:none}
+#pRank>b{color:#d9783f;font-size:20px}#pRank div{position:relative;width:70%;height:24px;border:2px solid #ffffff22;border-radius:8px;overflow:hidden;text-align:center;font-size:12px}
+#pRank i{position:absolute;inset:0 auto 0 0;background:#5a3520}#pRank span{position:relative}#pRank button{width:100%;padding:10px}
+</style>
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
@@ -1953,6 +1985,8 @@ function allSavedScores(){
 }
 function renderProfile(){
  const name=$('who').textContent.trim()||'Player',scores=allSavedScores();
+ {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<b></b><div><i></i><span></span></div><button type="button">Refresh</button>';c.querySelector('button').onclick=renderProfile;document.querySelector('#profileModal .pbody').prepend(c)}
+ const rp=Number(($('total').textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));c.querySelector('b').textContent=rp>=5000?'Master':rp>=3000?'Candidate Master':'Road to Master';c.querySelector('i').style.width=Math.min(100,rp/50)+'%';c.querySelector('span').textContent=rp.toLocaleString()+' / 5,000 RP • Master'}
  $('pName').textContent=name;$('pAvatar').textContent=name[0].toUpperCase();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
  const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;$('pBestAcc').textContent=scores.length?bestAcc.toFixed(2)+'%':'—';
  const rank={SS:7,S:6,A:5,B:4,C:3,D:2,F:1};const best=scores.reduce((a,p)=>(rank[p.grade||gradeOf(Number(p.acc)||0)]||0)>(rank[a?.grade||'']||0)?p:a,null);
@@ -2068,7 +2102,7 @@ syncMods();syncMirror();
 $('mGhost').onclick=()=>{S.modGhost=!S.modGhost;save('rhythiaSettings',S);syncMods();drawPreview()};
 $('mMirror').onclick=()=>{S.mirror=((+S.mirror||0)+1)%4;save('rhythiaSettings',S);syncMods();syncMirror();P.id=null;showMap(selected)};
 $('spd').onchange=e=>setSpeed(+e.target.value);
-{const b=document.createElement('button');b.id='startTag';b.hidden=true;b.title='Start from the beginning';$('pvWrap').append(b);
+{const b=document.createElement('button');b.id='startTag';b.hidden=true;b.title='Start from the beginning';$('play').parentElement.before(b);
 b.onclick=()=>{stopPreview();START=P.pos=0;drawPreview()};}
 $('pvBtn').onclick=()=>{if(P.on){stopPreview()}else playPreview()};
 $('seek').oninput=e=>{const was=P.on;stopPreview();P.pos=START=+e.target.value;drawPreview();P.resume=P.resume||was};
@@ -2166,13 +2200,17 @@ secs[7].append(...old.filter(e=>e.id!=='sMsg'));
 {const row=el('label','card2','Frame rate'),sel=document.createElement('select');
  for(const[n,v]of[['240 FPS',240],['360 FPS',360],['500 FPS',500],['Match screen (saves battery)',0]])sel.add(new Option(n,v));
  sel.value=S.fpsCap??240;sel.onchange=()=>{S.fpsCap=+sel.value;save('rhythiaSettings',S)};row.dataset.q='fps frame rate refresh performance';row.append(sel);secs[7].prepend(row)}
-let tab=0;
+let tab=-1;
+const grid=el('div','stiles'),back=el('button','sback','‹ All settings');back.onclick=()=>{tab=-1;show();box.scrollTop=0};
+const ICON={System:'⚙',Interface:'▣',Cursor:'◔',Camera:'◎',Audio:'♪',Background:'▢',Notes:'◇',Effects:'✦'};
+for(const[title,names]of[['General',['System','Interface','Cursor','Audio','Background','Camera']],['Skinning',['Notes','Effects']]]){grid.append(el('h3','',title));
+ for(const n of names){const b=el('button','stile','<i>'+ICON[n]+'</i><b>'+(n==='Background'?'Backgrounds':n==='Effects'?'Hit Effects':n)+'</b><span>›</span>');b.onclick=()=>{tab=GROUPS.findIndex(g=>g[0]===n);show();box.scrollTop=0};grid.append(b)}}
 const show=()=>{const q=search.value.trim().toLowerCase();let hits=0;box.classList.toggle('searching',!!q);
  secs.forEach((sec,n)=>{let found=0;for(const c of sec.querySelectorAll('.card2')){const m=!q||(c.textContent+' '+(c.dataset.q||'')).toLowerCase().includes(q);c.hidden=!m;if(m)found++}sec.hidden=q?!found:n!==tab;hits+=found});
- none.hidden=!q||!!hits;[...tabs.children].forEach((b,n)=>b.setAttribute('aria-selected',!q&&n===tab))};
+ none.hidden=!q||!!hits;grid.hidden=!!q||tab>=0;back.hidden=!!q||tab<0;tabs.hidden=true;[...tabs.children].forEach((b,n)=>b.setAttribute('aria-selected',!q&&n===tab))};
 GROUPS.forEach(([n],i)=>{const b=el('button','',n);b.setAttribute('role','tab');b.onclick=()=>{tab=i;search.value='';show();box.scrollTop=0};tabs.append(b)});
 search.oninput=()=>{show();box.scrollTop=0};
-top.append(head,search,tabs,acts);box.replaceChildren(top,none,...secs);show();
+top.append(head,acts,search);box.replaceChildren(top,back,grid,none,...secs);show();
 const cv=document.createElement('canvas');cv.id='sprev';cv.width=760;cv.height=430;document.body.append(cv);
 const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',name:'Settings Preview'};let g,t0=0,sim=0,key='';
 (function tick(now){requestAnimationFrame(tick);const on=box.style.display==='block';cv.style.display=on?'block':'none';if(!on)return;
