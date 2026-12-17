@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Webthia</title>
+<title>Rhythia — Web</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0812;color:#f4eff8;font:14px Nunito,system-ui,sans-serif;height:100vh;overflow:hidden}
@@ -642,7 +642,7 @@ const modColor=v=>MOD_COL[MODS.reduce((best,m,i)=>Math.abs(m[1]-v)<Math.abs(MODS
 const badge=(label,col)=>{const b=document.createElement('span');b.className='mb';b.textContent=label;b.style.setProperty('--m',col);return b};
 // Rhythia's server formula: S = speed * stars (stars are the map's fixed 1x rating), ease = 2^(e*acc - e), e = max(5, 100 - 12*S),
 // RP = round(((S * ease * 100) / 2)^2 / 1000) * 2. Accuracy is hits / notes, so a miss is just one lost note.
-function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=Math.max(5,100-12*s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
+function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=Math.max(5,90-10*s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
 // total = best RP per ranked map, weighted 0.97^n like Rhythia (unranked maps never count)
 function showRP(){const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),r=load('rhythiaRP4b');let w=100,t=0;
  for(const v of Object.entries(r).filter(e=>ids.has(e[0])).map(e=>e[1]).sort((a,b)=>b-a)){if(w<5)break;t+=v*w/100;w*=.97}
@@ -1284,7 +1284,8 @@ function finish(failed,endAt){
  LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
  const acc=G.hits/(G.hits+G.miss||1)*100;
  const grade=failed?'F':gradeOf(acc);
- let earnedRP=(!failed&&!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,acc,G.speed):0;
+ const runRP=(!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,acc,G.speed):0;
+ let earnedRP=(!failed)?runRP:0;
  
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
  $('rPlayed').textContent='Played on '+new Date().toLocaleString();
@@ -1292,7 +1293,7 @@ function finish(failed,endAt){
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',earnedRP?('+'+earnedRP+' RP'):((!failed&&!G.noFail&&!G.from)?'0 RP':'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?'0 RP':'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ')+' ';
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end),c=$('rGraph').getContext('2d'),w=560,h=140,top=30,log=[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]];
@@ -1305,7 +1306,7 @@ function finish(failed,endAt){
  if(!G.from){
   const history=savedPlays(),arr=history[G.m.id]||[];
   arr.push({mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
-   score:G.score,acc:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:earnedRP,speed:G.speed,
+   score:G.score,acc:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')});
