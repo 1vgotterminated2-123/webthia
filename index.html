@@ -207,7 +207,16 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #vtool button.on::after{background:#fff!important;border-color:#fff!important;color:#111!important}
 #vWho{top:10px!important;left:10px!important;background:#111c!important;border-radius:6px!important;padding:8px 14px 8px 44px!important}
 .cstrip{height:14px;border-radius:7px;width:100%;flex-basis:100%;grid-column:1/-1}
-</style>
+
+#localPlays{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto;margin-top:10px}
+.lphead{font-size:12px;font-weight:900;letter-spacing:1px;color:#aaa;margin:8px 0 2px}
+.lplay{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid #ffffff18;background:#ffffff09;padding:7px 10px;border-radius:6px}
+.lplay:hover{background:#ffffff18;border-color:#b45cff}
+.lplay .lg{font-size:18px;font-weight:900;width:26px;text-align:center}
+.lplay .lm{flex:1;min-width:0}.lplay .lm b,.lplay .lm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lplay .lrp{font-weight:900;color:#d9ffa0;white-space:nowrap}
+#rRP{font-size:20px;font-weight:900;color:#d9ffa0;margin-top:4px}
+
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
@@ -246,7 +255,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
 <div class="over" id="pause"><div><h2>Paused</h2><button class="pri" id="resume">Resume</button> <button id="restart">Restart</button> <button class="quit">Menu</button></div></div>
 <div class="over" id="results"><div id="rBg"></div><div class="rwrap">
- <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div id="rGrade"></div></div>
+ <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div><div id="rGrade"></div><div id="rRP"></div></div></div>
  <div class="rcols"><div><h3>Statistics</h3><div class="rcard" id="rStats"></div></div>
   <div><h3>Health Graph</h3><div class="rcard rgraph"><canvas id="rGraph" width="560" height="140"></canvas></div><h3>Mods</h3><div class="rcard" id="rMods"></div></div></div>
  <div class="rbtns"><button class="quit">BACK</button><span style="flex:1"></span><button id="vrep">VIEW REPLAY</button><button id="again">RETRY</button></div>
@@ -1204,11 +1213,50 @@ function die(t0){
  };
  raf=requestAnimationFrame(step);
 }
+
+function savedPlays(){return load('rhythiaLocalPlays1')||{}}
+function renderLocalPlays(){
+ if(!localPlays)return;
+ localPlays.textContent='';
+ const rows=(savedPlays()[selected.id]||[]).slice().reverse();
+ if(!rows.length){const e=document.createElement('small');e.textContent='No plays recorded for this map yet.';localPlays.append(e);return}
+ rows.slice(0,12).forEach((p,i)=>{
+  const b=document.createElement('button');b.className='lplay';
+  const grade=document.createElement('span');grade.className='lg';grade.textContent=p.grade;grade.style.color=GRADE_COL[p.grade]||'#fff';
+  const mid=document.createElement('span');mid.className='lm';
+  const name=document.createElement('b');name.textContent=new Date(p.date).toLocaleString();
+  const detail=document.createElement('small');detail.textContent=p.acc+'% • '+Number(p.score).toLocaleString()+' score • '+p.speed+'x';
+  mid.append(name,detail);
+  const rp=document.createElement('span');rp.className='lrp';rp.textContent=(p.rp||0)+' RP';
+  b.append(grade,mid,rp);b.title='View this play’s results and replay';b.onclick=()=>showSavedPlay(p);localPlays.append(b);
+ });
+}
+function showSavedPlay(p){
+ const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName,mapper:p.mapper,diff:p.diff,kind:'saved'};
+ const cover=m.cover?URL.createObjectURL(m.cover):'';
+ LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win||S.window,early:p.early||S.early,half:p.half||S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[])};
+ $('rTitle').textContent=p.mapName;$('rDiff').textContent=p.diff?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
+ $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent='Played on '+new Date(p.date).toLocaleString();
+ const gd=$('rGrade');gd.textContent=p.grade;gd.style.color=GRADE_COL[p.grade]||'#fff';
+ $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
+ const st=$('rStats');st.textContent='';
+ for(const[a,b]of[['Score',Number(p.score).toLocaleString()],['Accuracy',Number(p.acc).toFixed(2)+'%'],['Hits',p.hits],['Misses',p.miss],['Max Combo',p.max+'x']]){
+  const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;r.append(l,i,v);st.append(r)
+ }
+ $('rRP').textContent=(p.rp||0)+' RP';
+ $('rMods').textContent=(p.modsText||'')+(p.ranked?' • Ranked':' • Unranked');
+ const c=$('rGraph').getContext('2d');c.clearRect(0,0,560,140);c.strokeStyle='#b45cff';c.lineWidth=2;
+ const log=p.hlog||[[0,100],[p.end||1,p.failed?0:100]],maxT=Math.max(1,p.end||1);
+ c.beginPath();log.forEach(([t,v],i)=>{const x=6+548*t/maxT,y=134-1.08*v;i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+ $('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
+}
 function finish(failed,endAt){
  G.over=true;try{source?.stop()}catch{}
  LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
  const acc=G.hits/(G.hits+G.miss||1)*100;
  const grade=failed?'F':gradeOf(acc);
+ let earnedRP=(!failed&&!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,acc,G.speed):0;
+ $('rRP').textContent=earnedRP?('+'+earnedRP+' RP'):((!failed&&!G.noFail&&!G.from)?'0 RP':'— RP');
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
  $('rPlayed').textContent='Played on '+new Date().toLocaleString();
  const gd=$('rGrade');gd.textContent=grade;gd.style.color=GRADE_COL[grade];
@@ -1225,6 +1273,15 @@ function finish(failed,endAt){
   c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill()}
  if(!failed&&!G.noFail&&!G.from){const v=rpFor(G.stars,acc,G.speed),r=load('rhythiaRP4b');$('rMods').append(isRanked(G.m)?' +'+v+' RP':' Unranked, no RP');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,acc,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}
+ if(!G.from){
+  const history=savedPlays(),arr=history[G.m.id]||[];
+  arr.push({mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
+   score:G.score,acc:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:earnedRP,speed:G.speed,
+   mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
+   end:G.end,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
+   modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')});
+  history[G.m.id]=arr.slice(-6);save('rhythiaLocalPlays1',history);renderLocalPlays();
+ }
  canvas.style.cursor='';$('results').style.display='grid';
 }
 
@@ -1394,6 +1451,8 @@ icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 
 const mp=document.createElement('button');mp.textContent='Multiplayer';mp.disabled=true;mp.title='Not available in the web version';
 $('colTab').before(icons,mp);
 const lb=document.createElement('div');lb.id='lb';$('dBest').after(lb);
+const lpHead=document.createElement('div');lpHead.className='lphead';lpHead.textContent='LOCAL PLAYS';
+const localPlays=document.createElement('div');localPlays.id='localPlays';lb.after(lpHead,localPlays);
 const draw0=render;
 render=()=>{draw0();showRP();
  if(P.notes.length&&P.id?.startsWith(selected.id))$('dNotes').textContent=P.notes.length+' notes';
