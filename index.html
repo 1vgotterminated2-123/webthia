@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rhythia — Web</title>
+<title>Webthia</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0812;color:#f4eff8;font:14px Nunito,system-ui,sans-serif;height:100vh;overflow:hidden}
@@ -311,6 +311,184 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 .pauseBoardRow>strong{font-size:12px;color:#bbb}
 #pause .pauseLeft{max-width:560px}
 #rGrade[hidden]{display:none!important}
+
+
+/* Reference-style compact top navigation bar. */
+header{
+  width:100%!important;height:56px!important;min-height:56px;
+  margin:0!important;padding:0 16px!important;gap:8px!important;
+  display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+  background:#09090b!important;border:0!important;border-bottom:1px solid #242428!important;
+  border-radius:0!important;
+}
+header #av{
+  width:32px!important;height:32px!important;flex:0 0 32px!important;
+  border-radius:50%!important;background:#d8d8d8!important;color:#222!important;
+}
+header #profileBtn{
+  flex:0 0 170px!important;min-width:0!important;margin:0!important;padding:0 8px 0 0!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;gap:0!important;background:transparent!important;
+  border:0!important;border-radius:0!important;line-height:1.15!important;
+}
+header #profileBtn #who{font-size:16px;font-weight:900;color:#eee;white-space:nowrap}
+header #profileBtn #total{font-size:11px;font-weight:800;color:#929298;white-space:nowrap}
+header #hicons{
+  display:flex!important;align-items:center!important;gap:2px!important;
+  margin-left:auto!important;flex:0 0 auto!important;
+}
+header #hicons .hic{
+  width:38px!important;height:38px!important;padding:8px!important;
+  display:grid!important;place-items:center!important;border:0!important;
+  border-radius:5px!important;background:transparent!important;color:#c9c9ce!important;
+}
+header #hicons .hic:hover{background:#242428!important;color:#fff!important}
+header #hicons .hic[title^="Admin"]{opacity:.25}
+header>button:not(.hic){
+  height:38px!important;min-width:0!important;padding:0 15px!important;
+  border:0!important;border-bottom:3px solid transparent!important;
+  border-radius:4px 4px 0 0!important;background:transparent!important;
+  color:#d2d2d6!important;font-size:14px!important;font-weight:900!important;
+  white-space:nowrap!important;
+}
+header>button:not(.hic):hover{background:#202024!important}
+header>button#colTab,header>button#allTab{background:#1b1b20!important}
+header>button#allTab.on{border-bottom-color:#eee!important;background:#25252a!important;color:#fff!important}
+header #search{
+  flex:0 1 160px!important;width:160px!important;height:36px!important;
+  margin:0!important;padding:0 12px!important;position:static!important;
+  border:0!important;border-radius:5px!important;background:#202024!important;
+  color:#eee!important;font-size:13px!important;
+}
+header #search::placeholder{color:#929298}
+@media(max-width:760px){
+  header{height:auto!important;min-height:56px;flex-wrap:wrap!important;padding:8px!important}
+  header #profileBtn{flex:1 1 130px!important}
+  header #hicons{margin-left:auto!important}
+  header>button:not(.hic){padding:0 10px!important}
+  header #search{flex:1 1 130px!important;width:auto!important}
+}
+
+
+/* Webthia responsive profile and settings layouts */
+:root{--webthia-panel-gap:clamp(12px,2vw,28px)}
+#profileModal{
+  place-items:center!important;
+  padding:clamp(12px,3vh,32px) clamp(12px,3vw,40px)!important;
+  overflow:auto!important;
+}
+#profileModal .pmodal{
+  width:min(760px,100%)!important;
+  max-width:760px!important;
+  max-height:calc(100dvh - 2*clamp(12px,3vh,32px))!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  gap:clamp(8px,1.5vh,14px)!important;
+}
+#profileModal .phead{
+  min-width:0!important;
+  min-height:clamp(64px,10vh,88px)!important;
+  padding:clamp(10px,2vw,18px)!important;
+}
+#profileModal .phead h2{
+  min-width:0!important;
+  overflow-wrap:anywhere;
+  font-size:clamp(18px,2.2vw,25px)!important;
+}
+#profileModal .phead h2:after{font-size:clamp(12px,1.4vw,16px)!important}
+#profileModal .phead small{font-size:clamp(12px,1.5vw,16px)!important}
+#profileModal .pbody{
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  padding:clamp(10px,2vw,18px)!important;
+}
+#profileModal .pstats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#profileModal .pstat{min-width:0;overflow-wrap:anywhere}
+#profileModal .pstat b{font-size:clamp(16px,2vw,22px)!important}
+#profileModal .pstat small{font-size:clamp(10px,1.2vw,13px)!important}
+#profileModal .pplay{min-width:0}
+#profileModal .pplay .pdetail{overflow:hidden}
+#profileModal .pplay .prp{font-size:clamp(11px,1.3vw,14px)!important}
+
+#settings{
+  width:clamp(340px,38vw,590px)!important;
+  max-width:min(590px,100vw)!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  padding:clamp(8px,1.3vw,16px)!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+#settings .stop{min-width:0}
+#settings .shead{gap:10px}
+#settings .shead b{font-size:clamp(16px,1.5vw,20px)}
+#settings .ssearch{min-width:0;width:100%}
+#settings .stabs{
+  flex-wrap:nowrap!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  padding:2px 0 6px;
+  scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;
+}
+#settings .stabs button{flex:0 0 auto;white-space:nowrap}
+#settings .sacts{min-width:0}
+#settings .sacts button{flex:0 1 auto;min-width:0;white-space:normal}
+#settings section{min-width:0}
+#settings .card2{min-width:0;gap:8px}
+#settings .card2>*{max-width:100%}
+#settings .card2>input:not([type=range],[type=checkbox]),
+#settings select{max-width:55%;min-width:0}
+#settings .card2 input[type=range]{min-width:0}
+#settings .lim{font-size:11px}
+#settings .card2 label{min-width:0;overflow-wrap:anywhere}
+#sprev{
+  left:calc(clamp(340px,38vw,590px) + var(--webthia-panel-gap))!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  width:min(760px,calc(100vw - clamp(340px,38vw,590px) - 2*var(--webthia-panel-gap)))!important;
+  max-height:80vh;
+  height:auto;
+  aspect-ratio:16/9;
+  object-fit:contain;
+}
+@media(max-width:760px){
+  #profileModal{padding:10px!important;place-items:center!important}
+  #profileModal .pmodal{
+    width:100%!important;
+    max-width:560px!important;
+    max-height:calc(100dvh - 20px)!important;
+  }
+  #profileModal .pstats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px}
+  #profileModal .pstat{padding:8px 6px}
+  #profileModal .pplay{gap:6px;padding:8px}
+  #profileModal .pplay .pg{min-width:30px;font-size:16px}
+  #profileModal .pplay .prp{white-space:nowrap}
+  #settings{
+    left:0!important;right:0!important;top:0!important;bottom:0!important;
+    width:100vw!important;max-width:100vw!important;height:100dvh!important;
+    max-height:100dvh!important;border-radius:0!important;
+    padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))!important;
+  }
+  #settings .stop{top:calc(-1 * max(8px,env(safe-area-inset-top)))}
+  #settings .card2{padding:9px}
+  #settings .card2>input:not([type=range],[type=checkbox]),
+  #settings select{max-width:48%}
+}
+@media(max-width:420px){
+  #profileModal .pstats{grid-template-columns:1fr!important}
+  #profileModal .pstat{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #profileModal .pstat b{font-size:17px!important}
+  #profileModal .pstat small{font-size:11px!important;text-align:right}
+  #profileModal .pplay .pdetail small{font-size:10px}
+  #settings .sacts button{font-size:12px;padding:6px 8px}
+}
 
 </style>
 </head>
@@ -953,7 +1131,7 @@ let G=null,raf=0,W=0,H=0,busy=false;
 const CR=.13125,cur={x:0,y:0},CD=3.75,BOUND=1.36875;let trail=[];
 const focal=()=>Math.min(H/2/Math.tan(S.fov*Math.PI/360),W*CD/4.6);
 function resize(){const d=Math.min(devicePixelRatio||1,2)*S.res;W=innerWidth;H=innerHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);if(G?.paused)draw(now())}
-addEventListener('resize',resize);resize();
+addEventListener('resize',resize);addEventListener('orientationchange',resize);resize();
 const lockMouse=()=>{if((S.lock||S.spin)&&!G?.replay)try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}};
 async function begin(noFail,quick=false){
  if(busy)return;busy=true;
@@ -1299,28 +1477,38 @@ const GRADE_COL={SS:'#9a55dd',S:'#9a8cff',A:'#91ff92',B:'#e2ffa8',C:'#fff3a6',D:
 const gradeOf=a=>a===100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D';
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
 function hud(t){
- const u=clamp(Math.min(W/868,H/596),.5,2),lx=W*.152-clamp(W/868,.5,2)*S.panelGap,rx=W*.825+S.panelGap*u,judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
+ // The original game HUD is designed around a compact play area. On ultrawide
+ // browser windows, use a centered virtual layout instead of spreading panels
+ // across the entire monitor.
+ const hudW=Math.min(W,H*1.25),hudX=(W-hudW)/2;
+ const u=clamp(Math.min(hudW/1024,H/824),.5,1.6);
+ const lx=hudX+hudW*.13-clamp(hudW/1024,.5,1.6)*S.panelGap;
+ const rx=hudX+hudW*.76+S.panelGap*u;
+ const center=hudX+hudW*.5,judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  const cell=(label,val,x,y)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,y,14*u,S.textColor,'center',800);tx(val,x,y+25*u,16*u*S.fontSize,S.textColor,'center',800);ctx.globalAlpha=1};
  frontFx(u);if(S.guiOff)return;
  if(S.panelBg>0){ctx.globalAlpha=S.panelBg;for(const x of[lx,rx]){ctx.save();ctx.translate(x,H*.5);ctx.transform(1,(x<W/2?1:-1)*S.panelAngle,0,1,0,0);rr(-70*u,-H*.33,140*u,H*.66,10*u,S.panelColor);ctx.restore()}ctx.globalAlpha=1}
  if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))cell('RP',rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+'',rx,H*.36);
  if(S.showScore)cell('SCORE',G.score.toLocaleString(),rx,H*.62);$('vWho').style.visibility=S.hideBoard?'hidden':'';
  if(S.ring)comboRing(lx,H*.385,30*u);
- // top: title, time, thin progress bar
- if(S.showInfo)tx(G.label||G.m.name,W/2,H*.058,17*u,'#fff','center',800);if(G.hint)tx('←/→ seek 5s  ·  Space pause',W/2,H*.975,11*u,'#ffffff80','center',700);
- if(S.showInfo)tx(mmss(clamp(t,0,G.end)/1000/G.speed)+' / '+mmss(G.end/1000/G.speed),W/2,H*.098,15*u,'#fff','center',800);
- const bw=W*.49,bx=W/2-bw/2,by=H*.115;if(S.showProgress){rr(bx,by,bw,5*u,3*u,'#ffffff30');ctx.globalAlpha=S.barAlpha;rr(bx,by,Math.max(5*u,bw*clamp(t/G.end,0,1)),5*u,3*u,S.barColor);ctx.globalAlpha=1}
- // left column: pauses, grade, accuracy
- if(S.showPauses)cell('PAUSES',G.pauses+'',lx,H*.23);
+ // Song information and progress are sized against the centered game layout.
+ if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
+ if(G.hint)tx('←/→ seek 5s  ·  Space pause',center,H*.975,11*u,'#ffffff80','center',700);
+ if(S.showInfo)tx(mmss(clamp(t,0,G.end)/1000/G.speed)+' / '+mmss(G.end/1000/G.speed),center,H*.127,15*u,'#fff','center',800);
+ const bw=hudW*.47,bx=center-bw/2,by=H*.15;
+ if(S.showProgress){rr(bx,by,bw,5*u,3*u,'#ffffff30');ctx.globalAlpha=S.barAlpha;rr(bx,by,Math.max(5*u,bw*clamp(t/G.end,0,1)),5*u,3*u,S.barColor);ctx.globalAlpha=1}
+ // Left column: pauses, grade, accuracy.
+ if(S.showPauses)cell('PAUSES',G.pauses+'',lx,H*.24);
  const grade=gradeOf(acc);
- if(S.showGrade){ctx.lineJoin='round';ctx.lineWidth=5*u;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*u}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,lx,H*.535);tx(grade,lx,H*.535,38*u,GRADE_COL[grade],'center',900)}
- if(S.showAcc)cell('ACCURACY',(acc===100?'100':acc.toFixed(2))+'%',lx,H*.75);
- // right column: points, misses, notes
- if(S.showPoints)cell('POINTS',G.score.toLocaleString(),rx,H*.23);if(S.showMisses)cell('MISSES',G.miss+'',rx,H*.49);if(S.showNotes)cell('NOTES',G.hits+'/'+judged,rx,H*.75);
- // bottom: faint combo, speed mod
- if(G.combo){ctx.globalAlpha=S.comboOpacity;tx(G.combo+'',W/2,H*S.comboY/100,48*u*S.comboSize/100,S.comboColor,'center',900);ctx.globalAlpha=1}
+ if(S.showGrade){ctx.lineJoin='round';ctx.lineWidth=5*u;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*u}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,lx,H*.47);tx(grade,lx,H*.47,38*u,GRADE_COL[grade],'center',900)}
+ if(S.showAcc)cell('ACCURACY',(acc===100?'100':acc.toFixed(2))+'%',lx,H*.70);
+ // Right column: points, misses, notes.
+ if(S.showPoints)cell('POINTS',G.score.toLocaleString(),rx,H*.24);
+ if(S.showMisses)cell('MISSES',G.miss+'',rx,H*.46);
+ if(S.showNotes)cell('NOTES',G.hits+'/'+judged,rx,H*.70);
+ if(G.combo){ctx.globalAlpha=S.comboOpacity;tx(G.combo+'',center,H*S.comboY/100,48*u*S.comboSize/100,S.comboColor,'center',900);ctx.globalAlpha=1}
  if(!G.viewer){drawHudMods(u)}
- if(S.showHealth){ctx.globalAlpha=S.healthAlpha;const hw=W*.3;rr(W/2-hw/2,H-12*u,hw,4*u,2*u,'#ffffff24');rr(W/2-hw/2,H-12*u,Math.max(0,hw*G.health/100),4*u,2*u,S.healthColor);ctx.globalAlpha=1}
+ if(S.showHealth){ctx.globalAlpha=S.healthAlpha;const hw=hudW*.3;rr(center-hw/2,H-12*u,hw,4*u,2*u,'#ffffff24');rr(center-hw/2,H-12*u,Math.max(0,hw*G.health/100),4*u,2*u,S.healthColor);ctx.globalAlpha=1}
 }
 function comboRing(x,y,r){
  const pt=i=>[x+r*Math.cos(i*Math.PI/4-Math.PI*5/8),y+r*Math.sin(i*Math.PI/4-Math.PI*5/8)],line=(n,c)=>{ctx.beginPath();ctx.moveTo(...pt(0));for(let i=1;i<=n;i++)ctx.lineTo(...pt(i));ctx.strokeStyle=c;ctx.stroke()};
@@ -1524,7 +1712,7 @@ function finish(failed,endAt){
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
  for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?'0 RP':'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
- $('rMods').textContent=activeMods(G.speed,G.noFail,G.mods).join(' ');
+ $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end),c=$('rGraph').getContext('2d'),w=560,h=140,top=30,log=[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]];
   c.clearRect(0,0,w,h);c.font='800 14px Nunito,system-ui';c.fillStyle='#fff';c.textAlign='left';c.fillText(mmss(from/1000/G.speed),6,18);c.textAlign='right';c.fillText(mmss(to/1000/G.speed),w-6,18);
