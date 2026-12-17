@@ -328,7 +328,7 @@ SliderTickRate:1
 
 [HitObjects]
 256,192,24202,1,0,0:0:0:0:
-`,ko=new gr,Bi=new yr;window.osuStars=(n,e)=>{if(!n.length)return 0;let r=ko.decodeFromString(Eo),s=r.hitObjects[0];for(let i of n){let o=s.clone();o.startX=Math.round(i.x/2*100),o.startY=Math.round(i.y/2*100),o.startTime=i.t/e,r.hitObjects.push(o)}return Bi.createDifficultyCalculator(r).calculateWithMods(Bi.createModCombination("RX")).starRating};})();
+`,ko=new gr,Bi=new yr;window.osuStars=(n,e)=>{if(!n.length)return 0;let r=ko.decodeFromString(Eo),s=r.hitObjects[0];r.hitObjects.length=0;for(let i of n){let o=s.clone();o.startX=Math.round(i.x/2*53),o.startY=Math.round(i.y/2*53),o.startTime=i.t/e,r.hitObjects.push(o)}return Bi.createDifficultyCalculator(r).calculateWithMods(Bi.createModCombination("RX")).starRating};})();
 </script>
 <script>
 (()=>{
@@ -571,12 +571,11 @@ const DEMOS=[['demo1','NEON PULSE',128,68],['demo2','CHROMA DRIVE',160,62],['dem
 
 /* ---------- star rating (estimate from note rate + cursor travel) ---------- */
 const rateCache=new WeakMap();
-// Fitted to three Steam Rhythia ratings (10.99, 9.04, 6.67): cursor travel per second, each step counted as at least half a cell.
+// Rhythia's site rates maps with osu!'s difficulty calculator (Relax mod), bundled here as osuStars.
+// Stars are rated once at 1x; speed mods multiply that rating, matching the RP formula.
 function rate(notes,speed){
  let base=rateCache.get(notes);
- if(base===undefined){let travel=0,time=0;
-  for(let i=1;i<notes.length;i++){const a=notes[i-1],b=notes[i];travel+=Math.max(.5,Math.hypot(b.x-a.x,b.y-a.y));time+=Math.min(b.t-a.t,10000)}
-  rateCache.set(notes,base=time?.359*travel/(time/1000):0)}
+ if(base===undefined)rateCache.set(notes,base=window.osuStars(notes,1));
  return base*speed;
 }
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
@@ -589,16 +588,16 @@ const DIP=new Map(),DI=new Map();
 function diffInfo(m){
  let p=DIP.get(m.id);
  if(!p){p=Promise.resolve(rawNotes(m)).then(n=>{
-  const stars=n.length?rate(n,1):0,store=load('rhythiaTiers3');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
-  if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers3',store)}}
+  const stars=n.length?rate(n,1):0,store=load('rhythiaTiers6');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
+  if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers6',store)}}
   // Recalculate RP saved under earlier star ratings.
-  const r=load('rhythiaRP4'),h=load('rhythiaScores');
-  if(n.length&&(m.id in r||m.id in load('rhythiaRP3'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4',r);showRP()}
+  const r=load('rhythiaRP4b'),h=load('rhythiaScores');
+  if(n.length&&(m.id in r||m.id in load('rhythiaRP3b'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4b',r);showRP()}
   const info={tier,stars,fresh:true};DI.set(m.id,info);return info});DIP.set(m.id,p)}
  return p;
 }
 let rsT=0;const resortSoon=()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(S.sort==='difficulty'||S.sort==='stars')render()},60)};
-const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhythiaTiers3')[m.id]||null;
+const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhythiaTiers6')[m.id]||null;
 
 /* ---------- ranked status (admin panel can override) ---------- */
 const isRanked=m=>{const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
@@ -636,7 +635,7 @@ const badge=(label,col)=>{const b=document.createElement('span');b.className='mb
 // RP = round(((S * ease * 100) / 2)^2 / 1000) * 2. Accuracy is hits / notes, so a miss is just one lost note.
 function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=Math.max(5,100-12*s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
 // total = best RP per ranked map, weighted 0.97^n like Rhythia (unranked maps never count)
-function showRP(){const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),r=load('rhythiaRP4');let w=100,t=0;
+function showRP(){const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),r=load('rhythiaRP4b');let w=100,t=0;
  for(const v of Object.entries(r).filter(e=>ids.has(e[0])).map(e=>e[1]).sort((a,b)=>b-a)){if(w<5)break;t+=v*w/100;w*=.97}
  $('total').textContent=Math.round(t)+' RP'}
 // Speed icon: a white S, then overlapping + or - marks. The rightmost is white; towards the S they go green, yellow, red.
@@ -1225,7 +1224,7 @@ function finish(failed,endAt){
   const X=t=>6+(w-12)*clamp((t-from)/(to-from||1),0,1),Y=v=>h-6-(h-top-6)*clamp(v/100,0,1);
   c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[p,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(p,col+a);return g};c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
   c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill()}
- if(!failed&&!G.noFail&&!G.from){const v=rpFor(G.stars,acc,G.speed),r=load('rhythiaRP4');$('rMods').append(isRanked(G.m)?' +'+v+' RP':' Unranked, no RP');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4',r);showRP()}}
+ if(!failed&&!G.noFail&&!G.from){const v=rpFor(G.stars,acc,G.speed),r=load('rhythiaRP4b');$('rMods').append(isRanked(G.m)?' +'+v+' RP':' Unranked, no RP');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,acc,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}
  canvas.style.cursor='';$('results').style.display='grid';
 }
