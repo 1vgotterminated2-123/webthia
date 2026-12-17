@@ -216,11 +216,21 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 .lplay .lm{flex:1;min-width:0}.lplay .lm b,.lplay .lm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lplay .lrp{font-weight:900;color:#fff;white-space:nowrap}.lpsort{display:flex;align-items:center;justify-content:space-between;margin-top:5px;color:#aaa;font-size:12px}.lpsort button{background:#ffffff12;border:1px solid #ffffff22;color:#fff;border-radius:5px;padding:4px 8px;font-weight:800}
 #rRP{font-size:16px;font-weight:900;color:#fff}
+
+/* player profile */
+#profileBtn{cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;border:0;background:#ffffff08;border-radius:8px;min-width:190px}#profileBtn:hover{background:#ffffff16}
+#profileModal{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:#000c;padding:14px}#profileModal.open{display:grid}
+.pmodal{width:min(900px,96vw);max-height:94vh;overflow:auto;background:#101012;border:2px solid #ffffff18;border-radius:16px;padding:16px;box-shadow:0 20px 80px #000}
+.phead{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ffffff22;padding:2px 2px 14px;margin-bottom:12px}.phead .pavatar{width:64px;height:64px;border-radius:12px;display:grid;place-items:center;background:#29292e;font-size:26px;font-weight:900}.phead .pidentity{flex:1;min-width:0}.phead h2{margin:0;font-size:23px}.phead small{color:#aaa}.pclose{font-size:22px;width:42px;height:42px}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.pstat{background:#ffffff0b;border:1px solid #ffffff14;border-radius:9px;padding:10px}.pstat b{display:block;font-size:20px}.pstat small{color:#aaa}
+.psection{margin-top:16px}.psection h3{margin:0 0 8px;padding-bottom:7px;border-bottom:2px solid #ffffff25;font-size:18px}.pplays{display:flex;flex-direction:column;gap:7px}
+.pplay{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#ffffff09;border:1px solid #ffffff12;border-left:5px solid var(--grade,#777);border-radius:7px;padding:9px 11px}.pplay:hover{background:#ffffff16;border-color:#ffffff35}.pplay .pg{font-size:18px;font-weight:900;min-width:38px}.pplay .pdetail{flex:1;min-width:0}.pplay .pdetail b,.pplay .pdetail small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pplay .pdetail small{color:#aaa}.pplay .prp{font-weight:900;white-space:nowrap}.pempty{padding:14px;color:#999;text-align:center;background:#ffffff08;border-radius:8px}
+@media(max-width:600px){.pstats{grid-template-columns:1fr 1fr}.pplay{gap:7px;padding:8px}}
 </style>
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhs,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhs,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -250,6 +260,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 <small id="sMsg" style="margin-bottom:6px">Import a .rhs or .json file, or drop it anywhere.</small>
 <input type="file" id="sfile" accept=".rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden></div>
 </div>
+<div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div>
 <div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Temporary. Ranked status is saved in this browser only.</small><button id="aClose">Close</button></div>
 <div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div><div id="aList"></div></div></div>
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
@@ -1258,12 +1269,12 @@ function renderLocalPlays(){
  });
 }
 function showSavedPlay(p){
- const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName,mapper:p.mapper,diff:p.diff,kind:'saved'};
+ const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName||'Unknown map',mapper:p.mapper||'Unknown',diff:p.diff||'N/A',kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
- LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[])};
- $('rTitle').textContent=p.mapName;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
+ LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.rp||0};
+ $('rTitle').textContent=p.mapName||m.name;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
  $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent='Played on '+new Date(p.date).toLocaleString();
- const gd=$('rGrade');gd.textContent=p.grade;gd.style.color=GRADE_COL[p.grade]||'#fff';
+ const gd=$('rGrade');gd.textContent=p.grade||gradeOf(Number(p.acc||0));gd.style.color=GRADE_COL[gd.textContent]||'#fff';
  $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
  const st=$('rStats');st.textContent='';
  for(const[a,b]of [['Score',Number(p.score).toLocaleString()],['Accuracy',Number(p.acc).toFixed(2)+'%'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',(p.rp||0)+' RP']]){
@@ -1276,8 +1287,35 @@ function showSavedPlay(p){
  const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[q,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(q,col+a);return g};
  c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
  c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill();
- $('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
+ document.exitPointerLock?.();$('vbar').hidden=true;$('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
 }
+
+
+function allSavedScores(){
+ const h=savedPlays(),out=[];
+ for(const [mapId,arr] of Object.entries(h))for(const p of (Array.isArray(arr)?arr:[]))out.push({...p,mapId:p.mapId||mapId});
+ // Include older leaderboard entries too; these may not have replay data, but can still open a results summary.
+ const legacy=load('rhythiaScores')||{};
+ for(const [mapId,arr] of Object.entries(legacy))for(const p of (Array.isArray(arr)?arr:[])){
+  if(out.some(q=>q.mapId===mapId&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0)))continue;
+  const m=[...DEMOS,...library].find(x=>x.id===mapId);
+  out.push({...p,mapId,mapName:m?.name||'Unknown map',mapper:m?.mapper||'Unknown',diff:m?.diff||'N/A',legacy:true});
+ }
+ return out;
+}
+function renderProfile(){
+ const name=$('who').textContent.trim()||'Player',scores=allSavedScores();
+ $('pName').textContent=name;$('pAvatar').textContent=name[0].toUpperCase();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
+ const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;$('pBestAcc').textContent=scores.length?bestAcc.toFixed(2)+'%':'—';
+ const rank={SS:7,S:6,A:5,B:4,C:3,D:2,F:1};const best=scores.reduce((a,p)=>(rank[p.grade||gradeOf(Number(p.acc)||0)]||0)>(rank[a?.grade||'']||0)?p:a,null);
+ $('pBestGrade').textContent=best?(best.grade||gradeOf(Number(best.acc)||0)):'—';
+ const rows=(id,items,empty)=>{const root=$(id);root.textContent='';if(!items.length){const e=document.createElement('div');e.className='pempty';e.textContent=empty;root.append(e);return}
+ items.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='pplay';const grade=p.grade||gradeOf(Number(p.acc)||0);b.style.setProperty('--grade',GRADE_COL[grade]||'#777');const g=document.createElement('span');g.className='pg';g.textContent=grade;g.style.color=GRADE_COL[grade]||'#fff';const d=document.createElement('span');d.className='pdetail';const title=document.createElement('b');title.textContent=p.mapName||([...DEMOS,...library].find(m=>m.id===p.mapId)?.name)||'Unknown map';const sub=document.createElement('small');sub.textContent=Number(p.acc||0).toFixed(2)+'% • '+Number(p.score||0).toLocaleString()+' score'+(p.date?' • '+new Date(p.date).toLocaleDateString():'');d.append(title,sub);const rp=document.createElement('span');rp.className='prp';rp.textContent=(Number(p.rp)||0)+'rp';b.append(g,d,rp);b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
+ rows('pTopScores',[...scores].sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0)).slice(0,5),'No scores recorded yet.');
+ rows('pRecentScores',[...scores].filter(p=>p.date).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,10),'Play a map to start building your recent scores.');
+}
+function openProfile(){renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
+function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
 
 function finish(failed,endAt){
  G.over=true;try{source?.stop()}catch{}
@@ -1312,7 +1350,7 @@ function finish(failed,endAt){
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')});
   history[G.m.id]=arr.slice(-6);if(!persistPlays(history))say('Could not save local play history: browser storage is full.');renderLocalPlays();
  }
- canvas.style.cursor='';$('results').style.display='grid';
+ canvas.style.cursor='';$('results').style.display='grid';if($('profileModal').classList.contains('open'))renderProfile();
 }
 
 /* ---------- input ---------- */
@@ -1363,6 +1401,7 @@ $('fs').onclick=e=>{e.currentTarget.blur();toggleFull()};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();if(!G){stopPreview();importFiles([...e.dataTransfer.files])}});
 $('imp').onclick=()=>$('file').click();
+$('profileBtn').onclick=openProfile;$('profileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile()}};$('pClose').onclick=closeProfile;$('profileModal').onclick=e=>{if(e.target===$('profileModal'))closeProfile()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profileModal').classList.contains('open'))closeProfile()});
 $('file').onchange=e=>{importFiles([...e.target.files]).then(()=>e.target.value='')};
 $('search').oninput=render;
 let lastNoFail=false;
