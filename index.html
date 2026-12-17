@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Webthia</title>
+<title>Rhythia — Web</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0812;color:#f4eff8;font:14px Nunito,system-ui,sans-serif;height:100vh;overflow:hidden}
@@ -208,14 +208,14 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #vWho{top:10px!important;left:10px!important;background:#111c!important;border-radius:6px!important;padding:8px 14px 8px 44px!important}
 .cstrip{height:14px;border-radius:7px;width:100%;flex-basis:100%;grid-column:1/-1}
 
-#localPlays{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto;margin-top:10px}
+#localPlays{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto;margin-top:10px}
 .lphead{font-size:12px;font-weight:900;letter-spacing:1px;color:#aaa;margin:8px 0 2px}
 .lplay{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid #ffffff18;background:#ffffff09;padding:7px 10px;border-radius:6px}
 .lplay:hover{background:#ffffff18;border-color:#b45cff}
-.lplay .lg{font-size:18px;font-weight:900;width:26px;text-align:center}
+.lplay .lrank{font-size:18px;font-weight:900;width:28px;text-align:center;color:#e8c33c;flex:0 0 28px}.lplay .lg{font-size:15px;font-weight:900;width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#b45cff;color:#fff!important;text-align:center}
 .lplay .lm{flex:1;min-width:0}.lplay .lm b,.lplay .lm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lplay .lrp{font-weight:900;color:#d9ffa0;white-space:nowrap}
-#rRP{font-size:20px;font-weight:900;color:#d9ffa0;margin-top:4px}
+.lplay .lrp{font-weight:900;color:#fff;white-space:nowrap}.lpsort{display:flex;align-items:center;justify-content:space-between;margin-top:5px;color:#aaa;font-size:12px}.lpsort button{background:#ffffff12;border:1px solid #ffffff22;color:#fff;border-radius:5px;padding:4px 8px;font-weight:800}
+#rRP{font-size:16px;font-weight:900;color:#fff}
 </style>
 </head>
 <body>
@@ -255,7 +255,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
 <div class="over" id="pause"><div><h2>Paused</h2><button class="pri" id="resume">Resume</button> <button id="restart">Restart</button> <button class="quit">Menu</button></div></div>
 <div class="over" id="results"><div id="rBg"></div><div class="rwrap">
- <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div><div id="rGrade"></div><div id="rRP"></div></div></div>
+ <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div id="rGrade"></div></div>
  <div class="rcols"><div><h3>Statistics</h3><div class="rcard" id="rStats"></div></div>
   <div><h3>Health Graph</h3><div class="rcard rgraph"><canvas id="rGraph" width="560" height="140"></canvas></div><h3>Mods</h3><div class="rcard" id="rMods"></div></div></div>
  <div class="rbtns"><button class="quit">BACK</button><span style="flex:1"></span><button id="vrep">VIEW REPLAY</button><button id="again">RETRY</button></div>
@@ -1215,55 +1215,66 @@ function die(t0){
 }
 
 function savedPlays(){return load('rhythiaLocalPlays1')||{}}
+let localPlaySort='rp';
+function persistPlays(history){
+ // Keep replay history within localStorage limits. If storage is tight, discard the oldest entries first.
+ const compact=JSON.parse(JSON.stringify(history));
+ for(const id of Object.keys(compact))compact[id]=compact[id].slice(-6);
+ while(true){try{localStorage.setItem('rhythiaLocalPlays1',JSON.stringify(compact));return true}catch(e){
+  let oldest=null,oldId=null;for(const id of Object.keys(compact))for(const q of compact[id])if(!oldest||new Date(q.date)<new Date(oldest.date)){oldest=q;oldId=id}
+  if(!oldest)return false;compact[oldId].splice(compact[oldId].indexOf(oldest),1);
+ }}
+}
 function renderLocalPlays(){
- if(!localPlays)return;
- localPlays.textContent='';
- const rows=(savedPlays()[selected.id]||[]).slice().reverse();
+ if(!localPlays)return;localPlays.textContent='';
+ const all=(savedPlays()[selected.id]||[]).slice();
+ const sort=document.createElement('div');sort.className='lpsort';const label=document.createElement('span');label.textContent=all.length+' saved plays';const toggle=document.createElement('button');toggle.textContent='Sort: '+(localPlaySort==='rp'?'RP ↓':'Accuracy ↓');toggle.onclick=()=>{localPlaySort=localPlaySort==='rp'?'accuracy':'rp';renderLocalPlays()};sort.append(label,toggle);localPlays.append(sort);
+ const rows=all.sort((a,b)=>localPlaySort==='rp'?(Number(b.rp||0)-Number(a.rp||0)):(Number(b.acc||0)-Number(a.acc||0))||new Date(b.date)-new Date(a.date));
  if(!rows.length){const e=document.createElement('small');e.textContent='No plays recorded for this map yet.';localPlays.append(e);return}
  rows.slice(0,12).forEach((p,i)=>{
   const b=document.createElement('button');b.className='lplay';
-  const grade=document.createElement('span');grade.className='lg';grade.textContent=p.grade;grade.style.color=GRADE_COL[p.grade]||'#fff';
+  const rank=document.createElement('span');rank.className='lrank';rank.textContent='#'+(i+1);
+  const grade=document.createElement('span');grade.className='lg';grade.textContent=p.grade;grade.style.background=GRADE_COL[p.grade]||'#b45cff';
   const mid=document.createElement('span');mid.className='lm';
   const name=document.createElement('b');name.textContent=new Date(p.date).toLocaleString();
-  const detail=document.createElement('small');detail.textContent=p.acc+'% • '+Number(p.score).toLocaleString()+' score • '+p.speed+'x';
-  mid.append(name,detail);
-  const rp=document.createElement('span');rp.className='lrp';rp.textContent=(p.rp||0)+' RP';
-  b.append(grade,mid,rp);b.title='View this play’s results and replay';b.onclick=()=>showSavedPlay(p);localPlays.append(b);
+  const detail=document.createElement('small');detail.textContent=Number(p.acc).toFixed(2)+'% • '+Number(p.score).toLocaleString()+' score • '+p.speed+'x';
+  mid.append(name,detail);const rp=document.createElement('span');rp.className='lrp';rp.textContent=(p.rp||0)+' RP';
+  b.append(rank,grade,mid,rp);b.title='View this play’s results and replay';b.onclick=()=>showSavedPlay(p);localPlays.append(b);
  });
 }
 function showSavedPlay(p){
  const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName,mapper:p.mapper,diff:p.diff,kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
- LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win||S.window,early:p.early||S.early,half:p.half||S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[])};
- $('rTitle').textContent=p.mapName;$('rDiff').textContent=p.diff?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
+ LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[])};
+ $('rTitle').textContent=p.mapName;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
  $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent='Played on '+new Date(p.date).toLocaleString();
  const gd=$('rGrade');gd.textContent=p.grade;gd.style.color=GRADE_COL[p.grade]||'#fff';
  $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',Number(p.score).toLocaleString()],['Accuracy',Number(p.acc).toFixed(2)+'%'],['Hits',p.hits],['Misses',p.miss],['Max Combo',p.max+'x']]){
-  const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;r.append(l,i,v);st.append(r)
+ for(const[a,b]of [['Score',Number(p.score).toLocaleString()],['Accuracy',Number(p.acc).toFixed(2)+'%'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',(p.rp||0)+' RP']]){
+  const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)
  }
- $('rRP').textContent=(p.rp||0)+' RP';
- $('rMods').textContent=(p.modsText||'')+(p.ranked?' • Ranked':' • Unranked');
- const c=$('rGraph').getContext('2d');c.clearRect(0,0,560,140);c.strokeStyle='#b45cff';c.lineWidth=2;
- const log=p.hlog||[[0,100],[p.end||1,p.failed?0:100]],maxT=Math.max(1,p.end||1);
- c.beginPath();log.forEach(([t,v],i)=>{const x=6+548*t/maxT,y=134-1.08*v;i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+ $('rMods').textContent=(p.modsText||'')+(p.ranked?' +'+(p.rp||0)+' RP':' • Unranked');
+ const c=$('rGraph').getContext('2d'),w=560,h=140;c.clearRect(0,0,w,h);c.font='800 14px Nunito,system-ui';c.fillStyle='#fff';c.textAlign='left';c.fillText(mmss(0),6,18);c.textAlign='right';c.fillText(mmss((p.end||1)/1000/(p.speed||1)),w-6,18);
+ const log=p.hlog?.length?p.hlog:[[0,100],[p.end||1,p.failed?0:100]],maxT=Math.max(1,p.end||1),X=t=>6+548*t/maxT,Y=v=>134-1.08*v;
+ c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));c.strokeStyle='#b45cff';c.lineWidth=2.5;c.stroke();
  $('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
 }
+
 function finish(failed,endAt){
  G.over=true;try{source?.stop()}catch{}
  LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
  const acc=G.hits/(G.hits+G.miss||1)*100;
  const grade=failed?'F':gradeOf(acc);
  let earnedRP=(!failed&&!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,acc,G.speed):0;
- $('rRP').textContent=earnedRP?('+'+earnedRP+' RP'):((!failed&&!G.noFail&&!G.from)?'0 RP':'— RP');
+ 
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
  $('rPlayed').textContent='Played on '+new Date().toLocaleString();
  const gd=$('rGrade');gd.textContent=grade;gd.style.color=GRADE_COL[grade];
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x']]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',earnedRP?('+'+earnedRP+' RP'):((!failed&&!G.noFail&&!G.from)?'0 RP':'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ')+' ';
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end),c=$('rGraph').getContext('2d'),w=560,h=140,top=30,log=[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]];
@@ -1280,7 +1291,7 @@ function finish(failed,endAt){
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')});
-  history[G.m.id]=arr.slice(-6);save('rhythiaLocalPlays1',history);renderLocalPlays();
+  history[G.m.id]=arr.slice(-6);if(!persistPlays(history))say('Could not save local play history: browser storage is full.');renderLocalPlays();
  }
  canvas.style.cursor='';$('results').style.display='grid';
 }
@@ -1466,7 +1477,7 @@ render=()=>{draw0();showRP();
   row.innerHTML='<b>#'+(i+1)+'</b><span class="lav"></span><span><b></b><small></small></span><em></em>';
   const[rank,a,mid,em]=row.children;rank.style.color=['#e8c33c','#ccc','#c8803c'][i]||'#fff';a.textContent=av.textContent;mid.firstChild.textContent=who;
   mid.lastChild.textContent=[x.rp!==undefined&&x.rp+'rp',+x.acc+'%',(x.speed||1)+'x'].filter(Boolean).join(' • ');em.textContent=g;em.style.color=GRADE_COL[g];lb.append(row)});
- const f=document.createElement('small');f.className='lbf';f.textContent=scores.length?'Local scores':'No local scores yet';lb.append(f);
+ const f=document.createElement('small');f.className='lbf';f.textContent=scores.length?'Local scores':'No local scores yet';lb.append(f);renderLocalPlays();
 };
 render();}
 
