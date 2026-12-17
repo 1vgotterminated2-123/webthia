@@ -606,14 +606,109 @@ header #search::placeholder{color:#929298}
  object-fit:contain;margin:0!important;background:#353535!important;
 }
 #settingsPreview .pvbar{display:none!important}
-@media(max-width:900px){
- #settings{left:12px!important;top:12px!important;bottom:12px!important;width:min(460px,calc(100vw - 24px))!important}
- #settingsPreview{display:none!important}
-}
+
 @media(max-width:560px){
  #settings{left:8px!important;right:8px!important;top:8px!important;bottom:8px!important;
   width:auto!important;max-width:none!important;padding:10px!important}
  #settings .bar:first-child{top:-10px;margin:-10px -10px 10px!important}
+}
+
+
+/* Webthia: unified viewport-aware sizing for profile and settings dialogs */
+:root{
+ --wt-left:clamp(14px, min(15.5vw, 22vh), 300px);
+ --wt-panel-w:clamp(340px, 27vw, 520px);
+ --wt-dialog-gap:clamp(12px, 1.5vw, 26px);
+}
+#profileModal{
+ position:fixed!important;inset:0!important;
+ display:none;place-items:start!important;
+ padding:clamp(12px,3vh,28px) 14px 14px var(--wt-left)!important;
+ overflow:auto!important;z-index:60!important;
+}
+#profileModal.open{display:grid!important}
+#profileModal .pmodal{
+ box-sizing:border-box!important;
+ width:min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 28px))!important;
+ max-width:520px!important;min-width:0!important;
+ max-height:calc(100dvh - clamp(24px,6vh,56px))!important;
+ margin:0!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;
+}
+#profileModal .phead{flex:0 0 auto;min-width:0}
+#profileModal .pbody{
+ min-height:0!important;max-height:none!important;flex:1 1 auto!important;
+ overflow-y:auto!important;overflow-x:hidden!important;
+ overscroll-behavior:contain;
+}
+#profileModal .pstats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#profileModal .pstat{min-width:0;overflow-wrap:anywhere}
+#profileModal .pplay{min-width:0;max-width:100%}
+#profileModal .pplay .pdetail{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#profileModal .phead h2{font-size:clamp(17px,1.35vw,23px)!important;overflow-wrap:anywhere}
+#profileModal button{max-width:100%}
+
+/* Settings remains a left-side dialog; map browser remains visible behind it. */
+#settings{
+ box-sizing:border-box!important;position:fixed!important;
+ left:var(--wt-left)!important;right:auto!important;
+ top:clamp(12px,3vh,28px)!important;bottom:clamp(12px,3vh,28px)!important;
+ width:min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 28px))!important;
+ max-width:520px!important;height:auto!important;max-height:none!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ padding:clamp(10px,1.1vw,16px)!important;
+ font-size:clamp(12px,.88vw,15px)!important;
+ border-radius:10px!important;scrollbar-gutter:stable;
+}
+#settings *{box-sizing:border-box}
+#settings .bar{min-width:0;flex-wrap:wrap;gap:clamp(5px,.55vw,9px)!important}
+#settings .bar button{min-width:0;max-width:100%;font-size:clamp(11px,.78vw,13px)!important}
+#settings input:not([type=file]),#settings select{max-width:100%;min-width:0}
+#settings label,#settings small{overflow-wrap:anywhere}
+#settingsBackdrop{z-index:51!important}
+#settingsPreview{
+ box-sizing:border-box!important;
+ left:calc(var(--wt-left) + min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 28px)) + var(--wt-dialog-gap))!important;
+ right:clamp(14px,2vw,32px)!important;
+ top:50%!important;transform:translateY(-50%)!important;
+ width:auto!important;max-width:none!important;
+ max-height:86dvh!important;min-width:0!important;
+ padding:clamp(10px,1.1vw,18px)!important;
+ overflow:auto!important;
+}
+#settingsPreviewMount,#settingsPreview #pvWrap,
+#settingsPreview .pvbox{width:100%!important;min-width:0!important;max-width:none!important}
+#settingsPreview #pvWrap{margin:0!important}
+#settingsPreview .pvbox{position:relative!important;aspect-ratio:16/9!important;height:auto!important;overflow:hidden!important}
+#settingsPreview #pv{
+ display:block!important;width:100%!important;height:100%!important;
+ max-width:100%!important;max-height:100%!important;
+ aspect-ratio:16/9!important;object-fit:contain!important;
+}
+#settingsPreview .pvbar{display:flex!important;flex-wrap:wrap;align-items:center;min-width:0}
+#settingsPreview .pvbar button,#settingsPreview .pvbar small{font-size:clamp(10px,.7vw,12px)!important}
+#settingsPreview .settingsPreviewHead{flex:0 0 auto}
+@media(max-width:1100px){
+ :root{--wt-left:clamp(10px,4vw,42px);--wt-panel-w:clamp(320px,40vw,460px)}
+ #settingsPreview{left:calc(var(--wt-left) + min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 20px)) + 12px)!important;right:12px!important}
+}
+@media(max-width:760px){
+ #profileModal{place-items:center!important;padding:10px!important}
+ #profileModal .pmodal{width:min(560px,100%)!important;max-width:560px!important;max-height:calc(100dvh - 20px)!important}
+ #profileModal .pstats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ #settings{left:8px!important;right:8px!important;top:8px!important;bottom:8px!important;
+  width:auto!important;max-width:none!important;padding:10px!important}
+ #settingsPreview{display:none!important}
+}
+@media(max-width:420px){
+ #profileModal .pstats{grid-template-columns:1fr!important}
+ #profileModal .pstat{display:flex;align-items:center;justify-content:space-between;gap:8px}
+}
+@media(max-height:620px) and (min-width:761px){
+ #profileModal{padding-top:10px!important}
+ #profileModal .pmodal{max-height:calc(100dvh - 20px)!important}
+ #settings{top:10px!important;bottom:10px!important}
+ #settingsPreview{max-height:90dvh!important}
 }
 
 </style>
