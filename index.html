@@ -1214,6 +1214,7 @@ function die(t0){
  raf=requestAnimationFrame(step);
 }
 
+let localPlays=null,lb=null;
 function savedPlays(){return load('rhythiaLocalPlays1')||{}}
 let localPlaySort=load('rhythiaLocalPlaySort')||'rp';
 function persistPlays(history){
@@ -1229,8 +1230,9 @@ function renderLocalPlays(){
  if(!localPlays||!lb)return;
  lb.textContent='';
  const plays=(savedPlays()[selected.id]||[]).slice();
- const legacy=(load('rhythiaScores')[selected.id]||[]).slice();
- const entries=plays.length?plays:legacy.map(x=>({...x,legacy:true}));
+ const legacy=(load('rhythiaScores')[selected.id]||[]).slice().map(x=>({...x,legacy:true}));
+ // Merge both sources instead of hiding legacy leaderboard entries whenever replay history exists.
+ const entries=[...plays,...legacy].filter((p,i,a)=>a.findIndex(q=>String(q.date||'')===String(p.date||'')&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0))===i);
  const sort=document.createElement('div');sort.className='lpsort';
  const label=document.createElement('span');label.textContent=entries.length?'Local scores':'No local scores yet';
  const toggle=document.createElement('button');toggle.textContent='Sort: '+(localPlaySort==='rp'?'RP ↓':'Accuracy ↓');
@@ -1477,8 +1479,8 @@ icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 
  mk('fs','Fullscreen (F)','M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5'));
 const mp=document.createElement('button');mp.textContent='Multiplayer';mp.disabled=true;mp.title='Not available in the web version';
 $('colTab').before(icons,mp);
-const lb=document.createElement('div');lb.id='lb';$('dBest').after(lb);
-const localPlays=lb;
+lb=document.createElement('div');lb.id='lb';$('dBest').after(lb);
+localPlays=lb;
 const draw0=render;
 render=()=>{draw0();showRP();
  if(P.notes.length&&P.id?.startsWith(selected.id))$('dNotes').textContent=P.notes.length+' notes';
