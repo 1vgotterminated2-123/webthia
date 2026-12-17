@@ -294,7 +294,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #pause .pauseActions button:hover{background:#fff;transform:translateY(-1px)}
 #pause .pauseActions small{font-size:10px;color:#777;text-align:center;margin-top:2px}
 @media(max-width:760px){
- #pause .pauseHud{height:100%;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;padding:12px;gap:4px}
+ #pause .pauseHud{height:100%;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(90px,1fr) auto auto auto;padding:12px;gap:4px}
  #pause .pauseTop{grid-column:1/3;grid-row:1;padding-top:8px}
  #pause .pauseLeft{grid-column:1/3;grid-row:2;padding:8px;max-width:none}
  #pause .pauseRight{grid-column:1/3;grid-row:3;flex-direction:row;height:auto;padding:0}
@@ -491,6 +491,129 @@ header #search::placeholder{color:#929298}
   #profileModal .pstat small{font-size:11px!important;text-align:right}
   #profileModal .pplay .pdetail small{font-size:10px}
   #settings .sacts button{font-size:12px;padding:6px 8px}
+}
+
+
+/* Webthia pause overlay reliability and responsive layout */
+#pause{position:fixed!important;inset:0!important;display:none;place-items:center!important;
+  overflow:auto!important;padding:clamp(8px,2vh,22px)!important;
+  background:rgba(0,0,0,.94)!important;z-index:100!important}
+#pause .pauseHud{width:min(1500px,100%)!important;height:min(94dvh,900px)!important;
+  min-height:0!important;grid-template-columns:minmax(0,1fr) minmax(220px,320px) minmax(0,1fr)!important;
+  grid-template-rows:minmax(90px,150px) minmax(0,1fr) minmax(80px,130px)!important}
+#pause .pauseActions{position:relative;z-index:2}
+#pause .pauseActions button{min-height:44px;cursor:pointer}
+@media(max-width:760px){
+ #pause{align-items:start!important}
+ #pause .pauseHud{height:auto!important;min-height:calc(100dvh - 16px)!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  grid-template-rows:auto minmax(90px,1fr) auto auto!important;gap:6px!important;padding:8px!important}
+ #pause .pauseTop{grid-column:1/3!important;grid-row:1!important}
+ #pause .pauseLeft{grid-column:1/3!important;grid-row:2!important;max-height:34dvh;overflow:auto}
+ #pause .pauseRight{grid-column:1/3!important;grid-row:3!important}
+ #pause .pauseBottom{grid-column:1/3!important;grid-row:4!important}
+ #pause .pauseActions{grid-column:1/3!important;grid-row:5!important;width:min(100%,340px)!important;justify-self:center}
+}
+@media(max-height:560px) and (min-width:761px){
+ #pause .pauseHud{height:96dvh!important;grid-template-rows:70px minmax(0,1fr) 70px!important}
+ #pause .pauseTop{padding-top:4px!important}
+ #pause .pauseLeft{max-height:48dvh;overflow:auto}
+ #pause .pauseActions button{min-height:34px;font-size:14px!important}
+ #pause .pauseBottom{padding-bottom:4px!important}
+}
+
+
+/* Profile overlay: left-anchored layout like the Rhythia reference. */
+#profileModal{
+  place-items:start!important;
+  padding:22px 16px 16px clamp(16px,15.6vw,300px)!important;
+  overflow:auto!important;
+}
+#profileModal .pmodal{
+  width:min(502px,calc(100vw - clamp(16px,15.6vw,300px) - 32px))!important;
+  max-width:502px!important;
+  max-height:calc(100dvh - 44px)!important;
+  margin:0!important;
+}
+/* The custom game cursor must render above the dimmed page and profile dialog. */
+#mc{
+  position:fixed!important;
+  inset:0!important;
+  z-index:60!important;
+  pointer-events:none!important;
+}
+#profileModal{z-index:40!important}
+@media(max-width:760px){
+  #profileModal{
+    place-items:center!important;
+    padding:10px!important;
+  }
+  #profileModal .pmodal{
+    width:min(560px,100%)!important;
+    max-width:560px!important;
+    max-height:calc(100dvh - 20px)!important;
+  }
+}
+
+
+/* Webthia settings overlay: retain the map browser behind the panel. */
+#settings{
+ position:fixed!important;left:clamp(12px,15.3vw,300px)!important;right:auto!important;
+ top:clamp(12px,4vh,34px)!important;bottom:clamp(12px,4vh,34px)!important;
+ width:min(500px,calc(100vw - 24px))!important;max-width:500px!important;
+ height:auto!important;max-height:none!important;overflow:auto!important;
+ padding:clamp(12px,1.2vw,18px)!important;
+ background:#0b0b0df7!important;border:1px solid #ffffff22!important;
+ border-radius:12px!important;box-shadow:0 18px 60px #000a!important;
+ z-index:52!important;scrollbar-gutter:stable;
+}
+#settingsBackdrop{
+ display:none;position:fixed;inset:0;background:rgba(0,0,0,.60);
+ z-index:51!important;backdrop-filter:blur(1.5px);
+}
+#settings .bar:first-child{
+ position:sticky;top:calc(-1 * clamp(12px,1.2vw,18px));z-index:5;
+ margin:calc(-1 * clamp(12px,1.2vw,18px)) calc(-1 * clamp(12px,1.2vw,18px)) 12px!important;
+ padding:12px 14px!important;background:#111114!important;
+ border:1px solid #ffffff20;border-radius:11px 11px 0 0;
+}
+#settings .bar:first-child b{font-size:19px}
+#settings #close{min-width:36px;height:36px;padding:0 10px;font-size:17px}
+#settings .bar:not(:first-child){gap:6px!important}
+#settings .bar:not(:first-child) button{
+ flex:1 1 42%;min-width:0;min-height:34px;padding:7px 8px;
+ background:#17171b!important;border:1px solid #ffffff16!important;
+ border-radius:6px!important;font-size:12px!important;
+}
+#settings #sMsg{display:block;padding:9px 10px;background:#111114;border-radius:6px;line-height:1.4}
+#settingsPreview{
+ display:none;position:fixed;z-index:53!important;
+ left:calc(clamp(12px,15.3vw,300px) + min(500px,calc(100vw - 24px)) + 22px);
+ right:clamp(14px,3vw,42px);top:50%;transform:translateY(-50%);
+ max-height:80vh;overflow:hidden;flex-direction:column;
+ background:#353535;border:1px solid #ffffff24;border-radius:2px;
+ box-shadow:0 18px 60px #0008;padding:clamp(12px,1.4vw,22px);
+}
+.settingsPreviewHead{text-align:center;color:#eee;padding:4px 0 10px}
+.settingsPreviewHead b{display:block;font-size:14px;font-weight:900}
+.settingsPreviewHead small{display:block;color:#c6c6c6;font-size:12px;margin-top:3px}
+#settingsPreviewMount{min-height:0}
+#settingsPreview #pvWrap{width:100%;margin:0!important}
+#settingsPreview .pvbox{width:100%;background:#353535!important}
+#settingsPreview #pvBg{display:none!important}
+#settingsPreview #pv{
+ width:100%!important;height:auto!important;aspect-ratio:16/9!important;
+ object-fit:contain;margin:0!important;background:#353535!important;
+}
+#settingsPreview .pvbar{display:none!important}
+@media(max-width:900px){
+ #settings{left:12px!important;top:12px!important;bottom:12px!important;width:min(460px,calc(100vw - 24px))!important}
+ #settingsPreview{display:none!important}
+}
+@media(max-width:560px){
+ #settings{left:8px!important;right:8px!important;top:8px!important;bottom:8px!important;
+  width:auto!important;max-width:none!important;padding:10px!important}
+ #settings .bar:first-child{top:-10px;margin:-10px -10px 10px!important}
 }
 
 </style>
@@ -1160,7 +1283,7 @@ async function begin(noFail,quick=false){
  finally{busy=false}
 }
 function stop(){stopFrame();try{source?.stop()}catch{}source=null;G=null}
-function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('pause').style.display=$('results').style.display='none';$('menu').style.display='';render()}
+function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render()}
 function renderPauseLeaderboard(){
  const box=$('pauseLeaderboard');box.textContent='';
  const name=load('rhythiaUsername')||load('username')||'You';
@@ -1187,18 +1310,23 @@ function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
  G.paused=true;if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:null,elapsed=Math.max(0,now()),duration=Math.max(1,G.end-G.from),pct=clamp(elapsed/duration*100,0,100);
+ // Show the overlay first; optional leaderboard rendering must never prevent pausing.
+ const pauseLayer=$('pause');
+ pauseLayer.style.setProperty('display','grid','important');
+ pauseLayer.style.visibility='visible';
+ pauseLayer.style.pointerEvents='auto';
+ pauseLayer.style.zIndex='100';
  $('pauseTitle').textContent=G.m?.name||'Paused';
  $('pauseTime').textContent=mmss(elapsed/1000)+' / '+mmss(duration/1000);
  $('pauseProgress').style.width=pct+'%';
- renderPauseLeaderboard();
  $('pausePoints').textContent=G.score.toLocaleString();
  $('pauseMisses').textContent=G.miss.toLocaleString();
  $('pauseNotes').textContent=G.hits+'/'+judged;
  $('pausePauses').textContent=G.pauses;
  $('pauseAccuracy').textContent=acc===null?'--':acc.toFixed(2)+'%';
- $('pause').style.display='grid';
+ try{renderPauseLeaderboard()}catch(err){$('pauseLeaderboard').textContent='Leaderboard unavailable';}
 }
-async function resume(){if(!G?.paused)return;if(!G.replay)lockMouse();await ac.resume();G.paused=false;G.jumped=!G.replay;$('pause').style.display='none';nextFrame()}
+async function resume(){if(!G?.paused)return;if(!G.replay)lockMouse();await ac.resume();G.paused=false;G.jumped=!G.replay;$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';nextFrame()}
 // ac.currentTime moves in coarse steps, which stutters on high refresh screens, so interpolate between them
 let ckOff=0,ckLast=0;
 function clock(){
@@ -1827,10 +1955,35 @@ for(const[id,on]of[['colTab',true],['allTab',false]])$(id).onclick=()=>{onlyMark
 $('search').addEventListener('input',()=>render());
 for(const[id,k]of[['qLock','lock'],['qSpin','spin']]){$(id).classList.toggle('on',!!S[k]);$(id).onclick=()=>{IN[k].checked=!S[k];IN[k].onchange();$(id).classList.toggle('on',S[k])}}
 showRP();
-$('opt').onclick=()=>$('settings').style.display='block';
-$('close').onclick=()=>{$('settings').style.display='none';drawPreview()};
+let settingsOpen=false,settingsBackdrop=null,settingsPreview=null,pvAnchor=null;
+function openSettings(){
+ if(settingsOpen)return;settingsOpen=true;
+ const panel=$('settings'),pvWrap=$('pvWrap');
+ settingsBackdrop=document.createElement('div');settingsBackdrop.id='settingsBackdrop';
+ settingsBackdrop.addEventListener('click',closeSettings);
+ document.body.append(settingsBackdrop);
+ settingsPreview=document.createElement('section');settingsPreview.id='settingsPreview';
+ settingsPreview.innerHTML='<div class="settingsPreviewHead"><b>Settings Preview</b><small>Live map preview</small></div><div id="settingsPreviewMount"></div>';
+ document.body.append(settingsPreview);
+ if(pvWrap){pvAnchor=document.createComment('map preview home');pvWrap.parentNode.insertBefore(pvAnchor,pvWrap);$('settingsPreviewMount').append(pvWrap)}
+ panel.style.display='block';panel.setAttribute('aria-modal','true');panel.setAttribute('role','dialog');
+ panel.style.zIndex='52';settingsBackdrop.style.display='block';settingsPreview.style.display='flex';
+ requestAnimationFrame(()=>{try{drawPreview()}catch(e){}});
+}
+function closeSettings(){
+ if(!settingsOpen)return;settingsOpen=false;
+ const pvWrap=$('pvWrap');
+ if(pvWrap&&pvAnchor?.parentNode)pvAnchor.parentNode.insertBefore(pvWrap,pvAnchor);
+ pvAnchor?.remove();pvAnchor=null;
+ $('settings').style.display='none';$('settings').removeAttribute('aria-modal');$('settings').removeAttribute('role');
+ settingsBackdrop?.remove();settingsPreview?.remove();settingsBackdrop=settingsPreview=null;
+ try{drawPreview()}catch(e){}
+}
+$('opt').onclick=openSettings;
+$('close').onclick=closeSettings;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsOpen)closeSettings()});
 const mc=$('mc'),mx=mc.getContext('2d'),M={x:0,y:0,in:false,drawn:false,trail:[]};
-const menuUp=()=>!G||(G.over&&!G.dying)||(G.paused&&!G.viewer);
+const menuUp=()=>!G||(G.over&&!G.dying)||(G.paused&&!G.viewer)||!!$('profileModal')?.classList.contains('open');
 function trackMouse(e){
  M.in=e.pointerType!=='touch';M.x=e.clientX;M.y=e.clientY;
  if(M.in&&S.trail&&menuUp())M.trail.push([M.x,M.y,performance.now()]);
