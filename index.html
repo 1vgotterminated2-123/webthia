@@ -881,6 +881,16 @@ html body #sprev[style*="display: block"]{pointer-events:none;left:calc(max(12px
 html,body{width:100%;height:100%;overflow:hidden}
 #menu{overflow:hidden!important}
 @media(min-width:901px){#list.rows{padding:calc(33*var(--mvh,1vh)) 0 calc(40*var(--mvh,1vh)) 48px!important}}
+
+/* v3: roomier map grid, no badge overlap */
+@media(min-width:901px){
+#menu main{grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr)!important}
+#menu #list:not(.rows){grid-template-columns:repeat(auto-fill,minmax(176px,1fr))!important;gap:calc(.7*var(--mvw,1vw))!important;padding-right:0!important}
+}
+#list:not(.rows) .map[data-r]::before{top:8px;left:8px;padding:4px 7px;font-size:10px}
+#list:not(.rows) .map .stars{top:8px;right:8px;padding:4px 7px;font-size:12px}
+#list:not(.rows) .map .mapname{font-size:16px}
+#list:not(.rows) .map>div{padding:30px 11px 10px}
 </style>
 
 </head>
