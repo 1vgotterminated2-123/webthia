@@ -273,7 +273,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #list .map>button{z-index:2}
 
 /* Screenshot-inspired pause screen. */
-#pause{background:rgba(0,0,0,.91);color:#eee;z-index:30}
+#pause{background:rgba(0,0,0,.45);color:#eee;z-index:30}
 #pause .pauseHud{position:relative;width:min(100%,1500px);height:min(94vh,900px);min-height:560px;background:transparent;border:0;padding:0;min-width:0;display:grid;grid-template-columns:1fr 320px 1fr;grid-template-rows:150px 1fr 150px;align-items:center;gap:12px}
 #pause .pauseTop{grid-column:2;grid-row:1;text-align:center;align-self:start;padding-top:20px}
 #pause .pauseTop h2{font-size:23px;margin:0 0 5px;color:#ddd}
@@ -490,7 +490,7 @@ header #search::placeholder{color:#929298}
 /* Webthia pause overlay reliability and responsive layout */
 #pause{position:fixed!important;inset:0!important;display:none;place-items:center!important;
   overflow:auto!important;padding:clamp(8px,2vh,22px)!important;
-  background:rgba(0,0,0,.94)!important;z-index:100!important}
+  background:rgba(0,0,0,.45)!important;z-index:100!important}
 #pause .pauseHud{width:min(1500px,100%)!important;height:min(94dvh,900px)!important;
   min-height:0!important;grid-template-columns:minmax(0,1fr) minmax(220px,320px) minmax(0,1fr)!important;
   grid-template-rows:minmax(90px,150px) minmax(0,1fr) minmax(80px,130px)!important}
@@ -953,6 +953,21 @@ html,body{width:100%;height:100%;overflow:hidden}
 }
 #menu.scrolling #dCover,#menu.scrolling #dCoverBg{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){#dCover,#dCoverBg{animation:none!important}#menu .top.swap #coverWrap,#menu .top.swap .board{animation-duration:.01s}}
+
+/* Pause menu: just the DQ notice and the three buttons, centred */
+#pause .pauseHud{display:flex!important;align-items:center!important;justify-content:center!important;height:auto!important;min-height:0!important;padding:0!important}
+#pause .pauseActions{width:min(100%,340px)!important;justify-self:auto!important}
+#pause .pauseActions small{font-size:12px;color:#999;line-height:1.35;margin-top:6px}
+
+/* Rhythia-style RP chip: weighted (left) | raw (right, blue) */
+.pplay .prp.rpchip{display:inline-flex;align-items:stretch;flex:none;height:44px;border:1px solid #ffffff1f;border-radius:9px;overflow:hidden;background:#1c1c20;text-align:center;line-height:1.05}
+.pplay .prp.rpchip>span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;padding:0 10px}
+.pplay .prp.rpchip i{font-style:normal;font-size:13px;font-weight:900;color:#e4e4e8}
+.pplay .prp.rpchip b{display:block;font-size:17px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.pplay .prp.rpchip .rpr{background:#18233d;margin-left:-8px;padding-left:20px;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%)}
+.pplay .prp.rpchip .rpr i{color:#5b9cff}
+.pplay .prp.rpchip .rpw:first-child+.rpr{border-left:0}
+@media(max-width:600px){.pplay .prp.rpchip{height:38px}.pplay .prp.rpchip>span{min-width:40px;padding:0 7px}.pplay .prp.rpchip .rpr{padding-left:14px}.pplay .prp.rpchip b{font-size:14px}.pplay .prp.rpchip i{font-size:11px}}
 </style>
 
 </head>
@@ -994,13 +1009,6 @@ html,body{width:100%;height:100%;overflow:hidden}
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
 <div class="over" id="pause">
  <div class="pauseHud">
-  <div class="pauseTop"><h2 id="pauseTitle">Map</h2><div id="pauseTime">00:00 / 00:00</div><div class="pauseTrack"><i id="pauseProgress"></i></div></div>
-  <section class="pauseSide pauseRight">
-   <div><h3>POINTS</h3><b id="pausePoints">0</b></div>
-   <div><h3>MISSES</h3><b id="pauseMisses">0</b></div>
-   <div><h3>NOTES</h3><b id="pauseNotes">0/0</b></div>
-  </section>
-  <section class="pauseSide pauseBottom"><div><h3>PAUSES</h3><b id="pausePauses">1</b></div><div><h3>ACCURACY</h3><b id="pauseAccuracy">100%</b></div></section>
   <div class="pauseActions"><button class="pri" id="resume">Resume</button><button id="restart">Restart</button><button class="quit">Back to menu</button><small>Pausing disqualifies RP gain for this run. Restart for a clean attempt.</small></div>
  </div>
 </div>
@@ -1640,21 +1648,12 @@ function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas
 function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
  G.paused=true;if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
- const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:null,elapsed=Math.max(0,now()),duration=Math.max(1,G.end-G.from),pct=clamp(elapsed/duration*100,0,100);
  // Show the overlay.
  const pauseLayer=$('pause');
  pauseLayer.style.setProperty('display','grid','important');
  pauseLayer.style.visibility='visible';
  pauseLayer.style.pointerEvents='auto';
  pauseLayer.style.zIndex='100';
- $('pauseTitle').textContent=G.m?.name||'Paused';
- $('pauseTime').textContent=mmss(elapsed/1000)+' / '+mmss(duration/1000);
- $('pauseProgress').style.width=pct+'%';
- $('pausePoints').textContent=G.score.toLocaleString();
- $('pauseMisses').textContent=G.miss.toLocaleString();
- $('pauseNotes').textContent=G.hits+'/'+judged;
- $('pausePauses').textContent=G.pauses;
- $('pauseAccuracy').textContent=acc===null?'--':acc.toFixed(2)+'%';
 }
 async function resume(){if(!G?.paused)return;if(!G.replay)lockMouse();await ac.resume();G.paused=false;G.jumped=!G.replay;$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';nextFrame()}
 // ac.currentTime moves in coarse steps, which stutters on high refresh screens, so interpolate between them
@@ -2073,15 +2072,49 @@ function hud(t){
  // across the entire monitor.
  const hudW=Math.min(W,H*1.25),hudX=(W-hudW)/2;
  const u=clamp(Math.min(hudW/1024,H/824),.5,1.6);
- const lx=hudX+hudW*.22-clamp(hudW/1024,.5,1.6)*S.panelGap;
- const rx=hudX+hudW*.76+S.panelGap*u;
+ const lx0=hudX+hudW*.22-clamp(hudW/1024,.5,1.6)*S.panelGap;
+ const rx0=hudX+hudW*.76+S.panelGap*u;
  const center=hudX+hudW*.5,judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
- const cell=(label,val,x,y)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,y,14*u,S.textColor,'center',800);tx(val,x,y+25*u,16*u*S.fontSize,S.textColor,'center',800);ctx.globalAlpha=1};
  frontFx(u);if(S.guiOff)return;
- if(S.panelBg>0){ctx.globalAlpha=S.panelBg;for(const x of[lx,rx]){ctx.save();ctx.translate(x,H*.5);ctx.transform(1,(x<W/2?1:-1)*S.panelAngle,0,1,0,0);rr(-70*u,-H*.33,140*u,H*.66,10*u,S.panelColor);ctx.restore()}ctx.globalAlpha=1}
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))cell('RP',G.pauses?'DQ':rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+'',rx,H*.36);
- if(S.showScore)cell('SCORE',G.score.toLocaleString(),rx,H*.62);$('vWho').style.visibility=S.hideBoard?'hidden':'';
- if(S.ring)comboRing(lx,H*.385,30*u);
+ const fs=S.fontSize,grade=gradeOf(acc);
+ const mw=(str,size,wt=800)=>{ctx.font=`${wt} ${size}px Nunito,system-ui`;return ctx.measureText(str).width};
+ // Column items. h = height in units of the column scale, hw(s) = half width at scale s, draw(x,top,s) paints with its top edge at `top`.
+ const cell=(label,val)=>({h:27+15*fs,hw:s=>Math.max(mw(label,14*s),mw(val,16*s*fs))/2,draw:(x,top,s)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,top+10*s,14*s,S.textColor,'center',800);tx(val,x,top+(24+11*fs)*s,16*s*fs,S.textColor,'center',800);ctx.globalAlpha=1}});
+ const ringItem={h:66,hw:s=>33*s,draw:(x,top,s)=>comboRing(x,top+33*s,30*s)};
+ const gradeItem={h:33,hw:s=>mw(grade,38*s,900)/2+3*s,draw:(x,top,s)=>{ctx.lineJoin='round';ctx.lineWidth=5*s;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*s}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,x,top+30*s);tx(grade,x,top+30*s,38*s,GRADE_COL[grade],'center',900)}};
+ // Only what is switched on takes part in the layout, so the column re-spaces itself instead of leaving gaps.
+ const L=[],R=[];
+ if(S.showPauses)L.push(cell('PAUSES',G.pauses+''));
+ if(S.ring)L.push(ringItem);
+ if(S.showGrade)L.push(gradeItem);
+ if(S.showAcc)L.push(cell('ACCURACY',(acc===100?'100':acc.toFixed(2))+'%'));
+ if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
+ if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+''));
+ if(S.showMisses)R.push(cell('MISSES',G.miss+''));
+ if(S.showScore)R.push(cell('SCORE',G.score.toLocaleString()));
+ if(S.showNotes)R.push(cell('NOTES',G.hits+'/'+judged));
+ // Where the play area really is on screen (3 cells wide at the grid plane, plus cursor margin and camera parallax/spin travel).
+ const pfHalf=(1.5+.2+BOUND*S.para/40+(S.spin?.6:0))*focal()/CD,gap=12*u,edge=6;
+ const band=H*.6,bandTop=H*.2; // both columns share one vertical band centred on the play area
+ const hwOf=(items,s)=>{let w=0;for(const i of items)w=Math.max(w,i.hw(s));return S.panelBg>0&&items.length?Math.max(w,70*s):w};
+ // Scale a column down if it can't fit between the screen edge and the play area, or into the band; then space its items evenly.
+ const plan=(items,room)=>{
+  if(!items.length)return null;
+  let s=u;const w=hwOf(items,u);
+  if(w>0)s=u*clamp(room/(2*w),.4,1);
+  const sumH=items.reduce((a,i)=>a+i.h,0),n=items.length;
+  s=Math.min(s,band/(sumH+(n+1)*8));
+  const sumPx=sumH*s,g=Math.min((band-sumPx)/(n+1),80*s),total=sumPx+(n+1)*g;
+  let y=bandTop+(band-total)/2+g;const tops=items.map(i=>{const v=y;y+=i.h*s+g;return v});
+  return{s,tops,hw:hwOf(items,s)};
+ };
+ const pl=plan(L,center-pfHalf-gap-edge),pr=plan(R,W-edge-(center+pfHalf+gap));
+ const lx=pl?clamp(Math.min(lx0,center-pfHalf-gap-pl.hw),pl.hw+edge,W):lx0;
+ const rx=pr?clamp(Math.max(rx0,center+pfHalf+gap+pr.hw),0,W-edge-pr.hw):rx0;
+ if(S.panelBg>0){ctx.globalAlpha=S.panelBg;for(const[x,p]of[[lx,pl],[rx,pr]]){if(!p)continue;const hw=Math.max(70*p.s,p.hw+8*p.s);ctx.save();ctx.translate(x,H*.5);ctx.transform(1,(x<W/2?1:-1)*S.panelAngle,0,1,0,0);rr(-hw,-H*.33,2*hw,H*.66,10*p.s,S.panelColor);ctx.restore()}ctx.globalAlpha=1}
+ $('vWho').style.visibility=S.hideBoard?'hidden':'';
+ if(pl)L.forEach((it,i)=>it.draw(lx,pl.tops[i],pl.s));
+ if(pr)R.forEach((it,i)=>it.draw(rx,pr.tops[i],pr.s));
  if(!G.viewer&&!G.replay&&!S.hideBoard)drawHudBoard(u,lx);
  // Song information and progress are sized against the centered game layout.
  if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
@@ -2089,15 +2122,6 @@ function hud(t){
  if(S.showInfo)tx(mmss(clamp(t,0,G.end)/1000/G.speed)+' / '+mmss(G.end/1000/G.speed),center,H*.127,15*u,'#fff','center',800);
  const bw=hudW*.47,bx=center-bw/2,by=H*.15;
  if(S.showProgress){rr(bx,by,bw,5*u,3*u,'#ffffff30');ctx.globalAlpha=S.barAlpha;rr(bx,by,Math.max(5*u,bw*clamp(t/G.end,0,1)),5*u,3*u,S.barColor);ctx.globalAlpha=1}
- // Left column: pauses, grade, accuracy.
- if(S.showPauses)cell('PAUSES',G.pauses+'',lx,H*.24);
- const grade=gradeOf(acc);
- if(S.showGrade){ctx.lineJoin='round';ctx.lineWidth=5*u;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*u}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,lx,H*.47);tx(grade,lx,H*.47,38*u,GRADE_COL[grade],'center',900)}
- if(S.showAcc)cell('ACCURACY',(acc===100?'100':acc.toFixed(2))+'%',lx,H*.70);
- // Right column: points, misses, notes.
- if(S.showPoints)cell('POINTS',G.score.toLocaleString(),rx,H*.24);
- if(S.showMisses)cell('MISSES',G.miss+'',rx,H*.46);
- if(S.showNotes)cell('NOTES',G.hits+'/'+judged,rx,H*.70);
  if(G.combo){ctx.globalAlpha=S.comboOpacity;tx(G.combo+'',center,H*S.comboY/100,48*u*S.comboSize/100,S.comboColor,'center',900);ctx.globalAlpha=1}
  if(!G.viewer){drawHudMods(u)}
  if(S.showHealth){ctx.globalAlpha=S.healthAlpha;const hw=hudW*.3;rr(center-hw/2,H-12*u,hw,4*u,2*u,'#ffffff24');rr(center-hw/2,H-12*u,Math.max(0,hw*G.health/100),4*u,2*u,S.healthColor);ctx.globalAlpha=1}
@@ -2118,7 +2142,7 @@ function drawHudBoard(u,lx){
  const x0=lx-345*ub,pitch=46*ub,av=32*ub,tx0=x0+44*ub,fa=v=>String(+v.toFixed(2));
  ctx.save();ctx.globalAlpha=S.hudOpacity;
  rows.forEach((r,i)=>{
-  const y=H*.405+i*pitch;
+  const y=H*.5+3*ub-(rows.length-1)*pitch/2+i*pitch;
   rr(x0,y-22*ub,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
   tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,y-22*ub+av*.7,av*.55,'#2a2a2a','center',900);
   tx('#'+r.rank+' '+r.name,tx0,y,16*ub*S.fontSize,S.textColor,'left',900);
@@ -2316,10 +2340,13 @@ function renderProfile(){
  $('pBestGrade').textContent=best?(best.grade||gradeOf(Number(best.acc)||0)):'—';
  const rows=(id,items,empty)=>{const root=$(id);root.textContent='';if(!items.length){const e=document.createElement('div');e.className='pempty';e.textContent=empty;root.append(e);return}
  items.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='pplay';const grade=p.grade||gradeOf(Number(p.acc)||0);b.style.setProperty('--grade',GRADE_COL[grade]||'#777');const g=document.createElement('span');g.className='pg';g.textContent=grade;g.style.color=GRADE_COL[grade]||'#fff';const d=document.createElement('span');d.className='pdetail';const title=document.createElement('b');title.textContent=p.mapName||([...DEMOS,...library].find(m=>m.id===p.mapId)?.name)||'Unknown map';const sub=document.createElement('small');sub.textContent=(p.synthetic?'Best play on this map':Number(p.acc||0).toFixed(2)+'% • '+Number(p.score||0).toLocaleString()+' score'+(p.date?' • '+new Date(p.date).toLocaleDateString():''));d.append(title,sub);const rp=document.createElement('span');rp.className='prp';
-  if(p.wRP!==undefined){ // counted play: big = what it adds to your total, small = the play's own RP x its weight
-   const m=document.createElement('b'),sm=document.createElement('small');m.textContent=Math.round(p.wRP)+'rp';sm.textContent=Math.round(p.rp)+' \u00d7 '+(p.wW*100).toFixed(1)+'%';
-   rp.title='This play is worth '+Math.round(p.rp)+' RP. As your #'+p.wN+' best ranked map it is weighted '+(p.wW*100).toFixed(1)+'% (0.97^'+(p.wN-1)+'), so it adds '+p.wRP.toFixed(2)+' RP to your total.';rp.append(m,sm)
-  }else{const m=document.createElement('b');m.textContent=(Number(p.rp)||0)+'rp';rp.append(m);if(p.rpNote){const sm=document.createElement('small');sm.textContent=p.rpNote;rp.append(sm)}}
+  // Rhythia-style chip: left = what the play adds to your total (weighted), right (blue) = the play's own RP
+  const chip=(v,cls)=>{const x=document.createElement('span');x.className=cls;const l=document.createElement('i');l.textContent='RP';const n=document.createElement('b');n.textContent=v;x.append(l,n);return x};
+  rp.className='prp rpchip';
+  if(p.wRP!==undefined){
+   rp.title='This play is worth '+Math.round(p.rp)+' RP. As your #'+p.wN+' best ranked map it is weighted '+(p.wW*100).toFixed(1)+'% (0.97^'+(p.wN-1)+'), so it adds '+p.wRP.toFixed(2)+' RP to your total.';
+   rp.append(chip(Math.round(p.wRP),'rpw'),chip(Math.round(p.rp),'rpr'))
+  }else{rp.title='This play is worth '+Math.round(Number(p.rp)||0)+' RP'+(p.rpNote?' ('+p.rpNote+', so it does not count toward your total)':'');rp.append(chip(Math.round(Number(p.rp)||0),'rpr'));if(p.rpNote)sub.textContent+=' \u2022 '+p.rpNote}
   b.append(g,d,rp);if(p.synthetic){b.disabled=true;b.style.cursor='default'}else b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
  const board=rpBoard(),mapOf=id=>[...DEMOS,...library].find(m=>m.id===id),bestPlay=new Map();
  // the play that currently counts for each ranked map = its highest-RP saved play
