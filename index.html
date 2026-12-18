@@ -278,7 +278,6 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #pause .pauseSide{color:#aaa;text-align:center;background:transparent;border:0;padding:12px;min-width:0}
 #pause .pauseSide h3{font-size:16px;letter-spacing:.04em;margin:0 0 8px;color:#777}
 #pause .pauseSide b{font-size:21px;color:#aaa}
-#pause .pauseLeft{grid-column:1;grid-row:2;justify-self:stretch;align-self:center;text-align:left;padding-left:8%;max-width:460px}
 .pausePlayer{display:flex;align-items:center;gap:12px;padding:9px 10px;margin:6px 0;background:#ffffff08;border-radius:8px}
 .pausePlayer>div{flex:1;min-width:0}
 .pausePlayer b{display:block!important;font-size:15px!important;color:#bbb!important}
@@ -294,25 +293,14 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #pause .pauseActions button:hover{background:#fff;transform:translateY(-1px)}
 #pause .pauseActions small{font-size:10px;color:#777;text-align:center;margin-top:2px}
 @media(max-width:760px){
- #pause .pauseHud{height:100%;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(90px,1fr) auto auto auto;padding:12px;gap:4px}
+ #pause .pauseHud{height:100%;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto;padding:12px;gap:4px}
  #pause .pauseTop{grid-column:1/3;grid-row:1;padding-top:8px}
- #pause .pauseLeft{grid-column:1/3;grid-row:2;padding:8px;max-width:none}
  #pause .pauseRight{grid-column:1/3;grid-row:3;flex-direction:row;height:auto;padding:0}
  #pause .pauseBottom{grid-column:1/3;grid-row:4;padding:6px}
  #pause .pauseActions{grid-column:1/3;grid-row:5;width:min(100%,320px);justify-self:center}
 }
 
 
-.pauseLeaderboard{display:flex;flex-direction:column;gap:7px;width:100%;max-height:420px;overflow:auto;padding:2px 5px 2px 0}
-.pauseBoardRow{display:grid;grid-template-columns:34px 25px minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 9px;background:#ffffff0a;border-radius:6px;min-width:0;text-align:left}
-.pauseBoardRow.current{background:#ffffff14;border-left:3px solid #eee}
-.pauseBoardRank{font-size:13px;color:#999}
-.pauseBoardRow .pauseAvatar{width:24px;height:24px;font-size:11px;font-weight:900}
-.pauseBoardMid{display:flex;flex-direction:column;min-width:0;gap:2px}
-.pauseBoardMid>b{font-size:13px!important;color:#ccc!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pauseBoardMid small{font-size:10px;color:#858585;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pauseBoardRow>strong{font-size:12px;color:#bbb}
-#pause .pauseLeft{max-width:560px}
 #rGrade[hidden]{display:none!important}
 
 
@@ -507,17 +495,15 @@ header #search::placeholder{color:#929298}
  #pause{align-items:start!important}
  #pause .pauseHud{height:auto!important;min-height:calc(100dvh - 16px)!important;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-  grid-template-rows:auto minmax(90px,1fr) auto auto!important;gap:6px!important;padding:8px!important}
+  grid-template-rows:auto auto auto auto!important;gap:6px!important;padding:8px!important}
  #pause .pauseTop{grid-column:1/3!important;grid-row:1!important}
- #pause .pauseLeft{grid-column:1/3!important;grid-row:2!important;max-height:34dvh;overflow:auto}
- #pause .pauseRight{grid-column:1/3!important;grid-row:3!important}
+  #pause .pauseRight{grid-column:1/3!important;grid-row:3!important}
  #pause .pauseBottom{grid-column:1/3!important;grid-row:4!important}
  #pause .pauseActions{grid-column:1/3!important;grid-row:5!important;width:min(100%,340px)!important;justify-self:center}
 }
 @media(max-height:560px) and (min-width:761px){
  #pause .pauseHud{height:96dvh!important;grid-template-rows:70px minmax(0,1fr) 70px!important}
  #pause .pauseTop{padding-top:4px!important}
- #pause .pauseLeft{max-height:48dvh;overflow:auto}
  #pause .pauseActions button{min-height:34px;font-size:14px!important}
  #pause .pauseBottom{padding-bottom:4px!important}
 }
@@ -920,14 +906,13 @@ html body #sprev[style*="display: block"]{pointer-events:none;left:calc(max(12px
 <div class="over" id="pause">
  <div class="pauseHud">
   <div class="pauseTop"><h2 id="pauseTitle">Map</h2><div id="pauseTime">00:00 / 00:00</div><div class="pauseTrack"><i id="pauseProgress"></i></div></div>
-  <section class="pauseSide pauseLeft"><h3>LEADERBOARD</h3><div class="pauseLeaderboard" id="pauseLeaderboard"></div></section>
   <section class="pauseSide pauseRight">
    <div><h3>POINTS</h3><b id="pausePoints">0</b></div>
    <div><h3>MISSES</h3><b id="pauseMisses">0</b></div>
    <div><h3>NOTES</h3><b id="pauseNotes">0/0</b></div>
   </section>
   <section class="pauseSide pauseBottom"><div><h3>PAUSES</h3><b id="pausePauses">1</b></div><div><h3>ACCURACY</h3><b id="pauseAccuracy">100%</b></div></section>
-  <div class="pauseActions"><button class="pri" id="resume">Resume</button><button id="restart">Restart</button><button class="quit">Back to menu</button><small>Pausing disables online score submission.</small></div>
+  <div class="pauseActions"><button class="pri" id="resume">Resume</button><button id="restart">Restart</button><button class="quit">Back to menu</button><small>Pausing disqualifies RP gain for this run. Restart for a clean attempt.</small></div>
  </div>
 </div>
 <div class="over" id="results"><div id="rBg"></div><div class="rwrap">
@@ -1041,7 +1026,7 @@ const NEW=[['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelCom
 ['rays','Background rays',false,'BackgroundRaysEnabled'],['rayPower','Ray intensity',1,'BackgroundRaysIntensity'],['rayAlpha','Ray opacity',.07,'BackgroundRaysOpacity'],['rayWidth','Ray width',20,'BackgroundRaysWidth'],
 ['bgGrid','Background grid',false,'BackgroundGridEnabled'],['bgGridAlpha','Background grid opacity',.22,'BackgroundGridOpacity'],['bgGridWidth','Background grid width',8,'BackgroundGridLineWidth'],['bgCell','Background grid cell',320,'BackgroundGridCellSize'],['bgCenter','Background grid center gap',1100,'BackgroundGridCenterGap'],['bgGridSpeed','Background grid speed',.75,'BackgroundGridSpeedMultiplier'],['bgFade','Background grid fade',1.35,'BackgroundGridFadeFalloff'],['gridParallax','Grid Parallax',0,'GridParallax'],
 ['panelColor','Panel color','#560707'],['panelBg','Panel background opacity',0,'PanelBackgroundOpacity'],['panelGap','Panel gap',0,'PanelGap'],['panelAngle','Panel angle',0,'PanelAngle'],
-['vignette','Fail vignette opacity',0,'FailVignetteOpacity'],['vignetteColor','Vignette color','#e60d0d'],['missFx','Miss flash opacity',0,'MissEffectOpacity'],['spinBound','Bounded spin camera',false,'SpinBoundedCamera'],['showScore','Score counter',false,'RightPanelScoreEnabled'],['hideBoard','Hide replay leaderboard',false,'HideLeaderboard'],['guiOff','Hide game HUD',false,'GameSceneDisableGui'],['replayUI','Replay toolbox',true,'ReplayOverlayEnabled']];
+['vignette','Fail vignette opacity',0,'FailVignetteOpacity'],['vignetteColor','Vignette color','#e60d0d'],['missFx','Miss flash opacity',0,'MissEffectOpacity'],['spinBound','Bounded spin camera',false,'SpinBoundedCamera'],['showScore','Score counter',false,'RightPanelScoreEnabled'],['hideBoard','Hide leaderboard',false,'HideLeaderboard'],['guiOff','Hide game HUD',false,'GameSceneDisableGui'],['replayUI','Replay toolbox',true,'ReplayOverlayEnabled']];
 for(const[k,l,d,f]of NEW){DEFS.push([k,l,d]);S[k]??=load('rhythiaSettings')[k]??d}
 for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1,d*4)];
 Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180]});
@@ -1387,7 +1372,7 @@ let START=0,startFor='';
 function syncStart(){
  if(selected.id!==startFor){startFor=selected.id;START=0}
  const last=P.notes.at(-1)?.t||0,b=$('startTag');if(last)START=Math.min(START,last);
- b.hidden=!START;b.textContent='Starts at '+mmss(START/1000/S.speed)+' ✕';
+ b.hidden=true;{const t=$('play').firstChild;if(t&&t.nodeType===3)t.textContent=START?'PRACTICE':'PLAY'}
 }
 function drawPreview(){
  syncStart();
@@ -1408,7 +1393,7 @@ function showDetail(){
   if(name){const s=document.createElement('span');s.textContent='< '+name+' >';if(tier)s.style.color=TIER_COL[tier]||'';dm.append(s)}
   if(m.mapper)dm.append((dm.childNodes.length?'\n':'')+'Mapped by '+m.mapper)};
  meta(knownTier(m));diffInfo(m).then(i=>{if(selected===m)meta(i.tier)}).catch(()=>{});$('dRank').innerHTML='<svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /> </svg>  '+(isRanked(m)?'Ranked':'Unranked');$('play').textContent='PLAY';
- if(isRanked(m))diffInfo(m).then(i=>{if(selected!==m)return;const x=document.createElement('small');x.textContent='MAX '+rpFor(i.stars,100,S.speed)+' RP';$('play').replaceChildren('PLAY',x)}).catch(()=>{});
+ if(isRanked(m))diffInfo(m).then(i=>{if(selected!==m)return;const x=document.createElement('small');x.textContent='MAX '+rpFor(i.stars,100,S.speed)+' RP';$('play').replaceChildren(START&&startFor===m.id?'PRACTICE':'PLAY',x)}).catch(()=>{});
  $('dNotes').textContent=m.count?m.count+' notes':'';
  $('mark').classList.toggle('on',marks().includes(m.id));
  $('dBest').textContent=b?`${b.score.toLocaleString()} points, ${b.acc}%, ${modName(b.speed||1)}`:'No passes yet. Press PLAY to set one.';
@@ -1535,7 +1520,8 @@ async function begin(noFail,quick=false){
   notes=mirrorNotes(notes);
   const from=m.id===startFor?Math.min(START,notes.at(-1).t):0;
   notes=notes.filter(n=>n.t>=from).map(n=>({...n,done:0}));
-  const at=ac.currentTime+(quick?.08:2);master.gain.value=S.volume;
+  const at=ac.currentTime+2; // same 2s lead-in for normal starts and quick retries
+  master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=S.speed;source.connect(master);source.start(at,from/1000)}
   G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hp.base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:curMods(),off:S.offset,
    end:Math.max(notes.at(-1).t+1000,buffer?buffer.duration*1000:0),colors:S.colors.split(',')};
@@ -1548,33 +1534,11 @@ async function begin(noFail,quick=false){
 }
 function stop(){stopFrame();try{source?.stop()}catch{}source=null;G=null}
 function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render()}
-function renderPauseLeaderboard(){
- const box=$('pauseLeaderboard');box.textContent='';
- const name=load('rhythiaUsername')||load('username')||'You';
- const old=(savedPlays()[G.m.id]||[]).map(p=>({...p,playerName:p.playerName||p.username||name}));
- const accNow=G.hits+G.miss>0?G.hits/(G.hits+G.miss)*100:null;
- const current={playerName:name,score:G.score,acc:accNow===null?null:accNow.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,
-  rp:(!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,accNow??0,G.speed):0,current:true};
- const rows=[current,...old].sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||(+b.score||0)-(+a.score||0)).slice(0,6);
- rows.forEach((p,i)=>{
-  const row=document.createElement('div');row.className='pauseBoardRow'+(p.current?' current':'');
-  const rank=document.createElement('b');rank.className='pauseBoardRank';rank.textContent='#'+(i+1);
-  const avatar=document.createElement('span');avatar.className='pauseAvatar';avatar.textContent=(p.playerName||'P').slice(0,1).toUpperCase();
-  const mid=document.createElement('span');mid.className='pauseBoardMid';
-  const who=document.createElement('b');who.textContent=p.playerName||'Player';
-  const details=document.createElement('small');
-  const accuracy=p.acc===null||p.acc===undefined?'--':Number(p.acc).toFixed(2)+'%';
-  details.textContent=(Number(p.rp)||0)+'rp · '+accuracy+' · '+(Number(p.miss)||0)+' misses · '+(Number(p.max)||0)+'x';
-  mid.append(who,details);
-  const points=document.createElement('strong');points.textContent=(Number(p.rp)||0)+'rp';
-  row.append(rank,avatar,mid,points);box.append(row);
- });
-}
 function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
  G.paused=true;if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:null,elapsed=Math.max(0,now()),duration=Math.max(1,G.end-G.from),pct=clamp(elapsed/duration*100,0,100);
- // Show the overlay first; optional leaderboard rendering must never prevent pausing.
+ // Show the overlay.
  const pauseLayer=$('pause');
  pauseLayer.style.setProperty('display','grid','important');
  pauseLayer.style.visibility='visible';
@@ -1588,7 +1552,6 @@ function pause(){
  $('pauseNotes').textContent=G.hits+'/'+judged;
  $('pausePauses').textContent=G.pauses;
  $('pauseAccuracy').textContent=acc===null?'--':acc.toFixed(2)+'%';
- try{renderPauseLeaderboard()}catch(err){$('pauseLeaderboard').textContent='Leaderboard unavailable';}
 }
 async function resume(){if(!G?.paused)return;if(!G.replay)lockMouse();await ac.resume();G.paused=false;G.jumped=!G.replay;$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';nextFrame()}
 // ac.currentTime moves in coarse steps, which stutters on high refresh screens, so interpolate between them
@@ -1905,9 +1868,10 @@ function hud(t){
  const cell=(label,val,x,y)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,y,14*u,S.textColor,'center',800);tx(val,x,y+25*u,16*u*S.fontSize,S.textColor,'center',800);ctx.globalAlpha=1};
  frontFx(u);if(S.guiOff)return;
  if(S.panelBg>0){ctx.globalAlpha=S.panelBg;for(const x of[lx,rx]){ctx.save();ctx.translate(x,H*.5);ctx.transform(1,(x<W/2?1:-1)*S.panelAngle,0,1,0,0);rr(-70*u,-H*.33,140*u,H*.66,10*u,S.panelColor);ctx.restore()}ctx.globalAlpha=1}
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))cell('RP',rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+'',rx,H*.36);
+ if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))cell('RP',G.pauses?'DQ':rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+'',rx,H*.36);
  if(S.showScore)cell('SCORE',G.score.toLocaleString(),rx,H*.62);$('vWho').style.visibility=S.hideBoard?'hidden':'';
  if(S.ring)comboRing(lx,H*.385,30*u);
+ if(!G.viewer&&!G.replay&&!S.hideBoard)drawHudBoard(u,lx);
  // Song information and progress are sized against the centered game layout.
  if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
  if(G.hint)tx('←/→ seek 5s  ·  Space pause',center,H*.975,11*u,'#ffffff80','center',700);
@@ -1926,6 +1890,31 @@ function hud(t){
  if(G.combo){ctx.globalAlpha=S.comboOpacity;tx(G.combo+'',center,H*S.comboY/100,48*u*S.comboSize/100,S.comboColor,'center',900);ctx.globalAlpha=1}
  if(!G.viewer){drawHudMods(u)}
  if(S.showHealth){ctx.globalAlpha=S.healthAlpha;const hw=hudW*.3;rr(center-hw/2,H-12*u,hw,4*u,2*u,'#ffffff24');rr(center-hw/2,H-12*u,Math.max(0,hw*G.health/100),4*u,2*u,S.healthColor);ctx.globalAlpha=1}
+}
+// In-game leaderboard (left of the stats column): live run ranked against your saved runs on this map.
+function drawHudBoard(u,lx){
+ const ub=Math.min(u,(lx-10)/345);if(ub<.45)return;
+ const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
+ if(!G.boardOld){const name=load('rhythiaUsername')||load('username')||'You';
+  G.boardOld=(savedPlays()[G.m.id]||[]).map(p=>({name:p.playerName||p.username||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
+  G.boardName=name}
+ const eligible=!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m);
+ const live={name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
+ const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
+ const liveIdx=all.indexOf(live);
+ let rows=all.slice(0,4).map((r,i)=>({...r,rank:i+1}));
+ if(liveIdx>=4)rows[3]={...live,rank:liveIdx+1};
+ const x0=lx-345*ub,pitch=46*ub,av=32*ub,tx0=x0+44*ub,fa=v=>String(+v.toFixed(2));
+ ctx.save();ctx.globalAlpha=S.hudOpacity;
+ rows.forEach((r,i)=>{
+  const y=H*.405+i*pitch;
+  rr(x0,y-22*ub,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
+  tx((r.name||'P').slice(0,1).toUpperCase(),x0+av/2,y-22*ub+av*.7,av*.55,'#2a2a2a','center',900);
+  tx('#'+r.rank+' '+r.name,tx0,y,16*ub*S.fontSize,S.textColor,'left',900);
+  const d=r.rp+'rp  -  '+(r.acc===null?'--':fa(r.acc)+'%')+'  -  '+r.miss+' misses'+(r.live?'  -  '+r.combo+'x':'');
+  ctx.globalAlpha=S.hudOpacity*.85;tx(d,tx0,y+16*ub,12*ub*S.fontSize,S.textColor,'left',800);ctx.globalAlpha=S.hudOpacity;
+ });
+ ctx.restore();
 }
 function comboRing(x,y,r){
  const pt=i=>[x+r*Math.cos(i*Math.PI/4-Math.PI*5/8),y+r*Math.sin(i*Math.PI/4-Math.PI*5/8)],line=(n,c)=>{ctx.beginPath();ctx.moveTo(...pt(0));for(let i=1;i<=n;i++)ctx.lineTo(...pt(i));ctx.strokeStyle=c;ctx.stroke()};
@@ -2121,7 +2110,7 @@ function finish(failed,endAt){
  const grade=!hasHits?null:(failed?'F':gradeOf(accForRP));
  // Preserve the RP calculated from the run's accuracy at the moment it ended,
  // including failed runs; failure does not erase the progress already earned.
- const runRP=(!G.noFail&&!G.from&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed):0;
+ const runRP=(!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed):0;
  let earnedRP=(!failed)?runRP:0;
  
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
@@ -2130,7 +2119,7 @@ function finish(failed,endAt){
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?'0 RP':'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end),c=$('rGraph').getContext('2d'),w=560,h=140,top=30,log=[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]];
@@ -2138,8 +2127,8 @@ function finish(failed,endAt){
   const X=t=>6+(w-12)*clamp((t-from)/(to-from||1),0,1),Y=v=>h-6-(h-top-6)*clamp(v/100,0,1);
   c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[p,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(p,col+a);return g};c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
   c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill()}
- if(!failed&&!G.noFail&&!G.from){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
- if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}
+ if(!failed&&!G.noFail&&!G.from&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
+ if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
  if(!G.from){
   const history=savedPlays(),arr=history[G.m.id]||[];
   arr.push({mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
