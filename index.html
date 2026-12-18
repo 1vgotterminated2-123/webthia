@@ -1535,7 +1535,7 @@ async function begin(noFail,quick=false){
   notes=mirrorNotes(notes);
   const from=m.id===startFor?Math.min(START,notes.at(-1).t):0;
   notes=notes.filter(n=>n.t>=from).map(n=>({...n,done:0}));
-  const at=ac.currentTime+(quick?.08:1.5);master.gain.value=S.volume;
+  const at=ac.currentTime+(quick?.08:2);master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=S.speed;source.connect(master);source.start(at,from/1000)}
   G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hp.base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:curMods(),off:S.offset,
    end:Math.max(notes.at(-1).t+1000,buffer?buffer.duration*1000:0),colors:S.colors.split(',')};
@@ -1600,6 +1600,28 @@ function clock(){
  return ckLast=Math.max(p+ckOff,Math.min(ckLast,p+ckOff+.05));
 }
 const now=()=>(clock()-G.at)*1000*G.speed*(G.rate||1)-G.off*G.speed;
+// skip empty sections (Space): jump to 3s before the next note when the gap is long
+const SKIP_GAP=6000,SKIP_LEAD=3000;
+function skipInfo(t){
+ if(!G||G.replay||G.viewer||G.paused||G.over)return null;
+ const ns=G.notes;let i=0;while(i<ns.length&&ns[i].t<=t)i++;
+ if(i>=ns.length)return null;
+ if(i>0&&t-ns[i-1].t<1000)return null;
+ return ns[i].t-t>SKIP_GAP?{to:ns[i].t-SKIP_LEAD}:null;
+}
+function skipEmpty(){
+ const k=skipInfo(now());if(!k)return false;
+ const c=clock();G.at=c-(k.to+G.off*G.speed)/(1000*G.speed*(G.rate||1));
+ if(G.buffer){
+  try{source?.stop()}catch{}
+  source=ac.createBufferSource();source.buffer=G.buffer;source.playbackRate.value=G.speed;source.connect(master);
+  const pos=(c-G.at)*G.speed*(G.rate||1);
+  if(pos>=0)source.start(ac.currentTime,pos);else source.start(ac.currentTime-pos/G.speed,0);
+ }
+ if(G.m?.kind==='demo')G.beat=Math.max(0,Math.ceil((ac.currentTime-G.at)/(60/G.m.bpm/G.speed)));
+ G.nextLog=Math.max(G.nextLog,k.to);G.jumped=true;
+ return true;
+}
 
 // first point (0..1) on the move a->b that is inside the hitbox during the note's hit window, or null
 function sweep(a,b,from,to,cx,cy,h){
@@ -1974,7 +1996,7 @@ function stopFrame(){cancelAnimationFrame(raf);frameGen++}
 function loop(){
  if(!G||G.paused)return;
  frames++;const ms=performance.now();if(ms-fpsAt>=500){fpsVal=Math.round(frames*1000/(ms-fpsAt));frames=0;fpsAt=ms}
- const t=now();G.replay?stepReplay(G,t,true):judge(t);draw(t);if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
+ const t=now();G.replay?stepReplay(G,t,true):judge(t);draw(t);if(skipInfo(t))tx('Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center');if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
  if(!G.replay&&G.m.kind==='demo'){const beat=60/G.m.bpm/G.speed;while(G.beat*beat<G.end/1000/G.speed&&G.at+G.beat*beat<ac.currentTime+.2){tone(G.beat%4?220:110,.09,.5,Math.max(ac.currentTime,G.at+G.beat*beat));G.beat++}}
  if(G.replay){if(t>=G.endT)return G.viewer?vEnd():endReplay()}else if((G.health<=0||G.mods?.sd&&G.miss>0)&&!G.noFail)return S.deathSlow?die(t):finish(true,t);else if(t>=G.end)return finish(false,t);
  nextFrame();
@@ -2164,7 +2186,8 @@ addEventListener('keydown',e=>{
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight')seekTo(now()+(e.code==='ArrowRight'?5000:-5000));
   return;
  }
- if(e.code==='Space'||e.code==='Escape'){e.preventDefault();G.paused?resume():pause()}
+ if(e.code==='Space'){e.preventDefault();skipEmpty();return}
+ if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();G.paused?resume():pause()}
  if(e.code==='Backquote')begin(G.noFail,true);
 });
 async function toggleFull(){
