@@ -2065,15 +2065,20 @@ let frames=0,fpsAt=0,fpsVal=0;
 // requestAnimationFrame follows the screen. For higher targets the game loop is driven by messages instead.
 let screenHz=60,frameGen=0,frameDue=0;
 {let prev=0;const gaps=[];const probe=t=>{if(prev&&t-prev<100){gaps.push(t-prev);if(gaps.length>30)gaps.shift();screenHz=Math.round(1000/[...gaps].sort((a,b)=>a-b)[gaps.length>>1])}prev=t;requestAnimationFrame(probe)};requestAnimationFrame(probe)}
-const fpsTarget=()=>+(S.fpsCap??240),frameChannel=new MessageChannel();
+const fpsTarget=()=>+(S.fpsCap??0),frameChannel=new MessageChannel(); // default 0 = follow the screen (vsync): smooth, evenly paced frames
 frameChannel.port1.onmessage=e=>{
  if(e.data!==frameGen)return;
  if(document.hidden){raf=requestAnimationFrame(loop);return}
  const t=performance.now();if(t<frameDue)return frameChannel.port2.postMessage(frameGen);
  frameDue=Math.max(frameDue+1000/fpsTarget(),t);loop();
 };
-function nextFrame(){const cap=fpsTarget();if(!cap||screenHz>=cap*.95||document.hidden)raf=requestAnimationFrame(loop);else frameChannel.port2.postMessage(frameGen)}
-function stopFrame(){cancelAnimationFrame(raf);frameGen++}
+let loopMode=null; // chosen once per play session so the loop never flips between vsync and message pacing mid-game (that flip made the cursor judder)
+function nextFrame(){
+ if(document.hidden){raf=requestAnimationFrame(loop);return}
+ if(loopMode===null){const cap=fpsTarget();loopMode=(cap&&cap>screenHz*1.5)?'msg':'raf'}
+ if(loopMode==='raf')raf=requestAnimationFrame(loop);else frameChannel.port2.postMessage(frameGen)
+}
+function stopFrame(){cancelAnimationFrame(raf);frameGen++;loopMode=null}
 function loop(){
  if(!G||G.paused)return;
  frames++;const ms=performance.now();if(ms-fpsAt>=500){fpsVal=Math.round(frames*1000/(ms-fpsAt));frames=0;fpsAt=ms}
