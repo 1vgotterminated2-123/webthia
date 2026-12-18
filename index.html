@@ -1954,7 +1954,7 @@ function hud(t){
  // across the entire monitor.
  const hudW=Math.min(W,H*1.25),hudX=(W-hudW)/2;
  const u=clamp(Math.min(hudW/1024,H/824),.5,1.6);
- const lx=hudX+hudW*.13-clamp(hudW/1024,.5,1.6)*S.panelGap;
+ const lx=hudX+hudW*.22-clamp(hudW/1024,.5,1.6)*S.panelGap;
  const rx=hudX+hudW*.76+S.panelGap*u;
  const center=hudX+hudW*.5,judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  const cell=(label,val,x,y)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,y,14*u,S.textColor,'center',800);tx(val,x,y+25*u,16*u*S.fontSize,S.textColor,'center',800);ctx.globalAlpha=1};
