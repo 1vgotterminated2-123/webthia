@@ -233,7 +233,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 .pbody{min-height:0;max-height:calc(100vh - 140px);overflow:auto;background:#101012;border:2px solid #ffffff18;border-radius:18px;padding:16px;box-shadow:0 20px 80px #000}
 .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.pstat{background:#ffffff0b;border:1px solid #ffffff14;border-radius:9px;padding:10px}.pstat b{display:block;font-size:20px}.pstat small{color:#aaa}
 .psection{margin-top:16px}.psection h3{margin:0 0 8px;padding-bottom:7px;border-bottom:2px solid #ffffff25;font-size:18px}.pplays{display:flex;flex-direction:column;gap:7px}
-.pplay{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#ffffff09;border:1px solid #ffffff12;border-left:5px solid var(--grade,#777);border-radius:7px;padding:9px 11px}.pplay:hover{background:#ffffff16;border-color:#ffffff35}.pplay .pg{font-size:18px;font-weight:900;min-width:38px}.pplay .pdetail{flex:1;min-width:0}.pplay .pdetail b,.pplay .pdetail small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pplay .pdetail small{color:#aaa}.pplay .prp{font-weight:900;white-space:nowrap}.pempty{padding:14px;color:#999;text-align:center;background:#ffffff08;border-radius:8px}
+.pplay{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#ffffff09;border:1px solid #ffffff12;border-left:5px solid var(--grade,#777);border-radius:7px;padding:9px 11px}.pplay:hover{background:#ffffff16;border-color:#ffffff35}.pplay .pg{font-size:18px;font-weight:900;min-width:38px}.pplay .pdetail{flex:1;min-width:0}.pplay .pdetail b,.pplay .pdetail small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pplay .pdetail small{color:#aaa}.pplay .prp{font-weight:900;white-space:nowrap;text-align:right}.pplay .prp b{display:block}.pplay .prp small{display:block;color:#aaa;font-weight:700;font-size:11px}.pplay:disabled{opacity:1}.pempty{padding:14px;color:#999;text-align:center;background:#ffffff08;border-radius:8px}
 @media(max-width:600px){.pstats{grid-template-columns:1fr 1fr}.pplay{gap:7px;padding:8px}}
 
 /* Grid cards styled to match the large artwork-first map tiles. */
@@ -1409,10 +1409,15 @@ const badge=(label,col)=>{const b=document.createElement('span');b.className='mb
 // Rhythia's server formula: S = speed * stars (stars are the map's fixed 1x rating), ease = 2^(e*acc - e), e = max(5, 100 - 12*S),
 // RP = round(((S * ease * 100) / 2)^2 / 1000) * 2. Accuracy is hits / notes, so a miss is just one lost note.
 function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=Math.max(5,90-10*s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
-// total = best RP per ranked map, weighted 0.97^n like Rhythia (unranked maps never count)
-function showRP(){const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),r=load('rhythiaRP4b');let w=100,t=0;
- for(const v of Object.entries(r).filter(e=>ids.has(e[0])).map(e=>e[1]).sort((a,b)=>b-a)){if(w<5)break;t+=v*w/100;w*=.97}
- $('total').textContent=Math.round(t)+' RP'}
+// Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
+// (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
+const RP_DECAY=.97;
+function rpBoard(){
+ const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),best=load('rhythiaRP4b');
+ return Object.entries(best).filter(([id,v])=>ids.has(id)&&Number(v)>0).sort((a,b)=>b[1]-a[1])
+  .map(([id,rp],i)=>{const weight=Math.pow(RP_DECAY,i);return{id,rp:+rp,n:i+1,weight,weighted:rp*weight}});
+}
+function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.weighted,0))+' RP'}
 // Speed icon: a white S, then overlapping + or - marks. The rightmost is white; towards the S they go green, yellow, red.
 const speedIcon=v=>{const name=modName(v);if(name[0]!=='S')return name;
  const n=name.length-1,p=name[1]==='+'?5:7,w=n?26+(n-1)*p:16;let marks='';
@@ -2310,9 +2315,22 @@ function renderProfile(){
  const rank={SS:7,S:6,A:5,B:4,C:3,D:2,F:1};const best=scores.reduce((a,p)=>(rank[p.grade||gradeOf(Number(p.acc)||0)]||0)>(rank[a?.grade||'']||0)?p:a,null);
  $('pBestGrade').textContent=best?(best.grade||gradeOf(Number(best.acc)||0)):'—';
  const rows=(id,items,empty)=>{const root=$(id);root.textContent='';if(!items.length){const e=document.createElement('div');e.className='pempty';e.textContent=empty;root.append(e);return}
- items.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='pplay';const grade=p.grade||gradeOf(Number(p.acc)||0);b.style.setProperty('--grade',GRADE_COL[grade]||'#777');const g=document.createElement('span');g.className='pg';g.textContent=grade;g.style.color=GRADE_COL[grade]||'#fff';const d=document.createElement('span');d.className='pdetail';const title=document.createElement('b');title.textContent=p.mapName||([...DEMOS,...library].find(m=>m.id===p.mapId)?.name)||'Unknown map';const sub=document.createElement('small');sub.textContent=Number(p.acc||0).toFixed(2)+'% • '+Number(p.score||0).toLocaleString()+' score'+(p.date?' • '+new Date(p.date).toLocaleDateString():'');d.append(title,sub);const rp=document.createElement('span');rp.className='prp';rp.textContent=(Number(p.rp)||0)+'rp';b.append(g,d,rp);b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
- rows('pTopScores',[...scores].sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0)).slice(0,5),'No scores recorded yet.');
- rows('pRecentScores',[...scores].filter(p=>p.date).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,10),'Play a map to start building your recent scores.');
+ items.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='pplay';const grade=p.grade||gradeOf(Number(p.acc)||0);b.style.setProperty('--grade',GRADE_COL[grade]||'#777');const g=document.createElement('span');g.className='pg';g.textContent=grade;g.style.color=GRADE_COL[grade]||'#fff';const d=document.createElement('span');d.className='pdetail';const title=document.createElement('b');title.textContent=p.mapName||([...DEMOS,...library].find(m=>m.id===p.mapId)?.name)||'Unknown map';const sub=document.createElement('small');sub.textContent=(p.synthetic?'Best play on this map':Number(p.acc||0).toFixed(2)+'% • '+Number(p.score||0).toLocaleString()+' score'+(p.date?' • '+new Date(p.date).toLocaleDateString():''));d.append(title,sub);const rp=document.createElement('span');rp.className='prp';
+  if(p.wRP!==undefined){ // counted play: big = what it adds to your total, small = the play's own RP x its weight
+   const m=document.createElement('b'),sm=document.createElement('small');m.textContent=Math.round(p.wRP)+'rp';sm.textContent=Math.round(p.rp)+' \u00d7 '+(p.wW*100).toFixed(1)+'%';
+   rp.title='This play is worth '+Math.round(p.rp)+' RP. As your #'+p.wN+' best ranked map it is weighted '+(p.wW*100).toFixed(1)+'% (0.97^'+(p.wN-1)+'), so it adds '+p.wRP.toFixed(2)+' RP to your total.';rp.append(m,sm)
+  }else{const m=document.createElement('b');m.textContent=(Number(p.rp)||0)+'rp';rp.append(m);if(p.rpNote){const sm=document.createElement('small');sm.textContent=p.rpNote;rp.append(sm)}}
+  b.append(g,d,rp);if(p.synthetic){b.disabled=true;b.style.cursor='default'}else b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
+ const board=rpBoard(),mapOf=id=>[...DEMOS,...library].find(m=>m.id===id),bestPlay=new Map();
+ // the play that currently counts for each ranked map = its highest-RP saved play
+ for(const e of board){const c=scores.filter(q=>q.mapId===e.id&&(Number(q.rp)||0)>0).sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0))[0];if(c)bestPlay.set(e.id,c)}
+ const topItems=board.slice(0,10).map(e=>{const m=mapOf(e.id);return{...(bestPlay.get(e.id)||{mapId:e.id,mapName:m?.name||'Unknown map',grade:'?',synthetic:true}),rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}});
+ rows('pTopScores',topItems,'No ranked scores yet. Play a ranked map to earn RP.');
+ {const h=$('pTopScores').parentElement.querySelector('h3');if(h&&!h.querySelector('small')){const sm=document.createElement('small');sm.textContent='best play per ranked map \u00b7 RP \u00d7 0.97^(rank-1)';sm.style.cssText='margin-left:8px;color:#999;font-weight:700;font-size:11px;text-transform:none;letter-spacing:0';h.append(sm)}}
+ const entryOf=new Map(board.map(e=>[e.id,e]));
+ rows('pRecentScores',[...scores].filter(p=>p.date).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,10).map(p=>{
+  const e=entryOf.get(p.mapId);if(!e||(Number(p.rp)||0)<=0)return p;
+  return bestPlay.get(p.mapId)===p?{...p,rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}:{...p,rpNote:'below your best'}}),'Play a map to start building your recent scores.');
 }
 function openProfile(){renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
@@ -2356,20 +2374,48 @@ function finish(failed,endAt){
 
 /* ---------- input ---------- */
 // pointerrawupdate delivers samples as they arrive; getCoalescedEvents recovers any the browser bundled together
-let lockAt=0;document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)lockAt=performance.now()});
+let lockAt=0,warm=4,mouseId=null;document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){lockAt=performance.now();warm=4}});
+// remember which physical pointer the player is actually using (whatever they last clicked with), so a second device can't steer the cursor
+addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')mouseId=e.pointerId},true);
+// Input sanity filter. The grid clamps the cursor to its edges, so one bogus sample (a spike from pointer lock, a driver, a second
+// pointer such as a pen/touch screen) throws the cursor into a corner. Each sample is therefore judged by how fast it would have
+// had to move: faster than any real mouse (MAXV px/ms) = rejected. If a jump in absolute mode is then confirmed by the next few
+// samples it was real (e.g. the mouse was moved while paused) and is accepted. Rejections are logged to the console (rate-limited).
+const MAXV=25,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
+let ptTs=0,ptX=NaN,ptY=NaN,pend=0,pendX=0,pendY=0,dbgAt=0;
+function reject(why,c,e,extra){inDbg.rejected++;inDbg.last={why,type:e.pointerType,id:e.pointerId,primary:e.isPrimary,locked:!!document.pointerLockElement,spin:!!S.spin,...extra};const n=performance.now();if(n-dbgAt>1000){dbgAt=n;console.warn('[cursor] ignored a suspicious input sample',inDbg.last)}}
+// Largest believable movement for one sample. The old limit grew with the time since the previous sample (up to 50 ms = ~1300 px), which
+// made it loosest exactly when a spike is most likely: the first sample after the mouse sat idle or pointer lock was (re)acquired.
+// A real mouse starts from rest, so its first sample is small; only a warp/spike is big. So: idle or warm-up => tight limit, otherwise speed-based with a short time cap.
+const REST=100,limFor=(gap,tight)=>tight?REST:clamp(gap,1,16)*MAXV+40;
 function onMouse(e){
  if(!G||G.paused||(G.over&&!G.dying)||G.replay)return;
+ if(e.isPrimary===false||e.pointerType==='touch')return; // secondary pointers / touch must not move the cursor
+ if(mouseId!==null&&e.pointerId!==mouseId)return; // a second device (tablet, pen, touchscreen) that isn't the one being used
  let list=e.getCoalescedEvents?.()||[];
  if(!list.length||(document.pointerLockElement&&list.every(c=>!c.movementX&&!c.movementY)))list=[e];
  const unit=CD/focal(),t=now(),ms=performance.now();
+ if(G.jumped)warm=4; // resumed from pause: treat the next few samples with suspicion again
  for(const c of list){
+  const ts=c.timeStamp||e.timeStamp||ms,gap=ts-ptTs,tight=warm>0||!(gap<30);
   if(document.pointerLockElement||S.spin){
-   // Pointer lock can report one bogus huge delta (right after locking, or a stray driver/browser spike). Because the cursor is
-   // clamped to the grid, a single such event slams it into a corner, so drop it instead of applying it.
-   const dx=c.movementX,dy=c.movementY,lim=Math.max(W,H)*.5;
-   if(!Number.isFinite(dx)||!Number.isFinite(dy)||ms-lockAt<100||Math.abs(dx)>lim||Math.abs(dy)>lim)continue;
+   const dx=c.movementX,dy=c.movementY;
+   if(!Number.isFinite(dx)||!Number.isFinite(dy)||ms-lockAt<100){continue}
+   if(!dx&&!dy)continue; // no motion (button/pressure event): must not count as activity
+   const lim=limFor(gap,tight);ptTs=ts;if(warm>0)warm--; // warm-up counts every motion sample, kept or not, so it can never deadlock
+   if(Math.hypot(dx,dy)>lim){reject('relative spike',c,e,{dx,dy,gap,lim,warm});continue}
    cur.x+=dx*unit*S.sens;cur.y+=dy*unit*S.sens}
-  else{if(!Number.isFinite(c.clientX)||!Number.isFinite(c.clientY))continue;const k=unit/(1-(S.para/40));cur.x=(c.clientX-W/2)*k;cur.y=(c.clientY-H/2)*k}
+  else{
+   const x=c.clientX,y=c.clientY;if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+   if(G.jumped)ptX=NaN; // first sample after a pause: the mouse may legitimately be anywhere
+   if(x===ptX&&y===ptY)continue;
+   const lim=limFor(gap,tight);ptTs=ts;if(warm>0)warm--;
+   if(Number.isFinite(ptX)&&Math.hypot(x-ptX,y-ptY)>lim){
+    if(pend>0&&Math.hypot(x-pendX,y-pendY)<lim)pend++;else{pend=1;pendX=x;pendY=y}
+    if(pend<4){reject('absolute jump',c,e,{from:[ptX,ptY],to:[x,y],gap,lim,warm});continue}
+   }
+   pend=0;ptX=x;ptY=y;
+   const k=unit/Math.max(.2,1-S.para/40);cur.x=(x-W/2)*k;cur.y=(y-H/2)*k}
   if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
   cur.x=clamp(cur.x,-BOUND,BOUND);cur.y=clamp(cur.y,-BOUND,BOUND);
   if(G.jumped){G.jumped=false;G.last=null;G.breaks.add(G.rec.length)} // moving while paused must not sweep through notes
