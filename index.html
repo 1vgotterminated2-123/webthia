@@ -61,7 +61,7 @@ main{grid-template-columns:minmax(320px,45%) 1fr;padding:16px 24px;gap:20px}
 #rGrade{font:900 88px Nunito,system-ui;align-self:center;margin:0 40px 0 10px;-webkit-text-stroke:7px #0c0c0c;paint-order:stroke fill}
 .rcols{display:grid;grid-template-columns:1fr 1fr;gap:22px}.rcols h3{margin:10px 0 6px;font-weight:900;font-size:19px}
 .srow{display:flex;gap:14px;align-items:center;padding:8px 0;font-weight:800}.srow i{flex:1;height:2px;background:#ffffff40}
-.rgraph{padding:6px 10px}#rGraph{width:100%;height:140px;display:block}#rMods{font-weight:900;font-size:19px;padding:14px 22px}
+.gtoggle{display:flex;align-items:center;gap:6px}.gsp{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;font-weight:800}.gsp input{width:90px;padding:0;border:0;background:none;accent-color:#b45cff}.gt{padding:2px 10px!important;font-size:12px;border-radius:99px;font-weight:800}.rgraph{padding:6px 10px}#rGraph{width:100%;height:170px;display:block}#rMods{font-weight:900;font-size:19px;padding:14px 22px}
 .rbtns{display:flex;gap:10px;margin-top:6px}.rbtns button{background:#00000070;border:0;border-radius:16px;padding:18px 30px;font-weight:900;letter-spacing:1px;font-size:17px}.rbtns button:hover{background:#ffffff1a}
 @media(max-width:760px){.rcols{grid-template-columns:1fr}.rtop{min-height:0;flex-wrap:wrap}#rCover{width:96px;height:96px}#rGrade{font-size:56px;margin:0 12px}}
 
@@ -69,7 +69,12 @@ main{grid-template-columns:minmax(320px,45%) 1fr;padding:16px 24px;gap:20px}
 #vbar button{border:0;border-radius:99px;background:#ffffff14;padding:8px 14px;font-weight:800;font-size:13px}
 #vbar button:hover{background:#ffffff26}#vbar button.on{background:#ff2a6d}
 #vbar #vPlay{width:40px;height:40px;padding:0;border-radius:50%;background:#ff2a6d;font-size:14px}
-#vbar #vSeek{flex:1;min-width:140px;accent-color:#ff2a6d;padding:0}#vbar small{font-weight:800;color:#f4eff8;font-variant-numeric:tabular-nums}
+#vMiss{position:absolute;pointer-events:none;z-index:0}
+#vbar #vSeek{flex:1;min-width:140px;padding:0;margin:0;border:0;background:transparent;height:22px;position:relative;z-index:1;cursor:pointer;-webkit-appearance:none;appearance:none}
+#vbar #vSeek::-webkit-slider-runnable-track{background:transparent;height:22px;border:0}
+#vbar #vSeek::-moz-range-track{background:transparent;height:22px;border:0}
+#vbar #vSeek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:3px;border-radius:50%;background:#fff;border:0;box-sizing:border-box}
+#vbar #vSeek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:0;box-sizing:border-box}#vbar small{font-weight:800;color:#f4eff8;font-variant-numeric:tabular-nums}
 .vgrp{display:flex;align-items:center;gap:6px;background:#ffffff10;border-radius:99px;padding:2px}.vgrp b{min-width:48px;text-align:center;font-size:13px}.vgrp button{width:30px;height:30px;padding:0!important;font-size:16px!important}
 #pv{cursor:pointer}.pvbar button#pvOpen{background:#ffffff22;width:auto;padding:0 14px;border-radius:99px;font-weight:800;white-space:nowrap}
 #modBtn{width:auto;min-width:56px;padding:0 10px;display:flex;gap:5px;align-items:center;justify-content:center}
@@ -1002,7 +1007,7 @@ html,body{width:100%;height:100%;overflow:hidden}
 <div class="over" id="results"><div id="rBg"></div><div class="rwrap">
  <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div id="rGrade"></div></div>
  <div class="rcols"><div><h3>Statistics</h3><div class="rcard" id="rStats"></div></div>
-  <div><h3>Health Graph</h3><div class="rcard rgraph"><canvas id="rGraph" width="560" height="140"></canvas></div><h3>Mods</h3><div class="rcard" id="rMods"></div></div></div>
+  <div><h3 class="gtoggle">Graph <button id="gHealth" class="gt on">Health</button><button id="gAcc" class="gt">Accuracy</button><label id="gSpreadW" class="gsp" hidden title="Left: true scale (S and A zones are thin). Right: every grade zone gets equal height.">Spacing<input type="range" id="gSpread" min="0" max="100"></label></h3><div class="rcard rgraph"><canvas id="rGraph" width="560" height="170"></canvas></div><h3>Mods</h3><div class="rcard" id="rMods"></div></div></div>
  <div class="rbtns"><button class="quit">BACK</button><span style="flex:1"></span><button id="vrep">VIEW REPLAY</button><button id="again">RETRY</button></div>
 </div></div>
 <div id="vbar" hidden>
@@ -1010,6 +1015,7 @@ html,body{width:100%;height:100%;overflow:hidden}
  <div class="vgrp" title="Playback speed"><button id="vSlow" title="Slower (↓)">−</button><b id="vRate" title="Click for 1x" style="cursor:pointer">1.00x</b><button id="vFast" title="Faster (↑)">+</button></div>
  <div class="vgrp" title="Step 10 ms"><button id="vBack" title="Step back (,)">‹</button><b>Step</b><button id="vNext" title="Step forward (.)">›</button></div>
  <button id="vClose" title="Close (Esc)">✕</button>
+ <canvas id="vMiss" aria-hidden="true"></canvas>
 </div>
 <div class="vx" id="vWho"><b>#1 <span id="vName">Auto</span></b><small id="vSum"></small></div>
 <div class="vx" id="vtool"><b>Toolbox</b><button id="vPath">Cursor Path</button><button id="vCur">Cursor</button><button id="vHit">Note Hitbox</button><button id="vFrame">Frame Marker</button><button class="on" id="vGame">Game Cursor</button><button class="on" id="vHud">HUD</button><button id="vHuman" title="Make Auto move like a person, with momentum (U)">Humanize</button>
@@ -1745,7 +1751,7 @@ async function openViewer(L,label,from){
  if(busy)return;busy=true;
  try{
   audioCtx();stopPreview();await ac.resume();stop();
-  const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true});G=g;trail=[];
+  const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true,missT:calcMisses(L)});G=g;trail=[];
   $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;
   $('vPlay').textContent='❚❚';$('vRate').textContent='1x';viewInfo(g,from);$('vHuman').hidden=from!=='menu';$('vHuman').classList.toggle('on',!!V.human);document.activeElement?.blur();
   canvas.style.cursor='default';replaySeek(L.start??-1500);nextFrame();
@@ -1760,7 +1766,41 @@ async function openPreview(){
   openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:rate(notes,1),buffer:buf,noFail:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
  }catch(e){say('Could not open the map viewer.')}
 }
-function syncBar(t){if(!vDrag){$('vSeek').max=G.endT;$('vSeek').value=clamp(t,0,G.endT)}const f=v=>{const x=Math.round(v/G.speed);return mmss(x/1000)+':'+String(x%1000).padStart(3,'0')};$('vT0').textContent=f(clamp(t,0,G.endT));$('vT1').textContent=f(G.endT)}
+// dry-run the replay once to find the time of every missed note, so the playbar can mark them
+function calcMisses(L){
+ const cx=cur.x,cy=cur.y;
+ try{
+  const s=mkState(L.m,L.notes,L),tEnd=s.endT||s.end||0;stepReplay(s,tEnd,false);
+  if(s.last)judgeAt(s,tEnd,s.last.x,s.last.y);
+  return s.notes.filter(n=>n.done===2).map(n=>n.t);
+ }catch{return[]}finally{cur.x=cx;cur.y=cy}
+}
+// The seek bar is drawn on a canvas that sits BEHIND the (transparent) range input: track, progress fill, then a red line per
+// missed note that is taller than the bar. The input's thumb (the play head) is therefore drawn on top of the lines.
+function drawMisses(){
+ const c=$('vMiss'),sk=$('vSeek');if(!c||!G?.missT)return;
+ const L=sk.offsetLeft,T=sk.offsetTop,w=sk.offsetWidth,h=sk.offsetHeight,d=devicePixelRatio||1,max=+sk.max||G.endT||1,frac=clamp((+sk.value||0)/max,0,1);
+ if(!w)return;
+ const th=8,key=[L,T,w,h,max,G.missT.length,d].join(); // th = half the thumb width, so lines line up with the thumb centre
+ if(c._k!==key){
+  c._k=key;c._v=null;
+  Object.assign(c.style,{left:L+'px',top:T+'px',width:w+'px',height:h+'px'});
+  c.width=Math.max(1,Math.round(w*d));c.height=Math.max(1,Math.round(h*d));
+  const o=c._o=document.createElement('canvas');o.width=c.width;o.height=c.height;
+  const x=o.getContext('2d');x.scale(d,d);x.fillStyle='#ff4a4a';x.shadowColor='#ff4a4acc';x.shadowBlur=3;
+  const span=Math.max(1,w-th*2),lh=Math.min(h,16);
+  for(const t of G.missT)x.fillRect(Math.round(th+span*clamp(t/max,0,1))-1,(h-lh)/2,2,lh);
+ }
+ if(c._v===frac)return;c._v=frac;
+ const x=c.getContext('2d'),bh=6,by=(h-bh)/2,px=th+(w-th*2)*frac,bar=(bw)=>{x.beginPath();x.roundRect?x.roundRect(0,by,bw,bh,bh/2):x.rect(0,by,bw,bh);x.fill()};
+ x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+ x.fillStyle='#ffffff26';bar(w);
+ x.fillStyle='#ffffffd0';bar(Math.max(0,px));
+ x.drawImage(c._o,0,0,w,h);
+}
+$('vSeek').addEventListener('input',drawMisses);
+addEventListener('resize',()=>{const c=$('vMiss');if(c)c._k='';if(G?.viewer)drawMisses()});
+function syncBar(t){drawMisses();if(!vDrag){$('vSeek').max=G.endT;$('vSeek').value=clamp(t,0,G.endT)}const f=v=>{const x=Math.round(v/G.speed);return mmss(x/1000)+':'+String(x%1000).padStart(3,'0')};$('vT0').textContent=f(clamp(t,0,G.endT));$('vT1').textContent=f(G.endT)}
 function seekTo(ms){replaySeek(ms);if(G.paused){const t=now();draw(t);syncBar(t)}}
 async function vToggle(){
  if(!G?.viewer)return;
@@ -1946,7 +1986,81 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const rr=(x,y,w,h,r,fill,stroke,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}};
 const tx=(s,x,y,size,color='#f5f1f6',al='left',wt=800)=>{ctx.fillStyle=color;ctx.font=`${wt} ${size}px Nunito,system-ui`;ctx.textAlign=al;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y)};
 const GRADE_COL={SS:'#9a55dd',S:'#9a8cff',A:'#91ff92',B:'#e2ffa8',C:'#fff3a6',D:'#ffc58f',F:'#ff4d4d'};
-const gradeOf=a=>a===100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D';
+const gradeOf=a=>a===100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D'
+/* ---------- end-screen graph: health or running accuracy ---------- */
+let RGD=null,RGM='health',RGH=null; // RGH = pointer x over the graph (canvas px), null when not hovering
+// running accuracy after each judged note: [[time, accuracy%], ...]
+const accSeries=notes=>{const o=[];let h=0,n=0;for(const q of[...notes].sort((a,b)=>a.t-b.t)){if(q.done===1)h++;else if(q.done!==2)continue;n++;o.push([q.t,h/n*100])}return o};
+// older saved plays only keep notes + cursor recording, so replay them to recover the accuracy curve (null if that data is missing)
+function accFor(p,from,to){
+ if(!p.notes?.length||!p.rec?.length)return null;
+ const cx=cur.x,cy=cur.y;
+ try{const s=mkState(p.m||{},p.notes,{...p,breaks:new Set(p.breaks||[]),hp:HP[p.tier]||HP.Hard});stepReplay(s,to,false);if(s.last)judgeAt(s,to,s.last.x,s.last.y);return accSeries(s.notes.filter(n=>n.t>=from&&n.t<=to))}
+ catch{return null}finally{cur.x=cx;cur.y=cy}
+}
+function setRGraph(d){RGD=d;drawRGraph()}
+function drawRGraph(){
+ const d=RGD;if(!d)return;
+ const c=$('rGraph').getContext('2d'),w=560,h=170,top=30,{from,to,speed,hlog:log,alog}=d;$('rGraph').style.cursor=RGM==='acc'?'crosshair':'';
+ c.clearRect(0,0,w,h);c.font='800 14px Nunito,system-ui';c.fillStyle='#fff';
+ c.textAlign='left';c.fillText(mmss(from/1000/speed),6,18);c.textAlign='right';c.fillText(mmss(to/1000/speed),w-6,18);
+ const X=t=>6+(w-12)*clamp((t-from)/(to-from||1),0,1);
+ if(RGM==='acc'){
+  if(!alog||!alog.length){c.fillStyle='#ffffffa0';c.textAlign='center';c.fillText(alog===null?'Accuracy graph is not available for this older score':'No judged notes yet',w/2,h/2+10);return}
+  let mn=100;for(const q of alog)if(q[1]<mn)mn=q[1];
+  const lo=Math.max(0,Math.min(80,Math.floor(mn/5)*5)),gw=34,pw=w-12-gw,XA=t=>6+pw*clamp((t-from)/(to-from||1),0,1);
+  // spacing: 0 = true linear scale, 1 = every grade zone the same height (piecewise-linear inside each zone), in between = blend
+  const bnd=[lo,...[85,90,95,98].filter(x=>x>lo),100],lin=v=>(clamp(v,lo,100)-lo)/(100-lo),
+   even=v=>{v=clamp(v,lo,100);let i=0;while(i<bnd.length-2&&v>=bnd[i+1])i++;return(i+(v-bnd[i])/(bnd[i+1]-bnd[i]))/(bnd.length-1)},
+   k=clamp(+(S.graphSpread??1),0,1),Y=v=>h-6-(h-top-6)*((1-k)*lin(v)+k*even(v));
+  // hard-edged grade zones; a coloured legend block with the letter sits in a gutter on the right so letters never sit on the line
+  c.font='800 11px Nunito,system-ui';c.textAlign='center';c.textBaseline='middle';
+  let lastLetter=-99;
+  for(const[g,hi,lw]of[['S',100,98],['A',98,95],['B',95,90],['C',90,85],['D',85,0]]){
+   const y1=Y(hi),y2=Y(Math.max(lw,lo));if(hi<=lo||y2<=y1)continue;
+   c.fillStyle=GRADE_COL[g]+'1c';c.fillRect(6,y1,pw,y2-y1);
+   c.fillStyle=GRADE_COL[g]+'66';c.fillRect(6,y1,pw,1);
+   c.fillStyle=GRADE_COL[g]+'38';c.fillRect(6+pw+2,y1,gw-2,y2-y1);
+   const my=(y1+y2)/2;
+   if(my-lastLetter>=12){c.fillStyle=GRADE_COL[g];c.fillText(g,6+pw+gw/2+1,my);lastLetter=my} // skip a letter if its zone is too thin to fit one
+  }
+  c.textBaseline='alphabetic';
+  // the line itself: each segment takes the solid colour of the grade the accuracy had at that moment
+  const step=Math.ceil(alog.length/500),pts=alog.filter((_,i)=>i%step===0||i===alog.length-1);
+  c.lineWidth=2.5;c.lineCap='butt';
+  const pt=pts.length===1?[[from,pts[0][1]],pts[0]]:pts;
+  for(let i=1;i<pt.length;i++){
+   const[t0,v0]=pt[i-1],[t1,v1]=pt[i],col=GRADE_COL[gradeOf(v1)];
+   c.fillStyle=col+'30';c.beginPath();c.moveTo(XA(t0),Y(v0));c.lineTo(XA(t1),Y(v1));c.lineTo(XA(t1)+.5,h-6);c.lineTo(XA(t0),h-6);c.closePath();c.fill();
+   c.strokeStyle=col;c.beginPath();c.moveTo(XA(t0),Y(v0));c.lineTo(XA(t1),Y(v1));c.stroke();
+  }
+  // hover readout: exact running accuracy at the pointer's time (the value after the last note judged by then)
+  if(RGH!==null&&RGH>=6&&RGH<=6+pw){
+   const t=from+(RGH-6)/pw*(to-from||1);
+   if(t>=alog[0][0]){
+    let l=0,r=alog.length-1;while(l<r){const m=(l+r+1)>>1;if(alog[m][0]<=t)l=m;else r=m-1}
+    const v=alog[l][1],gr=gradeOf(v),col=GRADE_COL[gr],px=XA(t),py=Y(v);
+    c.save();c.strokeStyle='#ffffff90';c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(px,top-4);c.lineTo(px,h-6);c.stroke();c.restore();
+    c.beginPath();c.arc(px,py,4.5,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2.5;c.strokeStyle=col;c.stroke();
+    c.font='800 12px Nunito,system-ui';
+    const txt=v.toFixed(2)+'%  ·  '+gr+'  ·  '+mmss(t/1000/speed),tw=c.measureText(txt).width+16,bx=clamp(px-tw/2,6,w-tw-6),by=py-30>=24?py-30:py+12;
+    c.beginPath();c.roundRect?c.roundRect(bx,by,tw,22,6):c.rect(bx,by,tw,22);c.fillStyle='#000000dd';c.fill();c.lineWidth=1.5;c.strokeStyle=col;c.stroke();
+    c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(txt,bx+8,by+11.5);c.textBaseline='alphabetic';
+   }
+  }
+  return;
+ }
+ const Y=v=>h-6-(h-top-6)*clamp(v/100,0,1);
+ const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[q,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(q,col+a);return g};
+ c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
+ c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill();
+}
+{const cv=$('rGraph'),hov=e=>{const r=cv.getBoundingClientRect();RGH=(e.clientX-r.left)*560/(r.width||560);if(RGM==='acc'&&RGD)drawRGraph()};
+ cv.addEventListener('pointermove',hov);cv.addEventListener('pointerdown',hov);
+ for(const ev of['pointerleave','pointercancel'])cv.addEventListener(ev,()=>{RGH=null;if(RGM==='acc'&&RGD)drawRGraph()})}
+{const sp=$('gSpread');sp.value=Math.round(clamp(+(S.graphSpread??1),0,1)*100);
+ sp.oninput=()=>{S.graphSpread=sp.value/100;if(RGM==='acc')drawRGraph()};sp.onchange=()=>save('rhythiaSettings',S)}
+for(const[id,m]of[['gHealth','health'],['gAcc','acc']])$(id).onclick=()=>{RGM=m;$('gSpreadW').hidden=m!=='acc';$('gHealth').classList.toggle('on',m==='health');$('gAcc').classList.toggle('on',m==='acc');drawRGraph()};;
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
 function hud(t){
  // The original game HUD is designed around a compact play area. On ultrawide
@@ -2166,16 +2280,11 @@ function showSavedPlay(p){
  $('vrep').disabled=!(p.notes?.length&&p.rec?.length);$('vrep').title=$('vrep').disabled?'Replay data is not available for this older score':'View replay';
  $('rMods').innerHTML=activeMods(p.speed||1,!!p.noFail,p.mods||{}).join(' ');
  
- const c=$('rGraph').getContext('2d'),w=560,h=140,top=30;c.clearRect(0,0,w,h);c.font='800 14px Nunito,system-ui';c.fillStyle='#fff';
  // graph spans the run itself (start time to end time), not the whole map
  const log0=p.hlog?.length?p.hlog:[[0,100],[p.end||1,p.failed?0:100]],from=Math.max(0,+p.from||0);
  let to=(p.endAt!=null&&Number.isFinite(+p.endAt))?+p.endAt:(p.failed?(log0.at(-1)?.[0]??p.end):p.end);to=clamp(to||0,from,Math.max(from+1,p.end||to||1));if(to<=from)to=from+1;
  const log=log0.filter(q=>q[0]>=from&&q[0]<=to);if(!log.length||log[0][0]>from)log.unshift([from,100]);if(log.at(-1)[0]<to)log.push([to,p.failed?0:log.at(-1)[1]]);
- c.textAlign='left';c.fillText(mmss(from/1000/(p.speed||1)),6,18);c.textAlign='right';c.fillText(mmss(to/1000/(p.speed||1)),w-6,18);
- const X=t=>6+548*clamp((t-from)/(to-from),0,1),Y=v=>h-6-(h-top-6)*clamp(v/100,0,1);
- const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[q,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(q,col+a);return g};
- c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
- c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill();
+ setRGraph({from,to,speed:p.speed||1,hlog:log,alog:accFor(p,from,to)});
  $('again').disabled=!([...DEMOS,...library].some(x=>x.id===p.mapId));document.exitPointerLock?.();$('vbar').hidden=true;$('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
 }
 
@@ -2229,11 +2338,8 @@ function finish(failed,endAt){
  for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
- {const from=G.from||0,to=clamp(endAt,from,G.end),c=$('rGraph').getContext('2d'),w=560,h=140,top=30,log=[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]];
-  c.clearRect(0,0,w,h);c.font='800 14px Nunito,system-ui';c.fillStyle='#fff';c.textAlign='left';c.fillText(mmss(from/1000/G.speed),6,18);c.textAlign='right';c.fillText(mmss(to/1000/G.speed),w-6,18);
-  const X=t=>6+(w-12)*clamp((t-from)/(to-from||1),0,1),Y=v=>h-6-(h-top-6)*clamp(v/100,0,1);
-  c.beginPath();log.forEach(([t,v],i)=>i?c.lineTo(X(t),Y(v)):c.moveTo(X(t),Y(v)));const grad=a=>{const g=c.createLinearGradient(0,Y(100),0,Y(0));for(const[p,col]of[[0,'#3dff8b'],[.5,'#ffd34d'],[1,'#ff4d4d']])g.addColorStop(p,col+a);return g};c.strokeStyle=grad('');c.lineWidth=2.5;c.lineJoin='round';c.stroke();
-  c.lineTo(X(log.at(-1)[0]),h-6);c.lineTo(X(log[0][0]),h-6);c.closePath();c.fillStyle=grad('30');c.fill()}
+ {const from=G.from||0,to=clamp(endAt,from,G.end);
+  setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
  if(!failed&&!G.noFail&&!G.from&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
  if(!G.from){
@@ -2250,14 +2356,21 @@ function finish(failed,endAt){
 
 /* ---------- input ---------- */
 // pointerrawupdate delivers samples as they arrive; getCoalescedEvents recovers any the browser bundled together
+let lockAt=0;document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)lockAt=performance.now()});
 function onMouse(e){
  if(!G||G.paused||(G.over&&!G.dying)||G.replay)return;
  let list=e.getCoalescedEvents?.()||[];
  if(!list.length||(document.pointerLockElement&&list.every(c=>!c.movementX&&!c.movementY)))list=[e];
  const unit=CD/focal(),t=now(),ms=performance.now();
  for(const c of list){
-  if(document.pointerLockElement||S.spin){cur.x+=c.movementX*unit*S.sens;cur.y+=c.movementY*unit*S.sens}
-  else{const k=unit/(1-(S.para/40));cur.x=(c.clientX-W/2)*k;cur.y=(c.clientY-H/2)*k}
+  if(document.pointerLockElement||S.spin){
+   // Pointer lock can report one bogus huge delta (right after locking, or a stray driver/browser spike). Because the cursor is
+   // clamped to the grid, a single such event slams it into a corner, so drop it instead of applying it.
+   const dx=c.movementX,dy=c.movementY,lim=Math.max(W,H)*.5;
+   if(!Number.isFinite(dx)||!Number.isFinite(dy)||ms-lockAt<100||Math.abs(dx)>lim||Math.abs(dy)>lim)continue;
+   cur.x+=dx*unit*S.sens;cur.y+=dy*unit*S.sens}
+  else{if(!Number.isFinite(c.clientX)||!Number.isFinite(c.clientY))continue;const k=unit/(1-(S.para/40));cur.x=(c.clientX-W/2)*k;cur.y=(c.clientY-H/2)*k}
+  if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
   cur.x=clamp(cur.x,-BOUND,BOUND);cur.y=clamp(cur.y,-BOUND,BOUND);
   if(G.jumped){G.jumped=false;G.last=null;G.breaks.add(G.rec.length)} // moving while paused must not sweep through notes
   judge(t-clamp(ms-(c.timeStamp||e.timeStamp),0,50)*G.speed);
