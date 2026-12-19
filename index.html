@@ -2025,17 +2025,13 @@ function skipInfo(t){
 const skipTouchy=()=>ptrType!=='mouse'||(matchMedia('(pointer:coarse)').matches&&mouseId===null);
 const skipBox=()=>({x:W/2-110,y:H-64-34,w:220,h:48});
 function drawSkip(){tx(skipTouchy()?'Tap to skip':'Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center')} // the touch hit area (skipBox) stays, only the visible button is gone
-let skipPtr=null;
-// capture phase so a tap on the button skips instead of moving the cursor / jumping it in Direct mode
+// a tap on the prompt skips AND is left to flow into normal cursor handling, so the finger/pen keeps steering the cursor
 addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'||!G||!skipInfo(now()))return;
  const b=skipBox(),pad=10;
  if(e.clientX<b.x-pad||e.clientX>b.x+b.w+pad||e.clientY<b.y-pad||e.clientY>b.y+b.h+pad)return;
- ptrType=e.pointerType;ptrAt=performance.now();skipPtr=e.pointerId;
- e.preventDefault();e.stopImmediatePropagation();skipEmpty();
+ skipEmpty();
 },true);
-for(const ev of['pointermove','pointerrawupdate'])addEventListener(ev,e=>{if(e.pointerId===skipPtr)e.stopImmediatePropagation()},true);
-for(const ev of['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===skipPtr)skipPtr=null},true);
 function skipEmpty(){
  const k=skipInfo(now());if(!k)return false;
  const c=clock();G.at=c-(k.to+G.off*G.speed)/(1000*G.speed*(G.rate||1));
