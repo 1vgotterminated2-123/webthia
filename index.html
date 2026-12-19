@@ -2305,7 +2305,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:n.dodge,done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpOf(g.hp).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
@@ -2430,16 +2430,28 @@ function withTarget(cv,w,h,g,fn){
  const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
-function bot(n){ // perfect auto-cursor: eases from note to note, exactly on each note at its time (dodge notes are skipped)
- n=n.some(q=>q.dodge)?n.filter(q=>!q.dodge):n;
- const ease=u=>u*u*(3-2*u);let samples=n.length;
- if(n.length)samples+=59;
- for(let i=0;i<n.length-1;i++){const d=n[i+1].t-n[i].t;samples+=Math.max(0,Math.ceil((d-18)/12))}
- const r=new Float64Array(samples*3);let at=0,put=(t,x,y)=>{r[at++]=t;r[at++]=x;r[at++]=y};
- if(n.length)for(let k=700;k>0;k-=12){const u=ease(1-k/700);put(n[0].t-k,(n[0].x-1)*u,(n[0].y-1)*u)}
- for(let i=0;i<n.length;i++){const a=n[i],b=n[i+1];put(a.t,a.x-1,a.y-1);
-  if(b){const d=b.t-a.t;for(let k=12;k<d-6;k+=12){const u=ease(k/d);put(a.t+k,a.x-1+(b.x-a.x)*u,a.y-1+(b.y-a.y)*u)}}}
- return at===r.length?r:r.subarray(0,at);
+function bot(notes){ // perfect auto-cursor: hit normal notes and deliberately avoid dodge notes
+ const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,half=(S.hitbox||.5)/2;
+ const src=[...notes].sort((a,b)=>a.t-b.t),way=[];
+ const add=(t,x,y)=>{if(!way.length||t>way.at(-1).t)way.push({t,x,y});else if(t===way.at(-1).t)Object.assign(way.at(-1),{x,y})};
+ let px=0,py=0;
+ for(const q of src){
+  if(!q.dodge){add(q.t,q.x-1,q.y-1);px=q.x-1;py=q.y-1;continue}
+  // Move to the safest grid corner before the dodge window, then remain there until it has passed.
+  const corners=[[-1,-1],[-1,1],[1,-1],[1,1]];
+  const safe=corners.filter(([x,y])=>Math.max(Math.abs(x-(q.x-1)),Math.abs(y-(q.y-1)))>half+.18)
+   .sort((a,b)=>Math.hypot(b[0]-px,b[1]-py)-Math.hypot(a[0]-px,a[1]-py))[0]||corners.sort((a,b)=>Math.hypot(b[0]-(q.x-1),b[1]-(q.y-1))-Math.hypot(a[0]-(q.x-1),a[1]-(q.y-1)))[0];
+  add(q.t-early-140,safe[0],safe[1]);add(q.t+win+40,safe[0],safe[1]);px=safe[0];py=safe[1];
+ }
+ if(!way.length)return new Float64Array(0);
+ const ease=u=>u*u*(3-2*u),r=[];
+ const put=(t,x,y)=>r.push(t,x,y);
+ for(let k=700;k>0;k-=12){const u=ease(1-k/700);put(way[0].t-k,way[0].x*u,way[0].y*u)}
+ put(way[0].t,way[0].x,way[0].y);
+ for(let i=0;i<way.length-1;i++){const a=way[i],b=way[i+1],d=b.t-a.t;if(d<=0)continue;
+  for(let k=12;k<d-6;k+=12){const u=ease(k/d);put(a.t+k,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u)}put(b.t,b.x,b.y);
+ }
+ return Float64Array.from(r);
 }
 
 // Auto that moves like a hand: it rounds corners, carries momentum, swings round on back-and-forth jumps instead of
@@ -2514,7 +2526,7 @@ function humanBot(notes,{half,win,speed}){
  }
  return rec;
 }
-const autoRec=(notes,o)=>V.human?humanBot(notes,o):bot(notes);
+const autoRec=(notes,o)=>notes.some(q=>q.dodge||q.d)?bot(notes):(V.human?humanBot(notes,o):bot(notes));
 
 /* ---------- rendering (real perspective; 1 unit = 1 grid cell) ---------- */
 function project(x,y,z){
