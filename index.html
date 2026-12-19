@@ -1043,9 +1043,9 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 </section>
 </main>
 <div id="settings"><div class="bar"><b style="flex:1">Settings</b><button id="close">Close</button></div>
-<div class="bar" style="flex-wrap:wrap;margin:8px 0"><button id="sImp">Import Rhythia settings</button><button id="sExp">Export</button><button id="cImg">Cursor image</button><button id="cClr">Default cursor</button><button id="bClr">Remove background image</button></div>
+<div class="bar" style="flex-wrap:wrap;margin:8px 0"><button id="sImp">Import Rhythia settings</button><button id="sExp">Export</button><button id="cImg">Cursor image</button><button id="cClr">Default cursor</button><button id="bImg">Background image</button><button id="bClr">Remove background image</button></div>
 <small id="sMsg" style="margin-bottom:6px">Import a .rhs or .json file, or drop it anywhere.</small>
-<input type="file" id="sfile" accept=".rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden></div>
+<input type="file" id="sfile" accept=".whs,.rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden><input type="file" id="bfile" accept="image/*" hidden></div>
 </div>
 <div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
 <div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Temporary. Ranked status is saved in this browser only.</small><button id="aClose">Close</button></div>
@@ -1243,7 +1243,7 @@ function loadBg(){bgLayers=(S.bgImgs||[]).map(l=>{const img=new Image();img.onlo
 function drawBg(){
  ctx.fillStyle=S.bg;ctx.fillRect(0,0,W,H);
  for(const l of bgLayers){const im=l.img;if(!im.complete||!im.naturalWidth)continue;
-  const k=Math.min(l.sx*W/im.naturalWidth,l.sy*H/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k; // keep aspect inside the placed box
+  const k=(l.cover?Math.max:Math.min)(l.sx*W/im.naturalWidth,l.sy*H/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k; // keep aspect inside the placed box
   ctx.save();ctx.translate(l.cx*W,l.cy*H);ctx.rotate(l.rot*Math.PI/180);if(l.flip)ctx.scale(-1,1);ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
 }
 function setCurImg(u){S.cursorImg=u||'';curImg=u?Object.assign(new Image(),{src:u}):null;save('rhythiaSettings',S)}
@@ -1985,7 +1985,7 @@ async function begin(noFail,quick=false){
   const at=ac.currentTime+2; // same 2s lead-in for normal starts and quick retries
   master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=plBuf?1:S.speed;source.connect(master);source.start(at,from/1000/(plBuf?S.speed:1))}
-  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(hp).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:curMods(),off:S.offset,
+  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(hp).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
    end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(',')};
   Object.assign(G,{from,at:at-from/1000/S.speed,nextLog:from,beat:m.kind==='demo'?Math.ceil(from/1000*m.bpm/60):0});
   cur.x=cur.y=0;trail=[];
@@ -2313,12 +2313,17 @@ const ICONS=Object.fromEntries(['mSD','mHR','mGhost','mChaos','mSpin','mMirror']
 const place=(svg,x,y,w,h)=>svg.replace('<svg class="lu"',`<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
 const mirrorIcon=v=>{const a=place(ICONS.mMirror,11,8,26,26),b=`<g transform="rotate(90 24 21)">${a}</g>`;return(v===2?b:v===3?a+b:a)+`<text x="24" y="45" text-anchor="middle" font-size="10" font-weight="900" font-family="Nunito,Arial" fill="currentColor">${['','X','Y','XY'][v]}</text>`};
 const tile=(label,col,body)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="${label}" style="color:${col};vertical-align:middle"><rect x="1" y="1" width="46" height="46" rx="8" fill="#0b0f12" stroke="${col}" stroke-width="2"/>${body}</svg>`;
+const isSpTile=svg=>svg.includes('data-sp');
+const PRACTICE_COL='#e8c33c';
+const practiceTile=()=>tile('Practice',PRACTICE_COL,'<g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="27" r="12"/><path d="M20 9h8M24 9v6M24 27v-7M24 27l5 3M34 14l2.5-2.5"/></g>');
 function activeMods(speed,nf,m=curMods()){
  const out=[],icon=speedIcon(speed),w=+(icon.match(/width="([\d.]+)"/)||[])[1];
  out.push(tile(modName(speed),'#4a86a8',w?icon.replace('<svg ',`<svg x="${(48-w)/2}" y="9" `).replace('<text ','<text font-family="Nunito,Arial" '):`<text x="24" y="29" text-anchor="middle" font-size="13" font-weight="900" font-family="Nunito,Arial" fill="#fff">${icon}</text>`));
+ out[0]=out[0].replace('<svg ','<svg data-sp="1" ');
  if(nf)out.push(tile('No Fail',NF_COL,'<text x="24" y="31" text-anchor="middle" font-size="18" font-weight="900" font-family="Nunito,Arial" fill="currentColor">NF</text>'));
  for(const[on,id,label,col]of[[m.sd,'mSD','Sudden Death','#dd7777'],[m.hr,'mHR','Hard Rock','#dd9977'],[m.ghost,'mGhost','Ghost','#aa99ee'],[m.chaos,'mChaos','Chaos','#ff6198'],[m.spin,'mSpin','Spin','#88bbdd']])if(on)out.push(tile(label,col,place(ICONS[id],10,10,28,28)));
  if(m.mirror)out.push(tile('Mirror '+['','X','Y','XY'][m.mirror],'#77cccc',mirrorIcon(m.mirror)));
+ if(m.practice)out.unshift(practiceTile()); // practice sits on the very left
  return out;
 }
 const modImgs=new Map();
@@ -2346,7 +2351,7 @@ function drawModTile(svg,isSpeed,speed,x,y,z){
 }
 function drawHudMods(u){
  const mods=activeMods(G.speed,G.noFail,G.mods),z=34*u;
- mods.forEach((svg,i)=>drawModTile(svg,!i,G.speed,W/2+(i-(mods.length-1)/2)*40*u-z/2,H*.94-z/2,z)); // speed is always first
+ mods.forEach((svg,i)=>drawModTile(svg,isSpTile(svg),G.speed,W/2+(i-(mods.length-1)/2)*40*u-z/2,H*.94-z/2,z)); // speed is always first
 }
 const NOTE_SQUARE_OFFSETS=[[-1,-1],[1,-1],[1,1],[-1,1]];
 const NOTE_SQUIRCLE_OFFSETS=(()=>{const r=.45,p=[];for(const[sx,sy,q]of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=5;i++){const a=(q+i/5)*Math.PI/2;p.push([sx*(1-r)+Math.cos(a)*r,sy*(1-r)+Math.sin(a)*r])}return p})();
@@ -2503,7 +2508,7 @@ function hud(t){
 // In-game leaderboard (left of the stats column): live run ranked against your saved runs on this map.
 const boardTilesCache=new Map();
 // Mod tiles for a leaderboard row (speed tile only when the speed isn't 1x, like Rhythia's leaderboard).
-function boardTiles(sp,nf,m){const k=sp+'|'+nf+'|'+JSON.stringify(m||{});let t=boardTilesCache.get(k);if(!t){t=activeMods(sp,nf,m||{}).map((svg,i)=>({svg,speed:i===0}));if(Math.abs(sp-1)<.001)t.shift();if(boardTilesCache.size>200)boardTilesCache.clear();boardTilesCache.set(k,t)}return t}
+function boardTiles(sp,nf,m){const k=sp+'|'+nf+'|'+JSON.stringify(m||{});let t=boardTilesCache.get(k);if(!t){t=activeMods(sp,nf,m||{}).map(svg=>({svg,speed:isSpTile(svg)}));if(Math.abs(sp-1)<.001)t=t.filter(x=>!x.speed);if(boardTilesCache.size>200)boardTilesCache.clear();boardTilesCache.set(k,t)}return t}
 function drawHudBoard(u,lx){
  let ub=Math.min(u,(lx-10)/345),below=false,corner=false;
  if(ub<.45){ // no room beside the playfield: try underneath it, shrinking to fit the screen height
@@ -2707,7 +2712,7 @@ function renderLocalPlays(){
   // RP sort: big value is "n RP" and the small line shows the plain letter grade. Accuracy sort: big value is the styled grade.
   detail.textContent=(byRP?[g,accS,speed]:[accS,rpS,speed]).join(' \u2022 ');
   mid.append(name,detail);
-  const mt=document.createElement('span');mt.className='lmods';{const sp=Number(p.speed)||1,tl=activeMods(sp,!!p.noFail,p.mods||{});if(Math.abs(sp-1)<.001)tl.shift();mt.innerHTML=tl.join('')}
+  const mt=document.createElement('span');mt.className='lmods';{const sp=Number(p.speed)||1;let tl=activeMods(sp,!!p.noFail,p.mods||{});if(Math.abs(sp-1)<.001)tl=tl.filter(x=>!isSpTile(x));mt.innerHTML=tl.join('')}
   const grade=document.createElement('em');
   if(byRP){grade.textContent=rpS;grade.style.color='#fff'}else{grade.textContent=g;grade.style.color=GRADE_COL[g]||'#fff'}
   row.append(rank,avatar,mid,mt,grade);
@@ -3051,9 +3056,31 @@ $('vbar').addEventListener('click',e=>e.target.closest('button')?.blur()); // ke
 {const vt=$('vtool'),hd=vt.querySelector('b');hd.setAttribute('role','button');hd.setAttribute('aria-expanded','false');
  hd.onclick=()=>{const o=!vt.classList.contains('open');vt.classList.toggle('open',o);hd.setAttribute('aria-expanded',o);if(!o)vt.querySelectorAll(':focus').forEach(x=>x.blur())};
  vt.addEventListener('mouseleave',()=>{if(!vt.classList.contains('open'))vt.querySelectorAll(':focus').forEach(x=>x.blur())})} // after a click, leaving with the mouse closes it again (and frees Space for play/pause)
-$('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.rhs$/i.test(f.name))importRhs(f).catch(err=>$('sMsg').textContent='Could not import: '+err.message);else importSettings(await f.text())};
-$('sExp').onclick=()=>{const{speed,noFail,cursorImg,bgImgs,cursorComboImg,cursorHitImg,cursorMissImg,...o}=S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='rhythia-settings.json';a.click()};
+$('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.whs$/i.test(f.name))importWhs(await f.text());else if(/\.rhs$/i.test(f.name))importRhs(f).catch(err=>$('sMsg').textContent='Could not import: '+err.message);else importSettings(await f.text())};
+/* .whs = "WHS settings" file: a JSON document with a magic header, version and the complete settings object (images included) */
+const WHS_MAGIC='WHS-SETTINGS';
+function exportWhs(){
+ const data={magic:WHS_MAGIC,version:1,exported:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S))};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/octet-stream'}));
+ a.download='settings.whs';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ $('sMsg').textContent='Exported settings.whs ('+Object.keys(S).length+' settings, including images).';
+}
+function importWhs(text){
+ const out=m=>{$('sMsg').textContent=m;say(m)};
+ let j;try{j=JSON.parse(text.replace(/^\uFEFF/,''))}catch{return out('That is not a valid .whs file.')}
+ if(!j||j.magic!==WHS_MAGIC||!j.settings||typeof j.settings!=='object')return out('That is not a valid .whs settings file.');
+ if(j.version>1)return out('That .whs file was made by a newer version, so nothing was imported.');
+ Object.assign(S,j.settings);
+ setCurImg(S.cursorImg||'');
+ for(const w of['combo','hit','miss'])setFxImg(w,S[CFXKEY[w]]||'');
+ loadBg();save('rhythiaSettings',S);
+ syncUI();syncMods();resize();drawPreview();
+ out('Imported '+Object.keys(j.settings).length+' settings from .whs file.');
+}
+$('sExp').onclick=exportWhs;
 $('bClr').onclick=()=>{S.bgImgs=[];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image removed.'};
+$('bImg').onclick=()=>$('bfile').click();
+$('bfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);S.bgImgs=[{src:c.toDataURL('image/jpeg',.85),cx:.5,cy:.5,sx:1,sy:1,rot:0,flip:false,cover:true}];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image set.'}catch{$('sMsg').textContent='Could not read that image.'}};
 $('cImg').onclick=()=>$('cfile').click();$('cClr').onclick=()=>{setCurImg('');$('sMsg').textContent='Default cursor restored.'};
 $('cfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,128/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,b.width*k);c.height=Math.max(1,b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);setCurImg(c.toDataURL('image/png'));$('sMsg').textContent='Cursor image set.'}catch{$('sMsg').textContent='Could not read that image.'}};
 let onlyMarks=false;
@@ -3131,7 +3158,7 @@ const old=[...box.children].filter(e=>e.tagName!=='H2');
 {const f=el('button','sfiles','Import files');f.onclick=()=>$('imp').click();$('sExp').textContent='Export settings';$('sImp').textContent='Import settings';$('sMsg').textContent='';acts.append($('sExp'),$('sImp'),f,$('sMsg'))}{const ib=el('div','');ib.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b},btns={};
  ib.append($('cImg'),$('cClr'));
  for(const w of['combo','hit','miss']){btns[w]=mk(CFXNAME[w]+' image',()=>pickFx(w));ib.append(btns[w],mk('Remove '+CFXNAME[w].toLowerCase()+' image',()=>{setFxImg(w,'');$('sMsg').textContent=CFXNAME[w]+' image removed.'}))}
- window.fxMark=()=>{for(const w in btns)btns[w].classList.toggle('on',!!S[CFXKEY[w]])};fxMark();secs[1].append(ib)}secs[5].append($('bClr'));
+ window.fxMark=()=>{for(const w in btns)btns[w].classList.toggle('on',!!S[CFXKEY[w]])};fxMark();secs[1].append(ib)}secs[5].append($('bImg'),$('bClr'));
 for(const e of old)if(e.classList.contains('bar'))e.hidden=true;
 secs[7].append(...old.filter(e=>e.id!=='sMsg'));
 
