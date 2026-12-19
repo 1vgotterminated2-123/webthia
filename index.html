@@ -187,7 +187,7 @@ html body{background:#151515!important}#list.rows .map::before{display:none}#dCo
 #admin{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0812d8}#admin[hidden]{display:none}
 .apanel{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px;background:#171124;border:1px solid #c90045;border-radius:14px;padding:16px;text-align:left}
 .ahead{display:flex;align-items:baseline;gap:12px}.ahead b{font-size:19px}.ahead small{flex:1}
-.abar{display:flex;gap:8px}.abar input{flex:1;min-width:0}
+.abar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.abar input:not([type=checkbox]){flex:1;min-width:0}.aauto{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer}
 #aList{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
 .arow{display:flex;align-items:center;gap:12px;background:#ffffff0d;border-radius:10px;padding:8px 12px}.arow .an{flex:1;min-width:0;overflow-wrap:anywhere}
 .arow .tg{min-width:110px;font-weight:900;font-size:12px;letter-spacing:.5px;background:#3a3a40;color:#c8c8cc;border:0;border-radius:8px;padding:8px 12px}.arow .tg.on{background:#1d4fbb;color:#fff}
@@ -968,12 +968,18 @@ html,body{width:100%;height:100%;overflow:hidden}
 .pplay .prp.rpchip .rpr i{color:#5b9cff}
 .pplay .prp.rpchip .rpw:first-child+.rpr{border-left:0}
 @media(max-width:600px){.pplay .prp.rpchip{height:38px}.pplay .prp.rpchip>span{min-width:40px;padding:0 7px}.pplay .prp.rpchip .rpr{padding-left:14px}.pplay .prp.rpchip b{font-size:14px}.pplay .prp.rpchip i{font-size:11px}}
+
+/* In-game pause button (top right). Hidden unless a run is active; sits above the canvas, below the pause overlay. */
+#pauseBtn{position:fixed;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:50;display:none;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid #ffffff2e;background:#000000a0;color:#fff;cursor:pointer;opacity:.7;transition:opacity .15s,background .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+#pauseBtn:hover{opacity:1;background:#000000d0}
+#pauseBtn:active{transform:scale(.94)}
+html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 </style>
 
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhs,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.rhs,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -987,14 +993,14 @@ html,body{width:100%;height:100%;overflow:hidden}
   <button class="sq" id="mark" title="Add to collection" aria-label="Add to collection"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 7v6" /> <path d="M15 10H9" /> <path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" /> </svg> </button></div>
  <div class="actions" style="margin-top:8px">
   <div id="modWrap"><button class="m" id="modBtn" style="--m:#7ab4ff" title="Speed" aria-expanded="false"></button>
-   <div id="modMenu" hidden><label class="pl" title="Not available in the web version"><input type="checkbox" disabled> Pitch Lock</label><div id="mods"></div><label>Custom speed<input type="number" id="spd" min="0.1" max="4" step=".01"></label></div></div>
+   <div id="modMenu" hidden><label class="pl" title="Keep the music's original pitch when the speed is not 1x"><input type="checkbox" id="pitchLock"> Pitch Lock</label><div id="mods"></div><label>Custom speed<input type="number" id="spd" min="0.1" max="4" step=".01"></label></div></div>
   <button class="m" id="nf" style="--m:#6c9" title="No Fail">NF</button><button class="m" id="mSD" style="--m:#d77" title="Sudden Death"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m12.5 17-.5-1-.5 1z" /> <path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z" /> <circle cx="15" cy="12" r="1" /> <circle cx="9" cy="12" r="1" /> </svg> </button><button class="m" id="mHR" style="--m:#d97" title="Hard Rock"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 12.5V10a2 2 0 0 0-2-2 2 2 0 0 0-2 2v1.4" /> <path d="M14 11V9a2 2 0 1 0-4 0v2" /> <path d="M10 10.5V5a2 2 0 1 0-4 0v9" /> <path d="m7 15-1.76-1.76a2 2 0 0 0-2.83 2.82l3.6 3.6C7.5 21.14 9.2 22 12 22h2a8 8 0 0 0 8-8V7a2 2 0 1 0-4 0v5" /> </svg> </button><button class="m" id="mGhost" style="--m:#a9e" title="Ghost"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M15 10v1" /> <path d="M7.528 20.472a1.6 1.6 0 0 1 2.277 0l1.057 1.056a1.6 1.6 0 0 0 2.276 0l1.057-1.056a1.6 1.6 0 0 1 2.277 0l1.114 1.114a1.4 1.4 0 0 0 2.414-1V10a8 8 0 0 0-16 0v10.586a1.4 1.4 0 0 0 2.414 1z" /> <path d="M9 10v1" /> </svg> </button><button class="m" id="mChaos" style="--m:#d7a" title="Chaos"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m18 14 4 4-4 4" /> <path d="m18 2 4 4-4 4" /> <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /> <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /> <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /> </svg> </button><button class="m" id="mSpin" style="--m:#8bd" title="Spin"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="M6 12c0-1.7.7-3.2 1.8-4.2" /> <circle cx="12" cy="12" r="2" /> <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" /> </svg> </button><button class="m" id="mMirror" style="--m:#7cc" title="Mirror"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 14v2" /> <path d="M12 20v2" /> <path d="M12 2v2" /> <path d="M12 8v2" /> <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" /> <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3" /> </svg> </button><button class="m off" style="--m:#ca7" disabled title="Not available in the web version"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14 18a2 2 0 0 0-4 0" /> <path d="m19 11-2.11-6.657a2 2 0 0 0-2.752-1.148l-1.276.61A2 2 0 0 1 12 4H8.5a2 2 0 0 0-1.925 1.456L5 11" /> <path d="M2 11h20" /> <circle cx="17" cy="18" r="3" /> <circle cx="7" cy="18" r="3" /> </svg> </button>
  </div>
  </div>
 </section>
 <section id="browser">
  <div id="list"></div>
- <p id="msg" role="status">Drop .sspm or audio files anywhere.</p>
+ <p id="msg" role="status">Drop .sspm, .rhm or audio files anywhere.</p>
  <small>Move the cursor into each note’s cell as it reaches the grid. Space or Esc pauses, ` restarts, F is fullscreen.</small>
 </section>
 </main>
@@ -1005,8 +1011,9 @@ html,body{width:100%;height:100%;overflow:hidden}
 </div>
 <div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
 <div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Temporary. Ranked status is saved in this browser only.</small><button id="aClose">Close</button></div>
-<div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div><div id="aList"></div></div></div>
+<div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><label id="aAutoW" class="aauto" title="Every map you add from now on is ranked automatically"><input type="checkbox" id="aAuto"><span>Auto rank new maps</span></label><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div><div id="aList"></div></div></div>
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
+<button id="pauseBtn" type="button" tabindex="-1" aria-label="Pause" title="Pause (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.6" height="12" rx="1.2" fill="currentColor"/><rect x="9.4" y="2" width="3.6" height="12" rx="1.2" fill="currentColor"/></svg></button>
 <div class="over" id="pause">
  <div class="pauseHud">
   <div class="pauseActions"><button class="pri" id="resume">Resume</button><button id="restart">Restart</button><button class="quit">Back to menu</button><small>Pausing disqualifies RP gain for this run. Restart for a clean attempt.</small></div>
@@ -1114,7 +1121,7 @@ const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['win
 const S=Object.fromEntries(DEFS.map(d=>[d[0],d[2]])),LIM={cursor:[.2,3],ar:[1,200],ad:[1,100],window:[10,200],early:[0,100],hitbox:[.5,2],note:[.2,1.2],fade:[0,100],para:[0,20],fov:[40,110],sens:[.1,5],speed:[.1,4],offset:[-500,500],volume:[0,1],res:[.25,1],noteOpacity:[0,1],cursorOpacity:[0,1],trailTime:[.01,1],trailOpacity:[0,1],borderOpacity:[0,1],comboOpacity:[0,1]};
 LIM.comboSize=[10, 400];LIM.comboY=[0, 100];LIM.fontSize=[0.5, 2];LIM.hudOpacity=[0, 1];LIM.cursorRot=[-360, 360];LIM.healthAlpha=[0, 1];LIM.barAlpha=[0, 1];LIM.gridOpacity=[0, 1];LIM.gridWidth=[1, 20];S.speed=1;Object.assign(S,load('rhythiaSettings'));
 const IN={};
-const NEW=[['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
+const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input when locked (ignores OS acceleration; trackpads may feel slow)',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
 ['hitEffect','Hit effect (none, splash, break)','none','HitEffect'],['hitColor','Hit effect color','#ffffff'],['splashRadius','Splash radius',1,'SplashEffectRadius'],['splashWidth','Splash thickness',.1,'SplashEffectThickness'],['splashAlpha','Splash opacity',1,'SplashEffectOpacity'],
 ['breakSpeed','Break speed',1,'BreakEffectSpeed'],['breakAlpha','Break opacity',1,'BreakEffectStartOpacity'],['breakFall','Break fall speed',1,'BreakEffectFallSpeed'],['breakCount','Break pieces',2,'BreakEffectPieceCount'],['breakRandom','Break randomness',0,'BreakEffectRandomization'],['breakPush','Break pushback',0,'BreakEffectPushbackAmount'],
 ['accentColor','Background accent color','#1effff'],['accentHit','Accent follows hit note',false,'BackgroundAccentFromHitNote'],
@@ -1124,13 +1131,16 @@ const NEW=[['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelCom
 ['rays','Background rays',false,'BackgroundRaysEnabled'],['rayPower','Ray intensity',1,'BackgroundRaysIntensity'],['rayAlpha','Ray opacity',.07,'BackgroundRaysOpacity'],['rayWidth','Ray width',20,'BackgroundRaysWidth'],
 ['bgGrid','Background grid',false,'BackgroundGridEnabled'],['bgGridAlpha','Background grid opacity',.22,'BackgroundGridOpacity'],['bgGridWidth','Background grid width',8,'BackgroundGridLineWidth'],['bgCell','Background grid cell',320,'BackgroundGridCellSize'],['bgCenter','Background grid center gap',1100,'BackgroundGridCenterGap'],['bgGridSpeed','Background grid speed',.75,'BackgroundGridSpeedMultiplier'],['bgFade','Background grid fade',1.35,'BackgroundGridFadeFalloff'],['gridParallax','Grid Parallax',0,'GridParallax'],
 ['panelColor','Panel color','#560707'],['panelBg','Panel background opacity',0,'PanelBackgroundOpacity'],['panelGap','Panel gap',0,'PanelGap'],['panelAngle','Panel angle',0,'PanelAngle'],
-['vignette','Fail vignette opacity',0,'FailVignetteOpacity'],['vignetteColor','Vignette color','#e60d0d'],['missFx','Miss flash opacity',0,'MissEffectOpacity'],['spinBound','Bounded spin camera',false,'SpinBoundedCamera'],['showScore','Score counter',false,'RightPanelScoreEnabled'],['hideBoard','Hide leaderboard',false,'HideLeaderboard'],['guiOff','Hide game HUD',false,'GameSceneDisableGui'],['replayUI','Replay toolbox',true,'ReplayOverlayEnabled']];
+['vignette','Fail vignette opacity',0,'FailVignetteOpacity'],['vignetteColor','Vignette color','#e60d0d'],['missFx','Miss flash opacity',0,'MissEffectOpacity'],['spinBound','Bounded spin camera',false,'SpinBoundedCamera'],['showScore','Score counter',false,'RightPanelScoreEnabled'],['hideBoard','Hide leaderboard',false,'HideLeaderboard'],['guiOff','Hide game HUD',false,'GameSceneDisableGui'],['replayUI','Replay toolbox',true,'ReplayOverlayEnabled'],
+['cursorCombo','Combo effect (behind cursor once goal grade is reached)',false],['cursorComboGrade','Combo effect goal grade','S'],['cursorComboSize','Combo effect size (× cursor size)',2],['cursorComboOpacity','Combo effect opacity',1],
+['cursorHit','Cursor hit image (shown after hitting a note)',false],['cursorHitTime','Hit image duration (s)',.15],
+['cursorMiss','Cursor miss image (shown after missing a note)',false],['cursorMissTime','Miss image duration (s)',.3]];
 for(const[k,l,d,f]of NEW){DEFS.push([k,l,d]);S[k]??=load('rhythiaSettings')[k]??d}
 for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1,d*4)];
-Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180]});
+Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
- const i=document.createElement('input');i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any';
+ const i=document.createElement(k==='cursorComboGrade'?'select':'input');if(k==='cursorComboGrade')['SS','S','A','B','C','D'].forEach(g=>i.add(new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
  i.type==='checkbox'?i.checked=S[k]:i.value=S[k];
  i.onchange=()=>{S[k]=i.type==='checkbox'?i.checked:i.type==='number'?clamp(i.value===''?def:+i.value,...LIM[k]):i.value;if(i.type!=='checkbox')i.value=S[k];save('rhythiaSettings',S);if(k==='res')resize()};
  IN[k]=i;row.append(i);$('settings').append(row);
@@ -1199,12 +1209,20 @@ function drawBg(){
 }
 function setCurImg(u){S.cursorImg=u||'';curImg=u?Object.assign(new Image(),{src:u}):null;save('rhythiaSettings',S)}
 if(S.cursorImg)curImg=Object.assign(new Image(),{src:S.cursorImg});
+/* combo effect / hit / miss cursor images */
+const CFX={combo:null,hit:null,miss:null},CFXKEY={combo:'cursorComboImg',hit:'cursorHitImg',miss:'cursorMissImg'},CFXNAME={combo:'Combo effect',hit:'Hit',miss:'Miss'};
+function setFxImg(w,u){S[CFXKEY[w]]=u||'';CFX[w]=u?Object.assign(new Image(),{src:u}):null;save('rhythiaSettings',S);window.fxMark?.()}
+for(const w in CFX)if(S[CFXKEY[w]])CFX[w]=Object.assign(new Image(),{src:S[CFXKEY[w]]});
+const fxOK=i=>!!(i&&i.complete&&i.naturalWidth);
+{const fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.hidden=true;document.body.append(fi);let tgt='';
+ fi.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!tgt)return;try{const b=await createImageBitmap(f),k=Math.min(1,(tgt==='combo'?256:128)/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));c.getContext('2d').drawImage(b,0,0,c.width,c.height);setFxImg(tgt,c.toDataURL('image/png'));$('sMsg').textContent=CFXNAME[tgt]+' image set.'}catch{$('sMsg').textContent='Could not read that image.'}};
+ window.pickFx=w=>{tgt=w;fi.click()}}
 
 /* ---------- Rhythia .rhs profiles: a zip holding a JSON "config" plus skin images ---------- */
-async function unzip(buf){
+async function unzip(buf,what='.rhs'){
  const v=new DataView(buf),files=[];let e=buf.byteLength-22;
  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
- if(e<0)throw Error('not a .rhs archive');
+ if(e<0)throw Error('not a '+what+' archive');
  let p=v.getUint32(e+16,true);
  for(let i=v.getUint16(e+10,true);i>0;i--){
   const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
@@ -1304,30 +1322,82 @@ function parseSSPM(buf){
   const ct=u8();if(ct===2)m.cover=new Blob([bytes(u64())],{type:'image/png'});
   if(u8()===1)m.audio=new Blob([bytes(u64())]);
   for(let i=0;i<n;i++){const t=u32(),[x,y]=pos();m.notes.push({t,x,y})}
- }else if(ver===2){
+ }else if(ver>=2){ // v2 (a newer version is attempted with the v2 layout and fails with a clear error if that is wrong)
   p+=4+20;u32();u32();const markers=u32();m.diff=DIFF[u8()]||'N/A';u16();const hasA=u8(),hasC=u8();u8();
   const ptr=Array.from({length:5},()=>[u64(),u64()]); // custom, audio, cover, definitions, markers
   m.key=str();m.name=str();str();m.mapper=Array.from({length:u16()},str).join(', ');
-  const blob=([o,l],type)=>{p=o;return new Blob([bytes(l)],{type})};
-  if(hasA&&ptr[1][1])m.audio=blob(ptr[1],'');
-  if(hasC&&ptr[2][1])m.cover=blob(ptr[2],'image/png');
+  // Audio/cover are optional extras: a bad pointer must cost the map its music, not the whole map.
+  const blob=([o,l],type)=>{if(!(l>0&&o>=0&&o+l<=u8s.length))return null;p=o;return new Blob([bytes(l)],{type})};
+  if(hasA||ptr[1][1])m.audio=blob(ptr[1],'');
+  if(hasC||ptr[2][1])m.cover=blob(ptr[2],'image/png');
+  if((hasA&&!m.audio)||(hasC&&!m.cover))m.warn='audio/cover data was outside the file';
   p=ptr[3][0];
-  const defs=Array.from({length:u8()},()=>{const name=str(),types=[];u8();for(let t=u8();t;t=u8()){types.push(t);if(t===12)u8()}return{name,types}});
+  const defs=Array.from({length:u8()},()=>{const name=str(),types=[];u8();for(let t=u8();t;t=u8()){let el=0;if(t===12)el=u8();types.push([t,el])}return{name,types}});
   const skip={1:1,2:2,3:4,4:8,5:4,6:8};
-  p=ptr[4][0];
-  for(let i=0;i<markers;i++){
-   const t=u32(),d=defs[u8()];if(!d)throw Error('unknown marker type');
-   for(const type of d.types){
-    if(type===7){const[x,y]=pos();if(d.name==='ssp_note')m.notes.push({t,x,y})}
-    else if(skip[type])p+=skip[type];
-    else if(type===8||type===9)bytes(u16());
-    else if(type>=10&&type<=12)bytes(u32());
-    else throw Error('unknown value type');
-   }
+  const end=ptr[4][1]>0?Math.min(u8s.length,ptr[4][0]+ptr[4][1]):u8s.length;
+  // One value of a marker. Arrays exist in two encodings in the wild: element type + count + items, or count + items with the type from the definition.
+  const val=(type,el,mode)=>{
+   if(type===7)return pos();
+   if(skip[type]){p+=skip[type];return null}
+   if(type===8||type===9){bytes(u16());return null}
+   if(type===10||type===11){bytes(u32());return null}
+   if(type===12){const et=mode===0?u8():el,n=u16();if(!skip[et]&&et!==7)throw Error('bad array type');for(let i=0;i<n;i++)val(et,0,mode);return null}
+   throw Error('unknown value type '+type);
+  };
+  // Read markers until the marker section ends (the header's marker count is not trusted: hand-edited and buggy exporters get it wrong).
+  const run=mode=>{
+   const notes=[],alt={};let err=null;p=ptr[4][0];
+   try{
+    for(let n=0;ptr[4][1]>0?p<end:n<markers;n++){
+     const t=u32(),d=defs[u8()];if(!d)throw Error('unknown marker type');
+     let at=null;
+     for(const[type,el]of d.types){const v=val(type,el,mode);if(type===7&&!at)at=v}
+     if(at){const q={t,x:at[0],y:at[1]};if(d.name==='ssp_note')notes.push(q);else(alt[d.name]??=[]).push(q)}
+    }
+   }catch(e){err=e}
+   return{notes,alt,p,err};
+  };
+  const hasArr=defs.some(d=>d.types.some(([t])=>t===12));
+  let best=run(0);
+  if(hasArr&&(best.err||best.p!==end)){const r=run(1);if(!r.err&&r.p===end||r.notes.length>best.notes.length)best=r}
+  if(!best.notes.length){ // no marker called ssp_note: use the position-carrying marker type with the most entries
+   const k=Object.keys(best.alt).sort((x,y)=>best.alt[y].length-best.alt[x].length)[0];if(k)best.notes=best.alt[k];
   }
+  m.notes=best.notes;
+  if(best.err&&best.notes.length)m.warn=(m.warn?m.warn+'; ':'')+'some marker data could not be read ('+best.err.message+')';
+  else if(best.err)throw best.err;
  }else throw Error('unsupported SSPM version '+ver);
+ m.notes=m.notes.filter(n=>Number.isFinite(n.t)&&Number.isFinite(n.x)&&Number.isFinite(n.y)); // drop corrupt notes
  if(!m.notes.length)throw Error('map has no notes');
  m.notes.sort((a,b)=>a.t-b.t);return m;
+}
+
+/* ---------- Rhythia .rhm maps: a zip holding a JSON "map" (notes as {Time,X,Y}, X/Y on the 0-2 grid) plus "audio" and "cover" ---------- */
+async function parseRHM(buf){
+ const files=await unzip(buf,'.rhm'),base=n=>String(n).split('/').pop().toLowerCase();
+ const mf=files.find(f=>base(f.name)==='map')||files.find(f=>base(f.name)==='map.json')||files.find(f=>/\.json$/i.test(f.name));
+ if(!mf)throw Error('no map data inside');
+ let d;try{d=JSON.parse((await mf.blob.text()).replace(/^\uFEFF/,''))}catch{throw Error('map data is not valid JSON')}
+ const raw=d.Notes??d.notes;if(!Array.isArray(raw))throw Error('map has no notes');
+ const notes=raw.map(n=>({t:+(n.Time??n.time??n.t),x:+(n.X??n.x),y:+(n.Y??n.y)})).filter(n=>Number.isFinite(n.t)&&Number.isFinite(n.x)&&Number.isFinite(n.y)); // drop corrupt notes
+ if(!notes.length)throw Error('map has no notes');
+ notes.sort((a,b)=>a.t-b.t);
+ const isAudio=f=>/\.(mp3|ogg|oga|opus|wav|flac|m4a|aac)$/i.test(f.name),isImage=f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name);
+ const audio=files.find(f=>base(f.name)==='audio')||(d.AudioFileName&&files.find(f=>base(f.name)===base(d.AudioFileName)))||files.find(isAudio);
+ const cover=(d.ImagePath&&files.find(f=>f!==audio&&base(f.name)===base(d.ImagePath)))||files.find(f=>f!==audio&&base(f.name)==='cover')||files.find(f=>f!==audio&&isImage(f));
+ let coverBlob=null;
+ if(cover){const h=new Uint8Array(await cover.blob.slice(0,4).arrayBuffer());coverBlob=new Blob([cover.blob],{type:h[0]===0x89?'image/png':h[0]===0xff?'image/jpeg':h[0]===0x52?'image/webp':'image/png'})}
+ const DIFF=['N/A','Easy','Medium','Hard','Logic','Tasukete'],mappers=Array.isArray(d.Mappers)?d.Mappers.join(', '):d.Mappers||'';
+ const m={notes,audio:audio?audio.blob:null,cover:coverBlob,name:d.SongName||d.Title||'',mapper:mappers,
+  diff:(+d.Difficulty>0&&DIFF[+d.Difficulty])||(d.CustomDifficultyName?String(d.CustomDifficultyName):'N/A'),
+  key:'rhm:'+[d.OnlineId??d.LegacyId??'',d.AudioFileName||'',d.Difficulty??'',notes.length,notes.at(-1).t].join(':')};
+ if(!audio)m.warn='no audio found inside the file';
+ return m;
+}
+// .rhm is a zip (starts with "PK"), .sspm starts with "SS+m"
+async function parseMapBuf(buf){
+ const h=new Uint8Array(buf,0,Math.min(4,buf.byteLength));
+ return h[0]===0x50&&h[1]===0x4b?parseRHM(buf):parseSSPM(buf);
 }
 
 /* ---------- generated maps ---------- */
@@ -1349,8 +1419,11 @@ function rate(notes,speed){
 }
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
 const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
-// health per difficulty. Tasukete is Rhythia's own values (100 health, 15 step, x1.2 per miss, recovery step/1.75 = 5 misses to die); easier tiers start smaller and compound slower
-const HP={Easy:{base:6,grow:1.12,cap:100,heal:1.75},Medium:{base:7.5,grow:1.16,cap:100,heal:1.75},Hard:{base:9,grow:1.18,cap:100,heal:1.75},Logic:{base:13,grow:1.2,cap:100,heal:1.75},Tasukete:{base:15,grow:1.2,cap:100,heal:1.75}};
+// health per difficulty. base = damage of an isolated miss, grow = how much each consecutive miss compounds it (capped at cap),
+// heal = divisor for recovery: every hit restores base/heal HP, a flat amount that does NOT scale with the compounded miss step.
+// (Scaling recovery with the compounded step made the first hits after a streak heal huge, so ~1 miss in 3 was survivable forever.)
+// Resulting sustained miss rate at which a run is a coin flip to die: Easy ~22%, Medium ~19%, Hard ~16%, Logic ~13%, Tasukete ~11%.
+const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:100,heal:3.5},Hard:{base:9,grow:1.18,cap:100,heal:4},Logic:{base:13,grow:1.2,cap:100,heal:4.5},Tasukete:{base:15,grow:1.2,cap:100,heal:5}};
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
 const DIP=new Map(),DI=new Map();
 // Stars and tier are computed once per map at 1x (never from the speed mod). A derived tier is saved so it can't drift.
@@ -1369,6 +1442,7 @@ let rsT=0;const resortSoon=()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(S.sort=
 const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhythiaTiers7')[m.id]||null;
 
 /* ---------- ranked status (admin panel can override) ---------- */
+const autoRankOn=()=>!!load('rhythiaAdmin').autoRank;
 const isRanked=m=>{const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
 function setRanked(list,v){const r=load('rhythiaRanked');for(const m of list)r[m.id]=v?1:0;save('rhythiaRanked',r);showRP();render()}
 function openAdmin(){
@@ -1381,7 +1455,8 @@ function openAdmin(){
   if(!list.children.length){const e=document.createElement('small');e.textContent='No maps match.';list.append(e)}};
  $('aClose').onclick=()=>{box.hidden=true};box.onclick=e=>{if(e.target===box)box.hidden=true};
  $('aRankAll').onclick=()=>{setRanked(all(),true);draw()};$('aUnrankAll').onclick=()=>{setRanked(all(),false);draw()};
- q.oninput=draw;q.value='';box.hidden=false;draw();q.focus();
+ const au=$('aAuto');au.checked=autoRankOn();au.onchange=()=>{save('rhythiaAdmin',{...load('rhythiaAdmin'),autoRank:au.checked})};
+  q.oninput=draw;q.value='';box.hidden=false;draw();q.focus();
 }
 addEventListener('keydown',e=>{const a=$('admin');if(e.key==='Escape'&&a&&!a.hidden){a.hidden=true;e.stopImmediatePropagation()}},true);
 
@@ -1389,13 +1464,98 @@ const hue=r=>`hsl(${(150-clamp(r,1,9)*30+360)%360} 85% 62%)`;
 const cache=new Map(),sspmCache=new Map(),audioBufferCache=new WeakMap();
 function parsedSSPM(m){
  let p=sspmCache.get(m.id);
- if(!p){p=m.file.arrayBuffer().then(parseSSPM);sspmCache.set(m.id,p);p.catch(()=>sspmCache.delete(m.id))}
+ if(!p){p=m.file.arrayBuffer().then(parseMapBuf);sspmCache.set(m.id,p);p.catch(()=>sspmCache.delete(m.id))}
  return p;
+}
+// decodeAudioData, with a retry for files that carry junk in front of the audio stream (seen in hand-packed maps)
+async function decodeBytes(ab){
+ const ctx=audioCtx();
+ try{return await ctx.decodeAudioData(ab.slice(0))}catch(e){
+  const u=new Uint8Array(ab),lim=Math.min(u.length-4,65536),sigs=[[79,103,103,83],[73,68,51],[82,73,70,70],[102,76,97,67]]; // OggS, ID3, RIFF, fLaC
+  for(let i=1;i<lim;i++)for(const sg of sigs)if(sg.every((c,j)=>u[i+j]===c)){try{return await ctx.decodeAudioData(ab.slice(i))}catch{}}
+  throw e;
+ }
+}
+/* ---------- pitch lock: change speed without changing pitch (transient-locked WSOLA time-stretch) ---------- */
+// chs: Float32Array[] (one per channel), speed: >1 faster/shorter. Resolves to Float32Array[] of length ceil(len/speed).
+// Waveform-similarity overlap-add: frames are cut near k*speed*hop and spliced at the offset (±5 ms) whose waveform best continues
+// the previous frame, then overlap-added with Hann windows and normalised by the summed window weight.
+// Timing matters more than usual here because the music must stay locked to the notes, so on top of plain WSOLA:
+//  - hits (sudden energy jumps) are detected, and every frame whose output span contains a hit is placed so the hit lands exactly at
+//    t/speed (frames overlapping the same hit agree, so it is neither doubled nor smeared, and no drift builds up);
+//  - the similarity search is biased towards the nominal position, and does not search at all where there is nothing to align to,
+//    so silence and ambiguous passages can never creep to the edge of the search range;
+//  - the overlap factor grows with speed so the input is always covered (plain 50% overlap drops material above 2x).
+async function wsolaStretch(chs,sr,speed,frameSec=.0174){
+ const nch=chs.length,len=chs[0].length;
+ const ov=Math.max(2,Math.ceil(speed*1.25)),N0=Math.max(512,Math.round(sr*frameSec)*2),Hs=Math.max(64,Math.round(N0/ov)),N=Hs*ov,Ha=Hs*speed,dec=4;
+ const mono=new Float32Array(len);for(const c of chs)for(let i=0;i<len;i++)mono[i]+=c[i]/nch;
+ const D=Math.floor(len/dec),md=new Float32Array(D);for(let i=0;i<D;i++){let a=0;for(let j=0;j<dec;j++)a+=mono[i*dec+j];md[i]=a/dec}
+ const tol=Math.round(sr*.005),tolD=Math.max(2,Math.ceil(tol/dec)),Ld=Math.min(N/2/dec|0,160),Lf=Ld*dec,PEN=.12;
+ // hit map: 1.5 ms energy bins, a bin is a hit when it is >4x the average of the 12 ms before it (and not silent)
+ const eb=Math.max(16,Math.round(sr*.0015)),nb=Math.floor(len/eb),en=new Float32Array(nb),flag=new Uint8Array(nb),ons=[];
+ for(let b=0;b<nb;b++){let s=0;for(let j=b*eb,e=j+eb;j<e;j++)s+=mono[j]*mono[j];en[b]=s/eb}
+ for(let b=0;b<nb;b++){let base=0,c=0;for(let q=Math.max(0,b-8);q<b;q++){base+=en[q];c++}base=c?base/c:0;flag[b]=en[b]>4*base&&en[b]>2e-5?1:0}
+ for(let b=0;b<nb;b++)if(flag[b]&&!(flag[b-1]||flag[b-2]||flag[b-3]))ons.push(b*eb); // first flagged bin of each hit
+ const outLen=Math.ceil(len/speed),out=chs.map(()=>new Float32Array(outLen+N)),wsum=new Float32Array(outLen+N),win=new Float32Array(N);
+ for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+ const frames=Math.ceil(len/Ha)+1;let prev=0,oi=0,t0=performance.now();
+ for(let k=0;k<frames;k++){
+  if(k*Ha>=len)break;
+  const nominal=Math.max(0,Math.round(k*Ha+(N>>1)*(speed-1))); // centre of input frame k maps to centre of output frame k
+  let start=nominal,locked=false;
+  { // a hit whose true output time (t/speed) falls inside this frame: place the frame so the hit lands exactly there
+   const lo=k*Hs+N*.1,hi=k*Hs+N*.9,ctr=k*Hs+N/2;while(oi<ons.length&&ons[oi]/speed<lo)oi++;
+   let bt=-1,bd=Infinity;for(let j=oi;j<ons.length;j++){const p=ons[j]/speed;if(p>hi)break;const d=Math.abs(p-ctr);if(d<bd){bd=d;bt=j}}
+   if(bt>=0){start=Math.max(0,Math.round(ons[bt]-(ons[bt]/speed-k*Hs)));locked=true}
+  }
+  if(k>0&&!locked){
+   const ref=prev+Hs,refD=(ref/dec)|0;
+   if(ref+Lf<len&&refD+Ld<D){
+    let er=1e-9;for(let i=0;i<Ld;i++)er+=md[refD+i]*md[refD+i];
+    if(er>1e-7){ // silent or empty reference: nothing to align to, stay on the nominal position
+     const cD=(nominal/dec)|0;let best=-Infinity,bestD=cD;
+     for(let c=Math.max(0,cD-tolD);c<=cD+tolD&&c+Ld<D;c++){
+      let dot=0,e2=1e-9;for(let i=0;i<Ld;i++){const a=md[c+i];dot+=a*md[refD+i];e2+=a*a}
+      const sc=dot/Math.sqrt(e2*er)-PEN*Math.abs(c-cD)/tolD;if(sc>best){best=sc;bestD=c}
+     }
+     let bb=-Infinity;const bs=bestD*dec;start=bs; // refine at full rate around the coarse winner
+     for(let q=-dec;q<=dec;q++){const c=bs+q;if(c<0||c+Lf>=len||Math.abs(c-nominal)>tol)continue;let dot=0,e2=1e-9,e3=1e-9;for(let i=0;i<Lf;i+=2){const a=mono[c+i],r=mono[ref+i];dot+=a*r;e2+=a*a;e3+=r*r}const sc=dot/Math.sqrt(e2*e3)-PEN*Math.abs(c-nominal)/tol;if(sc>bb){bb=sc;start=c}}
+    }
+   }
+  }
+  const o=k*Hs;
+  for(let i=0;i<N;i++){const s=start+i;if(s>=len)break;wsum[o+i]+=win[i]}
+  for(let ch=0;ch<nch;ch++){const src=chs[ch],dst=out[ch];for(let i=0;i<N;i++){const s=start+i;if(s>=len)break;dst[o+i]+=src[s]*win[i]}}
+  prev=start;
+  if(performance.now()-t0>24){await new Promise(r=>setTimeout(r));t0=performance.now()}
+ }
+ // weighted average of the overlapping frames: constant gain at every overlap factor, and no fade-in/out at the edges
+ for(let i=0;i<outLen;i++){const w=wsum[i];if(w>1e-6){const g=1/w;for(let ch=0;ch<nch;ch++)out[ch][i]*=g}}
+ return out.map(d=>d.subarray(0,outLen));
+}
+
+// Time-stretched copy of buf for Pitch Lock (cached per source buffer and speed), or null when pitch lock is off, unneeded or impossible.
+const plCache=new WeakMap();
+async function prepAudio(buf,speed){
+ if(!S.pitchLock||!buf||Math.abs(speed-1)<.005)return null;
+ const key=speed.toFixed(3);let m=plCache.get(buf);if(!m)plCache.set(buf,m=new Map());
+ let p=m.get(key);
+ if(!p){
+  const nch=buf.numberOfChannels,outLen=Math.ceil(buf.length/speed);
+  if(outLen*(nch+1)>160e6){say('Pitch lock skipped: at this speed the audio is too long to process.');return null}
+  if(m.size>=3)m.delete(m.keys().next().value);
+  say('Preparing pitch-locked audio…');
+  p=(async()=>{const chs=Array.from({length:nch},(_,c)=>buf.getChannelData(c)),out=await wsolaStretch(chs,buf.sampleRate,speed),ab=audioCtx().createBuffer(nch,outLen,buf.sampleRate);out.forEach((d,c)=>ab.getChannelData(c).set(d));return ab})();
+  m.set(key,p);p.catch(()=>m.delete(key));
+ }
+ try{const r=await p;if($('msg').textContent==='Preparing pitch-locked audio…')say('');return r}
+ catch{say('Pitch lock failed; playing with normal (pitch-shifted) speed.');return null}
 }
 function decodedAudio(blob){
  if(!blob)return Promise.resolve(null);
  let p=audioBufferCache.get(blob);
- if(!p){p=blob.arrayBuffer().then(b=>audioCtx().decodeAudioData(b));audioBufferCache.set(blob,p);p.catch(()=>audioBufferCache.delete(blob))}
+ if(!p){p=blob.arrayBuffer().then(decodeBytes);audioBufferCache.set(blob,p);p.catch(()=>audioBufferCache.delete(blob))}
  return p;
 }
 function getNotes(m){return Promise.resolve(rawNotes(m)).then(mirrorNotes)}
@@ -1462,7 +1622,7 @@ async function playPreview(){
  if(token!==P.token)return;
  if(P.pos>=P.end)P.pos=0;
  master.gain.value=S.volume;
- if(P.buf&&P.pos/1000<P.buf.duration){P.src=ac.createBufferSource();P.src.buffer=P.buf;P.src.playbackRate.value=S.speed;P.src.connect(master);P.src.start(0,P.pos/1000)}
+ if(P.buf&&P.pos/1000<P.buf.duration){const pb=await prepAudio(P.buf,S.speed);if(token!==P.token)return;P.src=ac.createBufferSource();P.src.buffer=pb||P.buf;P.src.playbackRate.value=pb?1:S.speed;P.src.connect(master);P.src.start(0,P.pos/1000/(pb?S.speed:1))}
  P.on=true;P.at=ac.currentTime;P.from=P.pos;P.next=P.notes.findIndex(n=>n.t>=P.pos);$('pvBtn').textContent='❚❚';
  const tick=()=>{
   P.pos=P.from+(ac.currentTime-P.at)*1000*S.speed;
@@ -1515,17 +1675,19 @@ async function initDB(){
 }
 async function put(rec){
  cache.delete(rec.id);P.id=null;
- const i=library.findIndex(m=>m.id===rec.id);i<0?library.push(rec):library[i]=rec;
+ const i=library.findIndex(m=>m.id===rec.id);
+ if(i<0&&autoRankOn()){const r=load('rhythiaRanked');r[rec.id]=1;save('rhythiaRanked',r)} // admin: auto rank every newly added map
+ i<0?library.push(rec):library[i]=rec;
  if(db)try{await req(store('readwrite').put(rec))}catch{say('Could not save “'+rec.name+'” (storage may be full). It works until you close the page.')}
 }
 async function importFiles(files){
- let ok=0,bad=[];navigator.storage?.persist?.();
+ let ok=0,bad=[],warn=[];navigator.storage?.persist?.();
  for(const f of files){try{
   if(/\.rhs$/i.test(f.name)){await importRhs(f);continue}
   if(/\.(json|txt|cfg|ini)$/i.test(f.name)){importSettings(await f.text());continue}
   let rec;
-  if(/\.sspm$/i.test(f.name)){
-   const m=parseSSPM(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);
+  if(/\.(sspm|rhm)$/i.test(f.name)){
+   const m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);if(m.warn)warn.push(f.name+': '+m.warn);
    rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio};
   }else{
    const b=await audioCtx().decodeAudioData(await f.arrayBuffer());
@@ -1534,7 +1696,7 @@ async function importFiles(files){
   }
   cache.delete(rec.id);sspmCache.delete(rec.id);menuInfoCache?.delete(rec.id);await put(rec);selected=rec;ok++;
  }catch(e){bad.push(f.name+': '+(e.message||'could not read'))}}
- if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; '));render();
+ if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; ')+(warn.length?' Loaded with warnings — '+warn.join('; '):''));render();
 }
 const menuInfoCache=new Map(),coverUrlCache=new Map();
 let mapCardObserver=null;
@@ -1618,24 +1780,31 @@ const CR=.13125,cur={x:0,y:0},CD=3.75,BOUND=1.36875;let trail=[];
 const focal=()=>Math.min(H/2/Math.tan(Math.min(S.fov,175)*Math.PI/360),W*CD/4.6);
 function resize(){const d=Math.min(devicePixelRatio||1,2)*S.res;W=innerWidth;H=innerHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);if(G?.paused)draw(now())}
 addEventListener('resize',resize);addEventListener('orientationchange',resize);resize();
-const lockMouse=()=>{if((S.lock||S.spin)&&!G?.replay)try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}};
+const lockMouse=()=>{
+ if(!((S.lock||S.spin)&&!G?.replay))return;
+ const plain=()=>{try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}};
+ // unadjustedMovement asks the browser for raw device deltas (no OS pointer acceleration); browsers that can't give them reject, so fall back to a normal lock
+ if(S.rawInput)try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r?.catch)r.catch(()=>{if(!document.pointerLockElement)plain()});return}catch{}
+ plain();
+};
 async function begin(noFail,quick=false){
  if(busy)return;busy=true;
  try{
   const m=selected;audioCtx();stopPreview();stop();lockMouse();await ac.resume();
   const info=await diffInfo(m),hp=HP[info.tier]||HP.Hard;
-  let notes,buffer=null,blob=m.audio;
+  let notes,buffer=null,bufRaw=null,plBuf=null,blob=m.audio;
   if(m.kind==='sspm'){const p=await parsedSSPM(m);notes=p.notes;blob=p.audio||m.audio}
-  if(blob)buffer=await decodedAudio(blob);
+  if(blob){try{buffer=await decodedAudio(blob)}catch{buffer=null;say('This map’s audio could not be decoded, so it will play without music.')}}
+  bufRaw=buffer;if(buffer){plBuf=await prepAudio(buffer,S.speed);if(plBuf)buffer=plBuf}
   if(!notes)notes=await rawNotes(m);
   notes=mirrorNotes(notes);
   const from=m.id===startFor?Math.min(START,notes.at(-1).t):0;
   notes=notes.filter(n=>n.t>=from).map(n=>({...n,done:0}));
   const at=ac.currentTime+2; // same 2s lead-in for normal starts and quick retries
   master.gain.value=S.volume;
-  if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=S.speed;source.connect(master);source.start(at,from/1000)}
-  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hp.base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:curMods(),off:S.offset,
-   end:Math.max(notes.at(-1).t+1000,buffer?buffer.duration*1000:0),colors:S.colors.split(',')};
+  if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=plBuf?1:S.speed;source.connect(master);source.start(at,from/1000/(plBuf?S.speed:1))}
+  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hp.base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:curMods(),off:S.offset,
+   end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(',')};
   Object.assign(G,{from,at:at-from/1000/S.speed,nextLog:from,beat:m.kind==='demo'?Math.ceil(from/1000*m.bpm/60):0});
   cur.x=cur.y=0;trail=[];
   $('menu').style.display=$('pause').style.display=$('results').style.display='none';canvas.style.display='block';document.activeElement?.blur();
@@ -1643,11 +1812,12 @@ async function begin(noFail,quick=false){
  }catch(e){quit();say('Could not start map: '+(e.message||'audio could not be decoded'))}
  finally{busy=false}
 }
-function stop(){stopFrame();try{source?.stop()}catch{}source=null;G=null}
+var pbOn=false;function setPB(v){if(v!==pbOn){pbOn=v;const b=document.getElementById('pauseBtn');if(b)b.style.display=v?'flex':'none'}}
+function stop(){setPB(false);stopFrame();try{source?.stop()}catch{}source=null;G=null}
 function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render()}
 function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
- G.paused=true;if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
+ G.paused=true;setPB(false);if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
  // Show the overlay.
  const pauseLayer=$('pause');
  pauseLayer.style.setProperty('display','grid','important');
@@ -1679,9 +1849,9 @@ function skipEmpty(){
  const c=clock();G.at=c-(k.to+G.off*G.speed)/(1000*G.speed*(G.rate||1));
  if(G.buffer){
   try{source?.stop()}catch{}
-  source=ac.createBufferSource();source.buffer=G.buffer;source.playbackRate.value=G.speed;source.connect(master);
+  source=ac.createBufferSource();source.buffer=G.buffer;source.playbackRate.value=G.pl?1:G.speed;source.connect(master);
   const pos=(c-G.at)*G.speed*(G.rate||1);
-  if(pos>=0)source.start(ac.currentTime,pos);else source.start(ac.currentTime-pos/G.speed,0);
+  if(pos>=0)source.start(ac.currentTime,pos/(G.pl?G.speed:1));else source.start(ac.currentTime-pos/G.speed,0);
  }
  if(G.m?.kind==='demo')G.beat=Math.max(0,Math.ceil((ac.currentTime-G.at)/(60/G.m.bpm/G.speed)));
  G.nextLog=Math.max(G.nextLog,k.to);G.jumped=true;
@@ -1707,7 +1877,7 @@ function judgeAt(g,t,x,y){
    n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
    if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}
-   const hp=g.hp||HP.Hard;g.step=Math.max(g.step/1.45,hp.base);g.health=Math.min(100,g.health+g.step/hp.heal);
+   const hp=g.hp||HP.Hard;g.step=Math.max(g.step/1.45,hp.base);g.health=Math.min(100,g.health+hp.base/hp.heal); // flat recovery per hit
   }else if(t>n.t+win){
    n.done=2;g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);
    const hp=g.hp||HP.Hard;g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap);
@@ -1724,7 +1894,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(o.hp||HP.Hard).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(o.hp||HP.Hard).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:(g.hp||HP.Hard).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
@@ -1738,10 +1908,10 @@ function replaySeek(ms){
  const g=G;try{source?.stop()}catch{}source=null;
  ms=Math.max(-1500,ms);reset(g);trail=[];stepReplay(g,ms,false);
  const pos=(ms+g.off*g.speed)/1000;g.at=ac.currentTime-pos/(g.speed*(g.rate||1));master.gain.value=S.volume;
- if(g.buffer)try{source=ac.createBufferSource();source.buffer=g.buffer;source.playbackRate.value=g.speed*(g.rate||1);source.connect(master);source.start(Math.max(ac.currentTime,g.at),Math.max(0,pos))}catch{}
+ if(g.buffer)try{source=ac.createBufferSource();source.buffer=g.buffer;source.playbackRate.value=(g.pl?1:g.speed)*(g.rate||1);source.connect(master);source.start(Math.max(ac.currentTime,g.at),Math.max(0,pos)/(g.pl?g.speed:1))}catch{}
 }
 const V={hit:false,path:false,hud:true},RATES=[.1,.25,.5,.75,1,1.25,1.5,2,3];let vDrag=false;
-async function loadAudio(m){const blob=m.kind==='sspm'?parseSSPM(await m.file.arrayBuffer()).audio||m.audio:m.audio;return blob?ac.decodeAudioData(await blob.arrayBuffer()):null}
+async function loadAudio(m){const blob=m.kind==='sspm'?(await parsedSSPM(m)).audio||m.audio:m.audio;return blob?decodeBytes(await blob.arrayBuffer()):null}
 function viewInfo(g,from){
  const who=from==='results'?'You':'Auto';$('vName').textContent=who;$('vSum').textContent=(who==='Auto'?'100% - 0 misses - ':'')+modName(g.speed);
  const d=[],bins=Array(12).fill(0);for(let i=3;i<g.rec.length;i+=3)d.push(g.rec[i]-g.rec[i-3]);
@@ -1755,6 +1925,7 @@ async function openViewer(L,label,from){
  if(busy)return;busy=true;
  try{
   audioCtx();stopPreview();await ac.resume();stop();
+  if(L.buffer&&!L.pl){const pb=await prepAudio(L.buffer,L.speed);if(pb)L={...L,buffer:pb,pl:true}}
   const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true,missT:calcMisses(L)});G=g;trail=[];
   $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;
   $('vPlay').textContent='❚❚';$('vRate').textContent='1x';viewInfo(g,from);$('vHuman').hidden=from!=='menu';$('vHuman').classList.toggle('on',!!V.human);document.activeElement?.blur();
@@ -1978,40 +2149,6 @@ function drawHudMods(u){
   ctx.restore();
  });
 }
-/* ---- fast note renderer: no per-note allocations, per-frame projection constants, LOD + invisible-note culling ---- */
-const SQ_TAB=[5,3,1].map(sg=>{const ux=[],uy=[];[[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([sx,sy],q)=>{for(let i=0;i<=sg;i++){const a=(q+i/sg)*Math.PI/2;ux.push(sx*.55+Math.cos(a)*.45);uy.push(sy*.55+Math.sin(a)*.45)}});return{ux,uy,n:ux.length}});
-const FR={F:1,hw:0,hh:0,ox:0,oy:0,spin:false,ca:1,sa:0,cb:1,sb:0};
-let PX=0,PY=0,PF=0;
-function frameProj(){
- FR.F=focal();FR.hw=W/2;FR.hh=H/2;FR.spin=!!S.spin;
- if(FR.spin){const a=Math.atan2(cur.x,CD),b=Math.atan2(cur.y,Math.hypot(cur.x,CD));FR.ca=Math.cos(a);FR.sa=Math.sin(a);FR.cb=Math.cos(b);FR.sb=Math.sin(b)}
- else{FR.ox=cur.x*(S.para/40);FR.oy=cur.y*(S.para/40)}
-}
-function pj(x,y,z){ // same maths as project(), but writes to PX/PY/PF instead of allocating an array
- let X=x,Y=y,Z=CD+z;
- if(FR.spin){const X2=X*FR.ca-Z*FR.sa;Z=X*FR.sa+Z*FR.ca;X=X2;const Y2=Y*FR.cb-Z*FR.sb;Z=Y*FR.sb+Z*FR.cb;Y=Y2}
- else{X-=FR.ox;Y-=FR.oy}
- const f=FR.F/Math.max(.2,Z);PX=FR.hw+X*f;PY=FR.hh+Y*f;PF=f;
-}
-function drawNoteFast(x,y,h,z,shape){
- if(shape==='Cube'){drawNote(x,y,h,z);return}   // rare shape: keep the original code path
- pj(x,y,z);const f=PF,cx=PX,cy=PY;
- ctx.lineWidth=Math.max(1,f*h*.22);
- const hf=h*f;
- // cheap off-screen cull (non-spin only, spin rotates the whole scene)
- if(!FR.spin&&(cx+hf+ctx.lineWidth<0||cx-hf-ctx.lineWidth>W||cy+hf+ctx.lineWidth<0||cy-hf-ctx.lineWidth>H))return;
- ctx.beginPath();
- if(shape==='Rounded'){
-  const T=SQ_TAB[hf>=14?0:hf>=7?1:2],ux=T.ux,uy=T.uy,n=T.n;
-  if(FR.spin){for(let k=0;k<n;k++){pj(x+ux[k]*h,y+uy[k]*h,z);k?ctx.lineTo(PX,PY):ctx.moveTo(PX,PY)}}
-  else{ctx.moveTo(cx+ux[0]*hf,cy+uy[0]*hf);for(let k=1;k<n;k++)ctx.lineTo(cx+ux[k]*hf,cy+uy[k]*hf)}
- }else{
-  if(FR.spin){pj(x-h,y-h,z);ctx.moveTo(PX,PY);pj(x+h,y-h,z);ctx.lineTo(PX,PY);pj(x+h,y+h,z);ctx.lineTo(PX,PY);pj(x-h,y+h,z);ctx.lineTo(PX,PY)}
-  else{ctx.moveTo(cx-hf,cy-hf);ctx.lineTo(cx+hf,cy-hf);ctx.lineTo(cx+hf,cy+hf);ctx.lineTo(cx-hf,cy+hf)}
- }
- ctx.closePath();shape==='Plane'?ctx.fill():ctx.stroke();
-}
-const VIS=[];
 function drawNote(x,y,h,z){
  const shape=S.noteShape||'Rounded',c=ctx.strokeStyle,sq=[[x-h,y-h],[x+h,y-h],[x+h,y+h],[x-h,y+h]];
  ctx.lineWidth=Math.max(1,project(x,y,z)[2]*h*.22);
@@ -2024,6 +2161,7 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const rr=(x,y,w,h,r,fill,stroke,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}};
 const tx=(s,x,y,size,color='#f5f1f6',al='left',wt=800)=>{ctx.fillStyle=color;ctx.font=`${wt} ${size}px Nunito,system-ui`;ctx.textAlign=al;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y)};
 const GRADE_COL={SS:'#9a55dd',S:'#9a8cff',A:'#91ff92',B:'#e2ffa8',C:'#fff3a6',D:'#ffc58f',F:'#ff4d4d'};
+const GRADE_RANK={D:0,C:1,B:2,A:3,S:4,SS:5};
 const gradeOf=a=>a===100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D'
 /* ---------- end-screen graph: health or running accuracy ---------- */
 let RGD=null,RGM='health',RGH=null; // RGH = pointer x over the graph (canvas px), null when not hovering
@@ -2109,7 +2247,8 @@ function hud(t){
  const lx0=hudX+hudW*.22-clamp(hudW/1024,.5,1.6)*S.panelGap;
  const rx0=hudX+hudW*.76+S.panelGap*u;
  const center=hudX+hudW*.5,judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
- frontFx(u);if(S.guiOff)return;
+ frontFx(u);if(ctx.canvas.id==='view')setPB(!S.guiOff&&!G.viewer&&!G.paused&&!G.over); // only the real game canvas, not the menu/preview renderers
+ if(S.guiOff)return;
  const fs=S.fontSize,grade=gradeOf(acc);
  const mw=(str,size,wt=800)=>{ctx.font=`${wt} ${size}px Nunito,system-ui`;return ctx.measureText(str).width};
  // Column items. h = height in units of the column scale, hw(s) = half width at scale s, draw(x,top,s) paints with its top edge at `top`.
@@ -2219,30 +2358,37 @@ function draw(t){
  if(S.grid){ctx.strokeStyle=S.gridColor;ctx.globalAlpha=S.gridOpacity;ctx.lineWidth=S.gridWidth;const gx=cur.x*S.gridParallax*.1,gy=cur.y*S.gridParallax*.1;for(const v of[-.5,.5]){path([[v+gx,-1.5],[v+gx,1.5]],0);ctx.stroke();path([[-1.5,v+gy],[1.5,v+gy]],0);ctx.stroke()}ctx.globalAlpha=1}
  backFx();
  // far notes first so nearer ones draw on top
- const speed=S.ar/1000/G.speed,visible=VIS;visible.length=0;
+ const speed=S.ar/1000/G.speed,visible=[];
  for(let i=G.head;i<G.notes.length&&(G.notes[i].t-t)*speed<=S.ad;i++)if(!G.notes[i].done)visible.push(i);
- frameProj();
- const mm=G.mods||curMods(),hh0=S.note/2*(mm.hr?.8:1),shape=S.noteShape||'Rounded',cols=G.colors,nc=cols.length,ad=S.ad,fadeLen=S.fade?ad*S.fade/100:0,
-  opac=S.noteOpacity,gm=mm.ghost,sg=S.ghost,chaos=mm.chaos,tch=t/(G.speed*650);
- let lastCol=null;
  for(let k=visible.length-1;k>=0;k--){
   const i=visible[k],n=G.notes[i];let z=(n.t-t)*speed;if(z<0)continue;
-  let a=fadeLen?clamp((ad-z)/fadeLen,0,1):1;
-  const p=clamp(1-z/ad,0,1);
-  if(gm)a=clamp(Math.min(1,p/.15)-2*p,0,1);else if(sg)a*=clamp(.2+.8*(z/ad-.06)/.18,.2,1);
-  a=Math.pow(a*opac,1/1.7); // lift to match linear-light blending
-  if(a<.004)continue; // fully transparent: nothing to draw, skip the whole stroke
-  let ox=0,oy=0;
-  if(chaos&&z>0){const d=Math.sin(i*1.7+n.x*3+n.y*5+tch)*Math.PI*2,r=(z/ad)**2;ox=Math.cos(d)*r;oy=Math.sin(d)*r}
-  ctx.globalAlpha=a;const col=cols[i%nc];if(col!==lastCol){ctx.strokeStyle=ctx.fillStyle=col;lastCol=col}
-  drawNoteFast(n.x-1+ox,n.y-1+oy,hh0,z,shape);
+  let a=S.fade?clamp((S.ad-z)/(S.ad*S.fade/100),0,1):1;
+  const p=clamp(1-z/S.ad,0,1);
+  if((G.mods||curMods()).ghost)a=clamp(Math.min(1,p/.15)-2*p,0,1);else if(S.ghost)a*=clamp(.2+.8*(z/S.ad-.06)/.18,.2,1);
+  a=Math.pow(a*S.noteOpacity,1/1.7); // lift to match linear-light blending
+  const mm=G.mods||curMods(),h=S.note/2*(mm.hr?.8:1);let ox=0,oy=0;
+  if(mm.chaos&&z>0){const d=Math.sin(i*1.7+n.x*3+n.y*5+t/(G.speed*650))*Math.PI*2,r=(z/S.ad)**2;ox=Math.cos(d)*r;oy=Math.sin(d)*r}
+  ctx.globalAlpha=a;ctx.strokeStyle=ctx.fillStyle=G.colors[i%G.colors.length];drawNote(n.x-1+ox,n.y-1+oy,h,z);ctx.globalAlpha=1;
  }
- ctx.globalAlpha=1;
  overlays(t);if(!G.opt||G.opt.hud)hud(t);
  // cursor
  const c=project(cur.x,cur.y,0);
  if(S.trail){const ms=performance.now();trail.push([c[0],c[1],ms]);while(ms-trail[0][2]>S.trailTime*1000)trail.shift();trail.forEach(([x,y,at])=>{ctx.globalAlpha=Math.max(0,1-(ms-at)/(S.trailTime*1000))*S.trailOpacity;ctx.beginPath();ctx.arc(x,y,c[2]*.05*(S.trailShrink?Math.max(0,1-(ms-at)/(S.trailTime*1000)):1),0,7);ctx.fillStyle=(S.trailStops?.length?(S.trailStops.findLast(q=>q[0]<=(ms-at)/(S.trailTime*1000))||S.trailStops[0])[1]:S.trailInherit?S.cursorColor:S.trailColor);ctx.fill()});ctx.globalAlpha=1}
- ctx.globalAlpha=G.viewer&&G.opt?.noGame?0:S.cursorOpacity;if(curImg?.complete&&curImg.naturalWidth){const r=c[2]*.15*S.cursor;ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(performance.now()/1000*S.cursorRot*Math.PI/180);ctx.drawImage(curImg,-r,-r,2*r,2*r);ctx.restore()}else{ctx.beginPath();ctx.arc(c[0],c[1],c[2]*.07*S.cursor,0,7);ctx.lineWidth=2;ctx.strokeStyle=S.cursorColor;ctx.stroke()}
+ const fxNow=performance.now(),fxBase=c[2]*.15*S.cursor,fxAlpha=G.viewer&&G.opt?.noGame?0:S.cursorOpacity;
+ // remember when the last hit / miss happened (counters only ever go up during play)
+ if(G.hits>(G.cfxH??G.hits))G.cfxHitAt=fxNow;if(G.miss>(G.cfxM??G.miss))G.cfxMissAt=fxNow;G.cfxH=G.hits;G.cfxM=G.miss;
+ // combo effect: sits behind the cursor while the live grade (same one the HUD shows) is at or above the goal grade
+ {const judged=G.hits+G.miss,live=judged?G.hits/judged*100:100,on=!!S.cursorCombo&&judged>0&&(GRADE_RANK[gradeOf(live)]??-1)>=(GRADE_RANK[S.cursorComboGrade]??4);
+  if(on&&!G.cfxWas)G.cfxOnAt=fxNow;G.cfxWas=on;
+  if(on){const r=fxBase*S.cursorComboSize,f=Math.min(1,(fxNow-G.cfxOnAt)/250),im=CFX.combo;ctx.save();ctx.translate(c[0],c[1]);ctx.globalAlpha=fxAlpha*S.cursorComboOpacity*f;
+   if(fxOK(im)){const k=2*r/Math.max(im.naturalWidth,im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;ctx.drawImage(im,-w/2,-h/2,w,h)}
+   else{ctx.fillStyle=S.cursorColor;for(let j=1;j<=6;j++){ctx.globalAlpha=fxAlpha*S.cursorComboOpacity*f*.14;ctx.beginPath();ctx.arc(0,0,r*j/6,0,7);ctx.fill()}}
+   ctx.restore()}}
+ // hit / miss cursor image: replaces the cursor image for a moment after each note result (the most recent one wins)
+ let fxImg=curImg;
+ {const hitAge=fxNow-(G.cfxHitAt??-1e9),missAge=fxNow-(G.cfxMissAt??-1e9),hitOn=!!S.cursorHit&&fxOK(CFX.hit)&&hitAge<S.cursorHitTime*1000,missOn=!!S.cursorMiss&&fxOK(CFX.miss)&&missAge<S.cursorMissTime*1000;
+  if(hitOn&&(!missOn||hitAge<missAge))fxImg=CFX.hit;else if(missOn)fxImg=CFX.miss}
+ ctx.globalAlpha=fxAlpha;if(fxImg&&fxImg.complete&&fxImg.naturalWidth){const r=fxBase,sw=fxImg===curImg;ctx.save();ctx.translate(c[0],c[1]);ctx.rotate(performance.now()/1000*S.cursorRot*Math.PI/180);if(sw)ctx.drawImage(fxImg,-r,-r,2*r,2*r);else{const k=2*r/Math.max(fxImg.naturalWidth,fxImg.naturalHeight),w=fxImg.naturalWidth*k,h=fxImg.naturalHeight*k;ctx.drawImage(fxImg,-w/2,-h/2,w,h)}ctx.restore()}else{ctx.beginPath();ctx.arc(c[0],c[1],c[2]*.07*S.cursor,0,7);ctx.lineWidth=2;ctx.strokeStyle=S.cursorColor;ctx.stroke()}
  ctx.globalAlpha=1;
 }
 let frames=0,fpsAt=0,fpsVal=0;
@@ -2266,7 +2412,7 @@ function stopFrame(){cancelAnimationFrame(raf);frameGen++;loopMode=null}
 function loop(){
  if(!G||G.paused)return;
  frames++;const ms=performance.now();if(ms-fpsAt>=500){fpsVal=Math.round(frames*1000/(ms-fpsAt));frames=0;fpsAt=ms}
- const t=now();G.replay?stepReplay(G,t,true):judge(t);draw(t);if(skipInfo(t))tx('Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center');if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
+ const t=now();G.replay?stepReplay(G,t,true):(flushHeld(),judge(t));draw(t);if(skipInfo(t))tx('Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center');if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
  if(!G.replay&&G.m.kind==='demo'){const beat=60/G.m.bpm/G.speed;while(G.beat*beat<G.end/1000/G.speed&&G.at+G.beat*beat<ac.currentTime+.2){tone(G.beat%4?220:110,.09,.5,Math.max(ac.currentTime,G.at+G.beat*beat));G.beat++}}
  if(G.replay){if(t>=G.endT)return G.viewer?vEnd():endReplay()}else if((G.health<=0||G.mods?.sd&&G.miss>0)&&!G.noFail)return S.deathSlow?die(t):finish(true,t);else if(t>=G.end)return finish(false,t);
  nextFrame();
@@ -2276,7 +2422,7 @@ function die(t0){
  G.over=true;G.dying=true;
  const g=G,start=performance.now(),at=ac.currentTime;let fade=null;
  if(source){fade=ac.createGain();source.disconnect();source.connect(fade).connect(master);
-  source.playbackRate.setValueAtTime(g.speed,at);source.playbackRate.linearRampToValueAtTime(.05,at+DEATH);
+  source.playbackRate.setValueAtTime(g.pl?1:g.speed,at);source.playbackRate.linearRampToValueAtTime(.05,at+DEATH);
   fade.gain.setValueAtTime(1,at+DEATH*.6);fade.gain.linearRampToValueAtTime(0,at+DEATH)}
  const step=()=>{
   if(G!==g)return; // restarted or quit mid-slowdown
@@ -2403,9 +2549,9 @@ function renderProfile(){
 function openProfile(){renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
 
-function finish(failed,endAt){
+function finish(failed,endAt){setPB(false);
  G.over=true;try{source?.stop()}catch{}
- LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
+ LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,pl:G.pl,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
  const hasHits=G.hits>0;
  const acc=G.hits+G.miss>0?G.hits/(G.hits+G.miss)*100:null;
  const accForRP=acc??0;
@@ -2442,52 +2588,71 @@ function finish(failed,endAt){
 
 /* ---------- input ---------- */
 // pointerrawupdate delivers samples as they arrive; getCoalescedEvents recovers any the browser bundled together
-let lockAt=0,warm=4,mouseId=null;document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){lockAt=performance.now();warm=4}});
+let lockAt=0,mouseId=null,ax=NaN,ay=NaN;
 // remember which physical pointer the player is actually using (whatever they last clicked with), so a second device can't steer the cursor
 addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')mouseId=e.pointerId},true);
-// Input sanity filter. The grid clamps the cursor to its edges, so one bogus sample (a spike from pointer lock, a driver, a second
-// pointer such as a pen/touch screen) throws the cursor into a corner. Each sample is therefore judged by how fast it would have
-// had to move: faster than any real mouse (MAXV px/ms) = rejected. If a jump in absolute mode is then confirmed by the next few
-// samples it was real (e.g. the mouse was moved while paused) and is accepted. Rejections are logged to the console (rate-limited).
-const MAXV=25,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
-let ptTs=0,ptX=NaN,ptY=NaN,pend=0,pendX=0,pendY=0,dbgAt=0;
-function reject(why,c,e,extra){inDbg.rejected++;inDbg.last={why,type:e.pointerType,id:e.pointerId,primary:e.isPrimary,locked:!!document.pointerLockElement,spin:!!S.spin,...extra};const n=performance.now();if(n-dbgAt>1000){dbgAt=n;console.warn('[cursor] ignored a suspicious input sample',inDbg.last)}}
-// Largest believable movement for one sample. The old limit grew with the time since the previous sample (up to 50 ms = ~1300 px), which
-// made it loosest exactly when a spike is most likely: the first sample after the mouse sat idle or pointer lock was (re)acquired.
-// A real mouse starts from rest, so its first sample is small; only a warp/spike is big. So: idle or warm-up => tight limit, otherwise speed-based with a short time cap.
-const REST=100,limFor=(gap,tight)=>tight?REST:clamp(gap,1,16)*MAXV+40;
+// Cursor input.
+//  Absolute mode (mouse not locked): the OS cursor position IS the cursor, so every position is trusted as it comes. (An earlier "speed limit"
+//  filter threw away any jump over ~25 px/ms. A fast flick or a trackpad swipe covers that in one event, so the cursor froze mid-sweep, and
+//  only snapped to the end of it once the hand slowed down: that was the flick.)
+//  Locked mode: browsers occasionally emit one bogus movement sample (pointer-lock re-centring, focus changes, driver glitches) that throws
+//  the cursor into a corner. Real movement is continuous and a glitch is a lone outlier, so a big sample is held back until the next one
+//  arrives and is dropped only if the samples around it are tiny (or an opposite sample cancels it straight away). Fast real flicks have
+//  big neighbours and always pass.
+const SPIKE=200,HOLD_MS=12,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
+let held=null,prevMag=0,dbgAt=0;
+const inReset=()=>{held=null;prevMag=0};
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){lockAt=performance.now();inReset()}});
+function reject(why,s,extra){inDbg.rejected++;inDbg.last={why,dx:s.dx,dy:s.dy,locked:!!document.pointerLockElement,spin:!!S.spin,...extra};const n=performance.now();if(n-dbgAt>1000){dbgAt=n;console.warn('[cursor] ignored a suspicious input sample',inDbg.last)}}
+// Decide about the held big sample once its successor (or the lack of one) is known. Returns true when the successor was cancelled too.
+function settle(nxt,out){
+ const h=held;held=null;
+ if(nxt&&nxt.m>SPIKE&&Math.hypot(h.dx+nxt.dx,h.dy+nxt.dy)<.3*Math.max(h.m,nxt.m)){reject('relative warp and return',h,{dx2:nxt.dx,dy2:nxt.dy});prevMag=0;return true}
+ if(Math.max(prevMag,nxt?nxt.m:0)<h.m*.25){reject('relative spike',h,{prev:prevMag,next:nxt?nxt.m:0});return false}
+ out.push(h);prevMag=h.m;return false;
+}
+function feed(dx,dy,ts,out){
+ const s={dx,dy,ts,m:Math.hypot(dx,dy),at:performance.now()};
+ if(held&&settle(s,out))return;
+ if(s.m>SPIKE)held=s;else{out.push(s);prevMag=s.m}
+}
+function commit(ts,t,ms){
+ if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
+ cur.x=clamp(cur.x,-BOUND,BOUND);cur.y=clamp(cur.y,-BOUND,BOUND);
+ if(G.jumped){G.jumped=false;G.last=null;G.breaks.add(G.rec.length)} // moving while paused must not sweep through notes
+ judge(t-clamp(ms-ts,0,50)*G.speed);
+}
+function moveBy(list,t,ms){const unit=CD/focal();for(const s of list){cur.x+=s.dx*unit*S.sens;cur.y+=s.dy*unit*S.sens;commit(s.ts,t,ms)}}
+// a held sample whose successor never came (the mouse stopped right after it) is settled from the frame loop
+function flushHeld(){
+ if(!held||!G||G.paused||G.replay)return;
+ const ms=performance.now();if(ms-held.at<HOLD_MS)return;
+ const out=[];settle(null,out);if(out.length)moveBy(out,now(),ms);
+}
 function onMouse(e){
  if(!G||G.paused||(G.over&&!G.dying)||G.replay)return;
  if(e.isPrimary===false||e.pointerType==='touch')return; // secondary pointers / touch must not move the cursor
  if(mouseId!==null&&e.pointerId!==mouseId)return; // a second device (tablet, pen, touchscreen) that isn't the one being used
+ const rel=!!(document.pointerLockElement||S.spin),t=now(),ms=performance.now();
  let list=e.getCoalescedEvents?.()||[];
- if(!list.length||(document.pointerLockElement&&list.every(c=>!c.movementX&&!c.movementY)))list=[e];
- const unit=CD/focal(),t=now(),ms=performance.now();
- if(G.jumped)warm=4; // resumed from pause: treat the next few samples with suspicion again
- for(const c of list){
-  const ts=c.timeStamp||e.timeStamp||ms,gap=ts-ptTs,tight=warm>0||!(gap<30);
-  if(document.pointerLockElement||S.spin){
-   const dx=c.movementX,dy=c.movementY;
-   if(!Number.isFinite(dx)||!Number.isFinite(dy)||ms-lockAt<100){continue}
-   if(!dx&&!dy)continue; // no motion (button/pressure event): must not count as activity
-   const lim=limFor(gap,tight);ptTs=ts;if(warm>0)warm--; // warm-up counts every motion sample, kept or not, so it can never deadlock
-   if(Math.hypot(dx,dy)>lim){reject('relative spike',c,e,{dx,dy,gap,lim,warm});continue}
-   cur.x+=dx*unit*S.sens;cur.y+=dy*unit*S.sens}
-  else{
+ if(!list.length)list=[e];
+ else if(rel){ // coalesced samples are only trusted when they add up to the event's own movement (some browsers report zeros for them)
+  let sx=0,sy=0;for(const c of list){sx+=c.movementX||0;sy+=c.movementY||0}
+  if(Math.abs(sx-(e.movementX||0))>1||Math.abs(sy-(e.movementY||0))>1)list=[e];
+ }
+ if(G.jumped)inReset(); // resumed from pause: nothing carries over
+ if(rel){
+  if(ms-lockAt<100)return; // the first moments after the lock is acquired can carry a bogus sample
+  const out=[];
+  for(const c of list){const dx=c.movementX,dy=c.movementY;if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy))continue;feed(dx,dy,c.timeStamp||e.timeStamp||ms,out)}
+  moveBy(out,t,ms);
+ }else{
+  const k=CD/focal()/Math.max(.2,1-S.para/40);
+  for(const c of list){
    const x=c.clientX,y=c.clientY;if(!Number.isFinite(x)||!Number.isFinite(y))continue;
-   if(G.jumped)ptX=NaN; // first sample after a pause: the mouse may legitimately be anywhere
-   if(x===ptX&&y===ptY)continue;
-   const lim=limFor(gap,tight);ptTs=ts;if(warm>0)warm--;
-   if(Number.isFinite(ptX)&&Math.hypot(x-ptX,y-ptY)>lim){
-    if(pend>0&&Math.hypot(x-pendX,y-pendY)<lim)pend++;else{pend=1;pendX=x;pendY=y}
-    if(pend<4){reject('absolute jump',c,e,{from:[ptX,ptY],to:[x,y],gap,lim,warm});continue}
-   }
-   pend=0;ptX=x;ptY=y;
-   const k=unit/Math.max(.2,1-S.para/40);cur.x=(x-W/2)*k;cur.y=(y-H/2)*k}
-  if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
-  cur.x=clamp(cur.x,-BOUND,BOUND);cur.y=clamp(cur.y,-BOUND,BOUND);
-  if(G.jumped){G.jumped=false;G.last=null;G.breaks.add(G.rec.length)} // moving while paused must not sweep through notes
-  judge(t-clamp(ms-(c.timeStamp||e.timeStamp),0,50)*G.speed);
+   if(x===ax&&y===ay&&!G.jumped)continue; // no movement (button/pressure event)
+   ax=x;ay=y;cur.x=(x-W/2)*k;cur.y=(y-H/2)*k;commit(c.timeStamp||e.timeStamp||ms,t,ms);
+  }
  }
 }
 addEventListener('onpointerrawupdate' in window?'pointerrawupdate':'pointermove',onMouse);
@@ -2524,6 +2689,7 @@ $('fs').onclick=e=>{e.currentTarget.blur();toggleFull()};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();if(!G){stopPreview();importFiles([...e.dataTransfer.files])}});
 $('imp').onclick=()=>$('file').click();
+{const pb=$('pauseBtn');pb.onmousedown=e=>e.preventDefault();pb.onclick=e=>{e.stopPropagation();pb.blur();if(G&&!G.paused&&!G.over)pause()}}
 $('profileBtn').onclick=openProfile;$('profileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile()}};$('pClose').onclick=closeProfile;$('profileModal').onclick=e=>{if(e.target===$('profileModal'))closeProfile()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profileModal').classList.contains('open'))closeProfile()});
 $('file').onchange=e=>{importFiles([...e.target.files]).then(()=>e.target.value='')};
 {let _st=0;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(render,140)}}
@@ -2539,6 +2705,9 @@ syncMods();syncMirror();
 $('mGhost').onclick=()=>{S.modGhost=!S.modGhost;save('rhythiaSettings',S);syncMods();drawPreview()};
 $('mMirror').onclick=()=>{S.mirror=((+S.mirror||0)+1)%4;save('rhythiaSettings',S);syncMods();syncMirror();P.id=null;showMap(selected)};
 $('spd').onchange=e=>setSpeed(+e.target.value);
+{const pl=$('pitchLock'),sync=()=>{pl.checked=!!S.pitchLock;if(P.on)playPreview()};pl.checked=!!S.pitchLock;
+ pl.onchange=()=>{S.pitchLock=pl.checked;if(IN.pitchLock)IN.pitchLock.checked=pl.checked;save('rhythiaSettings',S);if(P.on)playPreview()};
+ if(IN.pitchLock){const o=IN.pitchLock.onchange;IN.pitchLock.onchange=e=>{o?.call(IN.pitchLock,e);sync()}}}
 {const b=document.createElement('button');b.id='startTag';b.hidden=true;b.title='Start from the beginning';$('play').parentElement.before(b);
 b.onclick=()=>{stopPreview();START=P.pos=0;drawPreview()};}
 $('pvBtn').onclick=()=>{if(P.on){stopPreview()}else playPreview()};
@@ -2556,7 +2725,7 @@ for(const[id,k]of[['vHit','hit'],['vPath','path'],['vHud','hud']])$(id).onclick=
 $('vRate').onclick=()=>setRate(1);$('vBack').onclick=()=>nudge(-10);$('vNext').onclick=()=>nudge(10);
 $('vbar').addEventListener('click',e=>e.target.closest('button')?.blur()); // keep Space for play/pause
 $('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.rhs$/i.test(f.name))importRhs(f).catch(err=>$('sMsg').textContent='Could not import: '+err.message);else importSettings(await f.text())};
-$('sExp').onclick=()=>{const{speed,noFail,cursorImg,bgImgs,...o}=S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='rhythia-settings.json';a.click()};
+$('sExp').onclick=()=>{const{speed,noFail,cursorImg,bgImgs,cursorComboImg,cursorHitImg,cursorMissImg,...o}=S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='rhythia-settings.json';a.click()};
 $('bClr').onclick=()=>{S.bgImgs=[];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image removed.'};
 $('cImg').onclick=()=>$('cfile').click();$('cClr').onclick=()=>{setCurImg('');$('sMsg').textContent='Default cursor restored.'};
 $('cfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,128/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,b.width*k);c.height=Math.max(1,b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);setCurImg(c.toDataURL('image/png'));$('sMsg').textContent='Cursor image set.'}catch{$('sMsg').textContent='Could not read that image.'}};
@@ -2632,7 +2801,10 @@ const load2=el('label','card2','Load note color set (.txt)<input type="file" acc
 const picks=[['Note skin','noteShape',SHAPES.map(n=>[n,n]),'Rounded'],['Color set','colors',Object.entries(COLORSETS),'']].map(([label,key,opts,def])=>{const row=el('label','card2',label),sel=document.createElement('select');sel.add(new Option('Custom',''));for(const[n,v]of opts)sel.add(new Option(n,v));sel.onchange=()=>{if(!sel.value)return;S[key]=sel.value;save('rhythiaSettings',S);syncUI();drawPreview()};row.append(sel);secs[0].prepend(row);const strip=key==='colors'?row.appendChild(el('div','cstrip')):null;return()=>{sel.value=S[key]||def;if(sel.selectedIndex<0)sel.value='';if(strip){const c=String(S.colors).split(',');strip.style.background='linear-gradient(90deg,'+c.map((v,i)=>v+' '+i*100/c.length+'% '+(i+1)*100/c.length+'%')+')'}}});
 window.syncSets=()=>picks.forEach(f=>f());syncSets();
 const old=[...box.children].filter(e=>e.tagName!=='H2');
-{const f=el('button','sfiles','Import files');f.onclick=()=>$('imp').click();$('sExp').textContent='Export settings';$('sImp').textContent='Import settings';$('sMsg').textContent='';acts.append($('sExp'),$('sImp'),f,$('sMsg'))}secs[1].append($('cImg'),$('cClr'));secs[5].append($('bClr'));
+{const f=el('button','sfiles','Import files');f.onclick=()=>$('imp').click();$('sExp').textContent='Export settings';$('sImp').textContent='Import settings';$('sMsg').textContent='';acts.append($('sExp'),$('sImp'),f,$('sMsg'))}{const ib=el('div','');ib.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b},btns={};
+ ib.append($('cImg'),$('cClr'));
+ for(const w of['combo','hit','miss']){btns[w]=mk(CFXNAME[w]+' image',()=>pickFx(w));ib.append(btns[w],mk('Remove '+CFXNAME[w].toLowerCase()+' image',()=>{setFxImg(w,'');$('sMsg').textContent=CFXNAME[w]+' image removed.'}))}
+ window.fxMark=()=>{for(const w in btns)btns[w].classList.toggle('on',!!S[CFXKEY[w]])};fxMark();secs[1].append(ib)}secs[5].append($('bClr'));
 for(const e of old)if(e.classList.contains('bar'))e.hidden=true;
 secs[7].append(...old.filter(e=>e.id!=='sMsg'));
 
