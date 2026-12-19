@@ -239,6 +239,7 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.pstat{background:#ffffff0b;border:1px solid #ffffff14;border-radius:9px;padding:10px}.pstat b{display:block;font-size:20px}.pstat small{color:#aaa}
 .psection{margin-top:16px}.psection h3{margin:0 0 8px;padding-bottom:7px;border-bottom:2px solid #ffffff25;font-size:18px}.pplays{display:flex;flex-direction:column;gap:7px}
 .pplay{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#ffffff09;border:1px solid #ffffff12;border-left:5px solid var(--grade,#777);border-radius:7px;padding:9px 11px}.pplay:hover{background:#ffffff16;border-color:#ffffff35}.pplay .pg{font-size:18px;font-weight:900;min-width:38px}.pplay .pdetail{flex:1;min-width:0}.pplay .pdetail b,.pplay .pdetail small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pplay .pdetail small{color:#aaa}.pplay .prp{font-weight:900;white-space:nowrap;text-align:right}.pplay .prp b{display:block}.pplay .prp small{display:block;color:#aaa;font-weight:700;font-size:11px}.pplay:disabled{opacity:1}.pempty{padding:14px;color:#999;text-align:center;background:#ffffff08;border-radius:8px}
+.pdel{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-left:2px;border-radius:8px;color:#ff7b7b;font-size:16px;font-weight:900;cursor:pointer}.pdel:hover,.pdel:focus-visible{background:#ff5a5a33;outline:0}
 @media(max-width:600px){.pstats{grid-template-columns:1fr 1fr}.pplay{gap:7px;padding:8px}}
 
 /* Grid cards styled to match the large artwork-first map tiles. */
@@ -2020,6 +2021,21 @@ function skipInfo(t){
  if(i>0&&t-ns[i-1].t<1000)return null;
  return ns[i].t-t>SKIP_GAP?{to:ns[i].t-SKIP_LEAD}:null;
 }
+// touch/pen: the prompt becomes a tappable button (Space still works on keyboards)
+const skipTouchy=()=>ptrType!=='mouse'||(matchMedia('(pointer:coarse)').matches&&mouseId===null);
+const skipBox=()=>({x:W/2-110,y:H-64-34,w:220,h:48});
+function drawSkip(){tx(skipTouchy()?'Tap to skip':'Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center')} // the touch hit area (skipBox) stays, only the visible button is gone
+let skipPtr=null;
+// capture phase so a tap on the button skips instead of moving the cursor / jumping it in Direct mode
+addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'||!G||!skipInfo(now()))return;
+ const b=skipBox(),pad=10;
+ if(e.clientX<b.x-pad||e.clientX>b.x+b.w+pad||e.clientY<b.y-pad||e.clientY>b.y+b.h+pad)return;
+ ptrType=e.pointerType;ptrAt=performance.now();skipPtr=e.pointerId;
+ e.preventDefault();e.stopImmediatePropagation();skipEmpty();
+},true);
+for(const ev of['pointermove','pointerrawupdate'])addEventListener(ev,e=>{if(e.pointerId===skipPtr)e.stopImmediatePropagation()},true);
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===skipPtr)skipPtr=null},true);
 function skipEmpty(){
  const k=skipInfo(now());if(!k)return false;
  const c=clock();G.at=c-(k.to+G.off*G.speed)/(1000*G.speed*(G.rate||1));
@@ -2628,7 +2644,7 @@ function stopFrame(){cancelAnimationFrame(raf);frameGen++;loopMode=null}
 function loop(){
  if(!G||G.paused)return;
  frames++;const ms=performance.now();if(ms-fpsAt>=500){fpsVal=Math.round(frames*1000/(ms-fpsAt));frames=0;fpsAt=ms}
- const t=now();G.replay?stepReplay(G,t,true):(flushHeld(),judge(t));draw(t);if(skipInfo(t))tx('Press SPACE to skip',W/2,H-64,18,'#ffffffd9','center');if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
+ const t=now();G.replay?stepReplay(G,t,true):(flushHeld(),judge(t));draw(t);if(skipInfo(t))drawSkip();if(S.showFps)tx(fpsVal+' FPS'+(fpsVal>screenHz*1.1?' · screen '+screenHz+' Hz':''),10,18,12,'#ffffff90');if(G.viewer)syncBar(t);if(t>=G.nextLog){G.hlog.push([Math.max(0,t),G.health]);G.nextLog=t+400}
  if(!G.replay&&G.m.kind==='demo'){const beat=60/G.m.bpm/G.speed;while(G.beat*beat<G.end/1000/G.speed&&G.at+G.beat*beat<ac.currentTime+.2){tone(G.beat%4?220:110,.09,.5,Math.max(ac.currentTime,G.at+G.beat*beat));G.beat++}}
  if(G.replay){if(t>=G.endT)return G.viewer?vEnd():endReplay()}else if((G.health<=0||G.mods?.sd&&G.miss>0)&&!G.noFail)return S.deathSlow?die(t):finish(true,t);else if(t>=G.end)return finish(false,t);
  nextFrame();
@@ -2734,6 +2750,33 @@ function allSavedScores(){
  }
  return out;
 }
+// ---- delete a play from the profile (also takes back its RP) ----
+function delPlayBtn(p){
+ const x=document.createElement('span');x.className='pdel';x.setAttribute('role','button');x.tabIndex=0;x.title='Delete this play';x.textContent='\u2715';
+ const go=e=>{e.preventDefault();e.stopPropagation();deletePlay(p)};
+ x.onclick=go;x.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')go(e)};
+ return x;
+}
+function deletePlay(p){
+ const id=p.mapId;if(!id)return;
+ const same=q=>{const sc=Number(q.score||0)===Number(p.score||0);return p.date&&q.date?(String(q.date)===String(p.date)&&sc):(sc&&Number(q.acc||0)===Number(p.acc||0))};
+ if(!confirm('Delete this play? Its RP will be removed from your total too.'))return;
+ const hist=savedPlays(),sc=load('rhythiaScores');
+ const removed=[];
+ const take=(list)=>{if(!Array.isArray(list))return list;const i=list.findIndex(same);if(i>=0)removed.push(Number(list[i].rp)||0),list.splice(i,1);return list};
+ if(hist[id]){take(hist[id]);if(!hist[id].length)delete hist[id]}
+ if(sc[id]){take(sc[id]);if(!sc[id].length)delete sc[id]}
+ persistPlays(hist);save('rhythiaScores',sc);
+ // if this was the play holding the map's RP, fall back to the best remaining play (or none)
+ const rp=load('rhythiaRP4b'),cur=Number(rp[id])||0,gone=Math.max(0,...removed,Number(p.rp)||0);
+ if(cur>0&&gone>=cur-.5){
+  const left=[...(hist[id]||[]),...(sc[id]||[])].map(q=>Number(q.rp)||0).filter(v=>v>0);
+  if(left.length)rp[id]=Math.max(...left);else delete rp[id];
+  save('rhythiaRP4b',rp);
+ }
+ if(!(hist[id]?.length||sc[id]?.length)){const b=load('rhythiaBest');if(id in b){delete b[id];save('rhythiaBest',b)}}
+ showRP();renderProfile();renderLocalPlays();
+}
 function renderProfile(){
  const name=$('who').textContent.trim()||'Player',scores=allSavedScores();
  {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<b></b><div><i></i><span></span></div><button type="button">Refresh</button>';c.querySelector('button').onclick=renderProfile;document.querySelector('#profileModal .pbody').prepend(c)}
@@ -2751,7 +2794,7 @@ function renderProfile(){
    rp.title='This play is worth '+Math.round(p.rp)+' RP. As your #'+p.wN+' best ranked map it is weighted '+(p.wW*100).toFixed(1)+'% (0.97^'+(p.wN-1)+'), so it adds '+p.wRP.toFixed(2)+' RP to your total.';
    rp.append(chip(Math.round(p.wRP),'rpw'),chip(Math.round(p.rp),'rpr'))
   }else{rp.title='This play is worth '+Math.round(Number(p.rp)||0)+' RP'+(p.rpNote?' ('+p.rpNote+', so it does not count toward your total)':'');rp.append(chip(Math.round(Number(p.rp)||0),'rpr'));if(p.rpNote)sub.textContent+=' \u2022 '+p.rpNote}
-  b.append(g,d,rp);if(p.synthetic){b.disabled=true;b.style.cursor='default'}else b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
+  b.append(g,d,rp);if(!p.synthetic)b.append(delPlayBtn(p));if(p.synthetic){b.disabled=true;b.style.cursor='default'}else b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
  const board=rpBoard(),mapOf=id=>[...DEMOS,...library].find(m=>m.id===id),bestPlay=new Map();
  // the play that currently counts for each ranked map = its highest-RP saved play
  for(const e of board){const c=scores.filter(q=>q.mapId===e.id&&(Number(q.rp)||0)>0).sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0))[0];if(c)bestPlay.set(e.id,c)}
