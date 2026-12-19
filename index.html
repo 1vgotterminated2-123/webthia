@@ -111,7 +111,7 @@ main{grid-template-columns:1fr 1fr;width:min(1560px,100%);margin:0 auto;gap:32px
 #detail #modWrap{position:relative}#detail .m,#detail #modWrap #modBtn{display:block;width:58px;height:58px;padding:0;margin:0;font-size:19px;font-weight:900;color:var(--m);background:color-mix(in srgb,var(--m) 18%,#111);border:2px solid #0000;border-radius:8px}
 #detail .m.on{border-color:var(--m)}#detail .m.off{opacity:.45;cursor:default}
 #detail #modWrap #modMenu{display:flex!important;flex-direction:column;flex-wrap:nowrap;position:absolute;bottom:66px;left:0;width:240px;max-height:60vh;overflow:auto;background:#111;border:2px solid #ffffff1f;border-radius:16px;padding:8px;z-index:5;text-align:left}
-#detail #modWrap #modMenu[hidden]{display:none!important}#mods{display:flex;flex-direction:column;gap:4px}#detail #mods button{width:100%;height:auto;font-size:15px;padding:8px 12px;text-align:left;background:#ffffff0d}#modMenu label{display:flex;gap:8px;justify-content:flex-start;padding:8px 12px;font-weight:800}#modMenu .pl{opacity:.5}
+#detail #modWrap #modMenu[hidden]{display:none!important}#mods{display:flex;flex-direction:column;gap:4px}#detail #mods button{width:100%;height:auto;font-size:15px;padding:8px 12px;text-align:left;background:#ffffff0d}#modMenu label{display:flex;gap:8px;justify-content:flex-start;padding:8px 12px;font-weight:800}#modMenu .pl{opacity:1}
 #vbar{width:96vw;border-radius:8px;justify-content:space-between}#vbar #vSeek{order:-1;flex:0 0 100%}#vbar #vT0{margin-left:auto}#vbar #vT1{margin-right:auto}#vT1::before{content:"/ "}#vBack,#vNext,#vbar .vgrp:has(#vBack){display:none!important}
 #vbar[hidden]~.vx{display:none}.vx{position:fixed;left:2vw;background:#1d1d1de8;border-radius:12px;padding:10px 14px;z-index:2}#vWho{top:10px;background:none}
 #vtool{bottom:120px;width:230px;display:flex;flex-direction:column;gap:3px;max-height:calc(100vh - 200px);overflow:auto}#vtool button{display:flex;justify-content:space-between;border:0;background:none;padding:3px 0}#vtool button::after{content:"○"}#vtool button.on{background:none}#vtool button.on::after{content:"●";color:#fff}#vHist{width:100%;flex:none}
@@ -184,19 +184,21 @@ html body{background:#151515!important}#list.rows .map::before{display:none}#dCo
 #results{scrollbar-width:none}#results::-webkit-scrollbar{display:none}#results #rBg{position:fixed;inset:-40px}
 #dMeta span{font-weight:900}
 /* temporary admin panel */
-#admin{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0812d8}#admin[hidden]{display:none}
-.apanel{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px;background:#171124;border:1px solid #c90045;border-radius:14px;padding:16px;text-align:left}
-.ahead{display:flex;align-items:baseline;gap:12px}.ahead b{font-size:19px}.ahead small{flex:1}
-.abar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.abar input:not([type=checkbox]){flex:1;min-width:0}.aauto{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer}
-#aList{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
-.arow{display:flex;align-items:center;gap:12px;background:#ffffff0d;border-radius:10px;padding:8px 12px}.arow .an{flex:1;min-width:0;overflow-wrap:anywhere}
-.arow .tg{min-width:110px;font-weight:900;font-size:12px;letter-spacing:.5px;background:#3a3a40;color:#c8c8cc;border:0;border-radius:8px;padding:8px 12px}.arow .tg.on{background:#1d4fbb;color:#fff}
+#admin{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#000b;padding:16px}#admin[hidden]{display:none}
+.apanel{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:12px;background:#0d0d0f;border:2px solid #ffffff1f;border-radius:14px;padding:16px;text-align:left;box-shadow:0 18px 60px #000a}
+.ahead{display:flex;align-items:center;gap:12px}.ahead b{font-size:19px;font-weight:800}.ahead small{flex:1;color:#ffffff80;font-weight:600}
+.ahead button,.abar button{background:#181818;border:2px solid #ffffff1f;border-radius:10px;font-weight:700;padding:8px 14px}.ahead button:hover,.abar button:hover{background:#ffffff1a;border-color:#ffffff3a}
+.abar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.abar input:not([type=checkbox]){flex:1;min-width:0;background:#181818;border:2px solid #ffffff1f;border-radius:10px;padding:8px 12px}.abar input:not([type=checkbox]):focus{outline:0;border-color:#ff2a6d}
+.aauto{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer}
+#aList{overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0;scrollbar-width:none}#aList::-webkit-scrollbar{display:none}
+.arow{display:flex;align-items:center;gap:12px;background:#000000b0;border:2px solid #ffffff12;border-radius:16px;padding:9px 12px 9px 16px;transition:border-color .12s}.arow:hover{border-color:#ffffff30}.arow .an{flex:1;min-width:0;overflow-wrap:anywhere}.arow .an small{display:block;color:#ffffff80}
+.arow .tg{min-width:110px;font-weight:800;font-size:12px;letter-spacing:.5px;background:#181818;color:#ffffffb0;border:2px solid #ffffff1f;border-radius:10px;padding:8px 12px;cursor:pointer}.arow .tg:hover{background:#ffffff1a}.arow .tg.on{background:#5a0f2b;border-color:#ff2a6d;color:#fff}.arow .tg.on:hover{background:#7a1439}
 
 /* match reference menu */
 #detail #modWrap #modBtn,#detail #mods button{background:#0b0f12!important;border:2px solid #4a86a8!important;border-radius:9px!important;color:#fff!important}#detail #mods button.on{border-color:#fff!important}
 #detail .actions #modBtn{min-width:48px!important;max-width:48px!important;flex:0 0 48px!important;padding:0!important;white-space:nowrap;overflow:hidden}
 #menu{background:#111!important;position:relative;isolation:isolate;overflow:hidden}#mbg{position:absolute;inset:-60px;z-index:-1;background:#151515 center/cover}
-header{width:100%!important;margin:0!important;padding:0 4px!important;border-radius:0!important;background:#111!important;height:56px!important}header h1{font-size:18px}#fs{display:none}header .hic[title^="Admin"]{opacity:.25}
+header{width:100%!important;margin:0!important;padding:0 4px!important;border-radius:0!important;background:#111!important;height:56px!important}header h1{font-size:18px}#fs{display:none}header .hic[title^="Admin"]{opacity:1}
 header button{border-radius:4px!important;background:#222}header .hic{background:none}header #search{width:150px;border:0;border-radius:4px;background:#222}
 @media(min-width:901px){main{grid-template-columns:600px 1fr!important;width:100%!important;max-width:none!important;padding:28px 0 0!important;gap:30px!important}
 #detail .top{height:285px;flex:none;width:545px}#dCover{width:215px!important;height:222px!important}
@@ -345,7 +347,7 @@ header #hicons .hic{
   border-radius:5px!important;background:transparent!important;color:#c9c9ce!important;
 }
 header #hicons .hic:hover{background:#242428!important;color:#fff!important}
-header #hicons .hic[title^="Admin"]{opacity:.25}
+header #hicons .hic[title^="Admin"]{opacity:1}
 header>button:not(.hic){
   height:38px!important;min-width:0!important;padding:0 15px!important;
   border:0!important;border-bottom:3px solid transparent!important;
@@ -1229,7 +1231,7 @@ const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['win
 const S=Object.fromEntries(DEFS.map(d=>[d[0],d[2]])),LIM={cursor:[.2,3],ar:[1,200],ad:[1,100],window:[10,200],early:[0,100],hitbox:[.5,2],note:[.2,1.2],fade:[0,100],para:[0,20],fov:[40,110],sens:[.1,5],speed:[.1,4],offset:[-500,500],volume:[0,1],res:[.25,1],noteOpacity:[0,1],cursorOpacity:[0,1],trailTime:[.01,1],trailOpacity:[0,1],borderOpacity:[0,1],comboOpacity:[0,1]};
 LIM.comboSize=[10, 400];LIM.comboY=[0, 100];LIM.fontSize=[0.5, 2];LIM.hudOpacity=[0, 1];LIM.cursorRot=[-360, 360];LIM.healthAlpha=[0, 1];LIM.barAlpha=[0, 1];LIM.gridOpacity=[0, 1];LIM.gridWidth=[1, 20];S.speed=1;Object.assign(S,load('rhythiaSettings'));
 const IN={};
-const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
+const NEW=[['rpMode','RP calculation','web'],['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
 ['hitEffect','Hit effect (none, splash, break)','none','HitEffect'],['hitColor','Hit effect color','#ffffff'],['splashRadius','Splash radius',1,'SplashEffectRadius'],['splashWidth','Splash thickness',.1,'SplashEffectThickness'],['splashAlpha','Splash opacity',1,'SplashEffectOpacity'],
 ['breakSpeed','Break speed',1,'BreakEffectSpeed'],['breakAlpha','Break opacity',1,'BreakEffectStartOpacity'],['breakFall','Break fall speed',1,'BreakEffectFallSpeed'],['breakCount','Break pieces',2,'BreakEffectPieceCount'],['breakRandom','Break randomness',0,'BreakEffectRandomization'],['breakPush','Break pushback',0,'BreakEffectPushbackAmount'],
 ['accentColor','Background accent color','#1effff'],['accentHit','Accent follows hit note',false,'BackgroundAccentFromHitNote'],
@@ -1249,9 +1251,9 @@ for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1
 Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
- const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct']};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
+ const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct'],rpMode:[['web','Webthia (current)'],['rhythia','Rhythia (strict)']]};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(Array.isArray(g)?new Option(g[1],g[0]):new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
  i.type==='checkbox'?i.checked=S[k]:i.value=S[k];
- i.onchange=()=>{S[k]=i.type==='checkbox'?i.checked:i.type==='number'?clamp(i.value===''?def:+i.value,...LIM[k]):i.value;if(i.type!=='checkbox')i.value=S[k];save('rhythiaSettings',S);if(k==='res')resize()};
+ i.onchange=()=>{S[k]=i.type==='checkbox'?i.checked:i.type==='number'?clamp(i.value===''?def:+i.value,...LIM[k]):i.value;if(i.type!=='checkbox')i.value=S[k];save('rhythiaSettings',S);if(k==='res')resize();if(k==='rpMode')recalcRP()};
  IN[k]=i;row.append(i);$('settings').append(row);
 }
 
@@ -1581,7 +1583,7 @@ const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhyth
 
 /* ---------- ranked status (admin panel can override) ---------- */
 const autoRankOn=()=>!!load('rhythiaAdmin').autoRank;
-const isRanked=m=>{const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
+const isRanked=m=>{if(m.test)return true;const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
 function setRanked(list,v){const r=load('rhythiaRanked');for(const m of list)r[m.id]=v?1:0;save('rhythiaRanked',r);showRP();render()}
 function openAdmin(){
  const box=$('admin'),list=$('aList'),q=$('aSearch'),all=()=>[...DEMOS,...library];
@@ -1720,7 +1722,8 @@ const badge=(label,col)=>{const b=document.createElement('span');b.className='mb
 const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
 // RP_STRICT scales the whole thing: 1 = the previous curve, lower = more forgiving everywhere, higher = harsher.
 const RP_STRICT=0.55;
-const rpE=s=>RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
+// Setting "RP calculation": 'web' = the tuned curve above (Webthia, default); 'rhythia' = the unmodified server curve e = max(5, 100 - 12*S), which is far harsher on missed accuracy.
+const rpE=s=>S.rpMode==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
 function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
 // Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
@@ -1736,6 +1739,37 @@ function rpBoard(){
   .map(([id,rp],i)=>{const weight=Math.pow(RP_DECAY,i);return{id,rp:+rp,n:i+1,weight,weighted:rp*weight}});
 }
 function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.weighted,0))+' RP'}
+// Stored RP (per play, per-map best, legacy leaderboard) was computed with whichever formula was active, so switching mode rewrites it from the saved
+// stars / accuracy / speed. Maps whose stars can't be determined (map missing and no saved play with stars) keep their old value.
+let rpRecalcSeq=0;
+async function recalcRP(){
+ const seq=++rpRecalcSeq,hist=savedPlays(),best=load('rhythiaRP4b'),legacy=load('rhythiaScores'),starsOf=new Map(),byMap=new Map();
+ const changed=[];
+ for(const [id,arr] of Object.entries(hist))for(const p of (Array.isArray(arr)?arr:[])){
+  if(!p)continue;const mid=p.mapId||id;
+  if(Number(p.stars)>0&&!starsOf.has(mid))starsOf.set(mid,Number(p.stars));
+  if(!(Number(p.rp)>0)||!(Number(p.stars)>0)||p.acc==null)continue;
+  const v=rpFor(Number(p.stars),+p.acc,p.speed||1);
+  if(v!==p.rp){p.rp=v;changed.push(p)}
+  byMap.set(mid,Math.max(byMap.get(mid)||0,v));
+ }
+ if(changed.length){for(const p of changed)playsOnDisk.delete(p.uid);persistPlays(hist)} // re-write the changed summaries
+ for(const id of new Set([...Object.keys(best),...Object.keys(legacy)])){
+  let stars=DI.get(id)?.stars??starsOf.get(id);
+  if(!(stars>0)){const m=[...DEMOS,...library].find(x=>x.id===id);if(m)try{stars=(await diffInfo(m)).stars}catch{}}
+  if(seq!==rpRecalcSeq)return; // mode changed again while working
+  let top=byMap.get(id)||0;
+  if(stars>0&&Array.isArray(legacy[id]))for(const x of legacy[id]){x.rp=rpFor(stars,+x.acc,x.speed||1);top=Math.max(top,x.rp)}
+  else if(Array.isArray(legacy[id]))for(const x of legacy[id])top=Math.max(top,Number(x.rp)||0);
+  if(stars>0||byMap.has(id))best[id]=top;
+ }
+ for(const [id,v] of byMap)if(!(id in best)&&v>0)best[id]=v;
+ save('rhythiaRP4b',best);save('rhythiaScores',legacy);
+ showRP();render();
+ try{renderLocalPlays()}catch{}
+ try{if($('profileModal').classList.contains('open'))renderProfile()}catch{}
+ say('RP recalculated with the '+(S.rpMode==='rhythia'?'Rhythia (strict)':'Webthia')+' formula.');
+}
 // Speed icon: a white S, then overlapping + or - marks. The rightmost is white; towards the S they go green, yellow, red.
 const speedIcon=v=>{const name=modName(v);if(name[0]!=='S')return name;
  const n=name.length-1,p=name[1]==='+'?5:7,w=n?26+(n-1)*p:16;let marks='';
@@ -1830,8 +1864,8 @@ async function put(rec){
  i<0?library.push(rec):library[i]=rec;
  if(db)try{await req(store('readwrite').put(rec))}catch{say('Could not save “'+rec.name+'” (storage may be full). It works until you close the page.')}
 }
-async function importFiles(files){
- let ok=0,bad=[],warn=[];navigator.storage?.persist?.();
+async function importFiles(files,opts={}){
+ let ok=0,bad=[],warn=[],got=[];navigator.storage?.persist?.();
  for(const f of files){try{
   if(/\.rhs$/i.test(f.name)){await importRhs(f);continue}
   if(/\.whr$/i.test(f.name)){importReplay(await f.text());continue}
@@ -1839,15 +1873,15 @@ async function importFiles(files){
   let rec;
   if(/\.(sspm|rhm)$/i.test(f.name)){
    const m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);if(m.warn)warn.push(f.name+': '+m.warn);
-   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio};
+   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId};
   }else{
    const b=await audioCtx().decodeAudioData(await f.arrayBuffer());
    const bpm=clamp(+prompt('BPM of '+f.name+'?',128)||128,40,300);
    rec={id:'a:'+f.name,kind:'auto',name:f.name.replace(/\.[^.]+$/,''),mapper:'Auto',diff:bpm+' BPM',bpm,len:b.duration,audio:f,embedded:true};
   }
-  cache.delete(rec.id);sspmCache.delete(rec.id);menuInfoCache?.delete(rec.id);await put(rec);selected=rec;ok++;
+  cache.delete(rec.id);sspmCache.delete(rec.id);menuInfoCache?.delete(rec.id);await put(rec);selected=rec;ok++;got.push(rec);
  }catch(e){bad.push(f.name+': '+(e.message||'could not read'))}}
- if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; ')+(warn.length?' Loaded with warnings — '+warn.join('; '):''));render();
+ if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; ')+(warn.length?' Loaded with warnings — '+warn.join('; '):''));render();return got;
 }
 /* ---------- download a map from a rhythia.com link or ID ---------- */
 const RH_API='https://production.rhythia.com/api/',rhSeen=new Map();
@@ -1946,9 +1980,62 @@ async function getOneRhythiaMap(ref){
    name=decodeURIComponent(url.split('?')[0].split('/').pop()||'rhythia-'+(ref.id||'map')).replace(/\.(sspm|rhm)$/i,'').replace(/[^\w.-]+/g,'_');
   }
   const h4=new Uint8Array(buf,0,Math.min(4,buf.byteLength)),ext=h4[0]===0x50&&h4[1]===0x4b?'rhm':'sspm';
-  await importFiles([new File([buf],name+'.'+ext)]);
-  return true;
- }catch(e){console.error('Rhythia map download failed',ref,e);say('Could not get '+(ref.id!=null?'map '+ref.id:'that file')+': '+(e.message||e)+(e instanceof TypeError?' — browsers block this. Run rhythia_helper.py (see instructions) or download the file on rhythia.com and drop it on this page':''));return false}
+  const got=await importFiles([new File([buf],name+'.'+ext)],{rhId:ref.id!=null?ref.id:undefined});
+  if(!got.length)throw new Error('the downloaded file could not be read as a map');
+  ref.rec=got[0];return true;
+ }catch(e){ref.err=e;console.error('Rhythia map download failed',ref,e);say('Could not get '+(ref.id!=null?'map '+ref.id:'that file')+': '+(e.message||e)+(e instanceof TypeError?' — browsers block this. Run rhythia_helper.py (see instructions) or download the file on rhythia.com and drop it on this page':''));return false}
+}
+
+/* ---------- a replay was loaded on a map you don't have: fetch it from rhythia.com, alert if it isn't there ---------- */
+const rhmOnlineId=mapId=>{const m=/^s:rhm:(\d+):/.exec(String(mapId||''));return m?+m[1]:null}; // .rhm map ids embed the rhythia.com map id
+const normTitle=s=>String(s??'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Fallback for replays saved before they recorded a rhythia.com id: search the site by map name.
+// Only accepts an unambiguous match (same title and either the only hit or the same mapper).
+async function rhSearchByName(name,mapper){
+ const want=normTitle(name);if(!want||want==='unknown map')return null;
+ const j=await rhApi('getBeatmaps',{page:1,textFilter:String(name)}),cand=[];
+ const walk=v=>{if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object'){if(Number.isFinite(+v.id)&&typeof v.title==='string')cand.push(v);else Object.values(v).forEach(walk)}};walk(j);
+ const hits=cand.filter(c=>normTitle(c.title)===want);if(!hits.length)return null;
+ const wm=normTitle(mapper),by=wm&&hits.find(c=>Object.values(c).some(x=>typeof x==='string'&&normTitle(x)===wm));
+ if(by)return+by.id;
+ return hits.length===1?+hits[0].id:null;
+}
+const mapInLibrary=id=>[...DEMOS,...library].some(x=>x.id===id);
+const rhReplayJobs=new Map(),rhReplayFailed=new Map(),rhRemap=new Map();
+async function fetchReplayMap(p){
+ const id=p.mapId,nm=p.mapName||'this map';
+ if(/^a:/.test(id))return{fail:'it was played on a custom audio file, which isn’t on rhythia.com.'};
+ let rid=p.rhId!=null?+p.rhId:rhmOnlineId(id);
+ if(!Number.isFinite(rid)||rid==null){
+  say('Replay map “'+nm+'” isn’t in your library — searching rhythia.com…');
+  try{rid=await rhSearchByName(p.mapName,p.mapper)}catch(e){console.error('Rhythia search failed',e);return{fail:'rhythia.com couldn’t be searched ('+(e.message||e)+').'}}
+  if(rid==null)return{fail:'no matching map was found there.'};
+ }
+ const ref={id:rid};
+ say('Replay map “'+nm+'” isn’t in your library — downloading it from rhythia.com…');
+ if(!await getOneRhythiaMap(ref))return{fail:'the download failed ('+(ref.err?.message||ref.err||'unknown error')+').'};
+ return{rec:ref.rec};
+}
+function replayMapAlert(p,why){
+ const msg='This replay was recorded on “'+(p.mapName||'an unknown map')+'”'+(p.mapper&&p.mapper!=='Unknown'?' by '+p.mapper:'')+', which isn’t in your library and couldn’t be downloaded from rhythia.com — '+why;
+ say(msg);try{alert(msg)}catch{} // alert() can be blocked in embedded views, so the message also goes to the status line
+}
+// loud: the person explicitly loaded a replay file, so always alert on failure; otherwise alert once per map per session.
+async function ensureReplayMap(p,loud){
+ const id=p?.mapId;if(!id||/^test:/.test(id)||mapInLibrary(id))return;
+ if(!(p.notes?.length&&p.rec?.length))return; // only an actual replay triggers a download
+ const rm=rhRemap.get(id);if(rm&&mapInLibrary(rm)){p.mapId=rm;return}
+ const seen=rhReplayFailed.get(id);if(seen){if(loud)replayMapAlert(p,seen);return}
+ let job=rhReplayJobs.get(id);if(!job){job=fetchReplayMap(p);rhReplayJobs.set(id,job)}
+ let r;try{r=await job}catch(e){r={fail:String(e?.message||e)+'.'}}finally{rhReplayJobs.delete(id)}
+ if(r.rec){
+  if(r.rec.id!==id){rhRemap.set(id,r.rec.id);p.mapId=r.rec.id} // file differs in its embedded key: use the downloaded copy
+  if(r.rec.count&&p.notes.length&&r.rec.count!==p.notes.length)say('Downloaded “'+r.rec.name+'”, but its note count differs from the replay — it may be a different version of the map.');
+  else say('Downloaded “'+r.rec.name+'” from rhythia.com for this replay.');
+  if(typeof renderLocalPlays==='function')try{renderLocalPlays()}catch{}
+  return;
+ }
+ rhReplayFailed.set(id,r.fail);replayMapAlert(p,r.fail);
 }
 
 const menuInfoCache=new Map(),coverUrlCache=new Map();
@@ -2119,7 +2206,7 @@ async function begin(noFail,quick=false){
 }
 var pbOn=false;function setPB(v){if(v!==pbOn){pbOn=v;const b=document.getElementById('pauseBtn');if(b)b.style.display=v?'flex':'none'}}
 function stop(){setPB(false);stopFrame();try{source?.stop()}catch{}source=null;G=null}
-function quit(){stop();$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render()}
+function quit(){stop();let edBack=null;if(selected?.test){edBack=testBack;testBack=null;selected=testPrev&&(DEMOS.includes(testPrev)||library.some(x=>x.id===testPrev.id))?testPrev:DEMOS[0];testPrev=null}$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render();if(edBack){try{stopPreview()}catch{}window.__ssqeEd?.reopen(edBack)}}
 function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
  G.paused=true;setPB(false);if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
@@ -2242,6 +2329,7 @@ async function openViewer(L,label,from){
  if(busy)return;busy=true;
  try{
   audioCtx();stopPreview();await ac.resume();stop();
+  if(!L.buffer&&L.m){try{const b=await loadAudio(L.m);if(b)L={...L,buffer:b,pl:false}}catch{}}
   if(L.buffer&&!L.pl){const pb=await prepAudio(L.buffer,L.speed);if(pb)L={...L,buffer:pb,pl:true}}
   const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true});g.missT=calcMisses(L,g);G=g;trail=[];
   $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;$('vtool').classList.remove('open');
@@ -2869,7 +2957,7 @@ async function initPlays(){
 //#endregion
 /* ---- results screen: save replay (.whr file) / delete score ---- */
 const WHR_MAGIC='WHS-REPLAY';
-function syncResBtns(){if(typeof resetDel==='function')resetDel();const e=LAST?.entry,hasRep=!!(LAST?.notes?.length&&LAST?.rec?.length);$('saveRep').disabled=!(e?.notes?.length&&e?.rec?.length);$('delScore').disabled=!e;
+function syncResBtns(){if(typeof resetDel==='function')resetDel();const e=LAST?.entry,hasRep=!!(LAST?.notes?.length&&LAST?.rec?.length);const isTest=!!LAST?.m?.test;$('saveRep').disabled=isTest||!(e?.notes?.length&&e?.rec?.length);$('delScore').disabled=isTest||!e;
  $('vrep').disabled=!hasRep;$('vrep').title=hasRep?'View replay':'Replay data is not available for this score'}
 function saveReplay(){
  const e=LAST?.entry;if(!e?.notes?.length||!e?.rec?.length)return say('No replay data to save for this play.');
@@ -2884,7 +2972,7 @@ function importReplay(text){
  const pl=j?.play;if(j?.magic!==WHR_MAGIC||!pl||!pl.mapId||!pl.notes?.length||!pl.rec?.length)return say('That is not a valid .whr replay file.');
  const h=savedPlays(),arr=h[pl.mapId]||[];
  if(!arr.some(q=>String(q.date)===String(pl.date)&&Number(q.score)===Number(pl.score))){arr.push({...pl});arr.sort((a,b)=>new Date(a.date)-new Date(b.date));h[pl.mapId]=arr;persistPlays(h)}
- renderLocalPlays();showSavedPlay(pl);
+ renderLocalPlays();showSavedPlay(pl,true);
 }
 $('saveRep').onclick=saveReplay;
 let delTimer=0;
@@ -2936,8 +3024,9 @@ function renderLocalPlays(){
   wrap.append(row);
  });
 }
-async function showSavedPlay(p){
+async function showSavedPlay(p,loud){
  p=await hydratePlay(p);
+ await ensureReplayMap(p,loud);
  const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName||'Unknown map',mapper:p.mapper||'Unknown',diff:p.diff||'N/A',kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
  LAST={start:Number(p.from)>0?p.from-1500*(p.speed||1):undefined,m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.rp||0};
@@ -3047,25 +3136,25 @@ function finish(failed,endAt){setPB(false);
  let earnedRP=(!failed)?runRP:0;
  
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
- $('rPlayed').textContent='Played on '+new Date().toLocaleString();
+ $('rPlayed').textContent=G.m.test?'Test play · nothing is saved':'Played on '+new Date().toLocaleString();
  const gd=$('rGrade');gd.textContent=grade||'';gd.hidden=!grade;gd.style.color=GRADE_COL[grade]||'';
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP':((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP'+(G.m.test?' (test)':''):((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end);
   setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
- if(!failed&&!G.noFail&&!G.from&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
- if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
- const entry={mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
+ if(!failed&&!G.noFail&&!G.from&&!G.m.test&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
+ if(!failed&&!G.noFail&&!G.from&&!G.m.test){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
+ const entry={mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
    score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endAt:clamp(endAt,G.from||0,G.end),from:G.from||0,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')};
- LAST.entry=entry;LAST.saved=!G.from; // practice runs are not stored; their replay stays watchable from this results screen
- if(!G.from){
+ LAST.entry=entry;LAST.saved=!G.from&&!G.m.test; // practice runs are not stored; their replay stays watchable from this results screen
+ if(!G.from&&!G.m.test){
   entry.uid=playUid(entry);
   const history=savedPlays();(history[G.m.id]??=[]).push({...entry});
   if(!persistPlays(history))say('Could not save local play history: browser storage is full.');renderLocalPlays();
@@ -3241,7 +3330,81 @@ addEventListener('paste',e=>{ // paste a rhythia.com link anywhere on the menu (
 $('imp').onclick=()=>$('file').click();
 {const pb=$('pauseBtn');pb.onmousedown=e=>e.preventDefault();pb.onclick=e=>{e.stopPropagation();pb.blur();if(G&&!G.paused&&!G.over)pause()}}
 $('profileBtn').onclick=openProfile;$('profileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile()}};$('pClose').onclick=closeProfile;$('profileModal').onclick=e=>{if(e.target===$('profileModal'))closeProfile()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profileModal').classList.contains('open'))closeProfile()});
-$('file').onchange=e=>{importFiles([...e.target.files]).then(()=>e.target.value='')};window.__ssqe={parseMapBuf,importFiles,lib:()=>library};
+$('file').onchange=e=>{importFiles([...e.target.files]).then(()=>e.target.value='')};let testPrev=null,testBack=null;
+// Test play from the map editor: runs the map straight from the file and never adds it to All Maps. A modifiers screen comes first; the results
+// show RP like a normal run, but no scores or RP are saved. BACK on the results (or pause menu) returns to the project in the editor.
+async function testPlay(f,opts={}){
+ const m=await parseMapBuf(await f.arrayBuffer());
+ if(!m.notes.length)throw new Error('This map has no notes.');
+ const rec={id:'test:editor',kind:'sspm',test:true,name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:null,embedded:!!m.audio};
+ for(const c of [cache,sspmCache,menuInfoCache,DIP,DI])c.delete(rec.id);
+ testMods(rec,async()=>{
+  await opts.onStart?.(); // the editor closes only once the run really starts
+  if(!selected?.test)testPrev=selected;
+  testBack=opts.back||null;
+  selected=rec;lastNoFail=!!S.noFail;
+  await begin(lastNoFail);
+ });
+}
+// Pre-start screen for a test play: the same speed / mod buttons as the map menu (they share the game's settings).
+function testMods(rec,go){
+ document.getElementById('tpm')?.remove();
+ if(!document.getElementById('tpmCss')){const st=document.createElement('style');st.id='tpmCss';st.textContent=
+  '#tpm{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0b0812cc;backdrop-filter:blur(6px);padding:16px;overflow:auto}'+
+  '#tpm .tpc{width:min(470px,100%);background:#181818;border:2px solid #ffffff1f;border-radius:20px;padding:22px 22px 18px;text-align:center;box-shadow:0 20px 60px #000a;color:#fff}'+
+  '#tpm h3{margin:0;font-size:24px;font-weight:900;letter-spacing:1px}'+
+  '#tpm small{display:block;opacity:.7;margin:4px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '#tpm h4{margin:14px 0 8px;font-size:12px;letter-spacing:2px;opacity:.6;text-transform:uppercase}'+
+  '#tpm .tpg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}'+
+  '#tpm .tpb2{width:54px;height:54px;padding:0;display:grid;place-items:center;font-size:19px;font-weight:900;color:var(--m);background:color-mix(in srgb,var(--m) 18%,#111);border:2px solid #0000;border-radius:8px;cursor:pointer}'+
+  '#tpm .tpb2.on{border-color:var(--m)}#tpm .tpb2 .lu{width:28px;height:28px}'+
+  '#tpm .tpcs{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-weight:800}#tpm .tpcs input{width:80px}'+
+  '#tpm #tpRp{min-height:22px;margin-top:14px;font-weight:900}'+
+  '#tpm .tpnote{margin:6px 0 14px;font-size:12px;opacity:.6}'+
+  '#tpm .tpb{display:flex;gap:10px}'+
+  '#tpm .tpb button{flex:1;border:0;border-radius:14px;padding:16px 10px;font-weight:900;letter-spacing:1px;font-size:16px;background:#ffffff14;color:#fff;cursor:pointer}'+
+  '#tpm .tpb button:hover{background:#ffffff26}#tpm .tpb #tpGo{background:#c90045}#tpm .tpb #tpGo:hover{background:#e3004f}';
+  document.head.append(st)}
+ const el=document.createElement('div');el.id='tpm';
+ el.innerHTML='<div class="tpc" role="dialog" aria-modal="true" aria-label="Test play"><h3>Test play</h3><small id="tpName"></small><h4>Speed</h4><div class="tpg" id="tpSp"></div>'+
+  '<label class="tpcs">Custom speed<input id="tpCs" type="number" min="0.1" max="4" step=".01"></label><h4>Modifiers</h4><div class="tpg" id="tpMod"></div><div id="tpRp"></div>'+
+  '<p class="tpnote">Nothing from a test play is saved, but you will see the RP you would have earned.</p>'+
+  '<div class="tpb"><button type="button" id="tpBack">BACK TO EDITOR</button><button type="button" id="tpGo">START</button></div></div>';
+ const q=s=>el.querySelector(s);
+ q('#tpName').textContent=(rec.name||'Untitled')+(rec.mapper?' · by '+rec.mapper:'');
+ let stars=null;
+ const setSp=v=>{S.speed=clamp(Math.round((v||1)*100)/100,.1,4);save('rhythiaSettings',S);[...$('mods').children].forEach((b,i)=>b.classList.toggle('on',Math.abs(MODS[i][1]-S.speed)<.001));$('spd').value=+S.speed.toFixed(2);syncMods();refresh()};
+ const TOG=[['nf',()=>{S.noFail=!S.noFail;if(S.noFail)S.sudden=false},()=>S.noFail],
+  ['mSD',()=>{S.sudden=!S.sudden;if(S.sudden)S.noFail=false},()=>S.sudden],
+  ['mHR',()=>{S.hardrock=!S.hardrock},()=>S.hardrock],
+  ['mGhost',()=>{S.modGhost=!S.modGhost},()=>S.modGhost],
+  ['mChaos',()=>{S.chaos=!S.chaos},()=>S.chaos],
+  ['mSpin',()=>{$('mSpin').click()},()=>S.spin],
+  ['mMirror',()=>{S.mirror=((+S.mirror||0)+1)%4;syncMirror();try{P.id=null}catch{}},()=>+S.mirror]];
+ const spBtns=[],tgBtns=[];
+ for(const[,v]of MODS){const b=document.createElement('button');b.type='button';b.className='tpb2';b.innerHTML=speedIcon(v);b.title=modName(v)+' ('+v+'x)';b.setAttribute('aria-label',b.title);b.style.setProperty('--m',modColor(v));b.onclick=()=>setSp(v);q('#tpSp').append(b);spBtns.push([b,v])}
+ for(const[id,act,get]of TOG){const b=document.createElement('button');b.type='button';b.className='tpb2';b.style.setProperty('--m',$(id).style.getPropertyValue('--m')||'#8ab');b.onclick=()=>{act();save('rhythiaSettings',S);syncMods();refresh()};q('#tpMod').append(b);tgBtns.push([b,id,get])}
+ const cs=q('#tpCs');cs.onchange=()=>setSp(+cs.value);
+ function refresh(){
+  for(const[b,v]of spBtns)b.classList.toggle('on',Math.abs(v-S.speed)<.001);
+  if(document.activeElement!==cs)cs.value=+S.speed.toFixed(2);
+  for(const[b,id,get]of tgBtns){const on=!!get();b.innerHTML=$(id).innerHTML;b.title=$(id).title||'';b.setAttribute('aria-label',b.title);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  q('#tpRp').textContent=S.noFail?'No Fail: no RP':stars==null?'':'Max RP: '+rpFor(stars,100,S.speed);
+ }
+ let done=false;
+ const close=()=>{done=true;removeEventListener('keydown',guard,true);el.remove()};
+ const back=()=>{if(!done)close()};
+ const start=()=>{if(done)return;setSp(+cs.value||S.speed);close();go().catch(e=>alert('Could not start the test play: '+(e?.message||'unknown error')))};
+ const key=e=>{if(e.key==='Escape'){e.preventDefault();back()}else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}};
+ // keep every key from reaching the editor / menu shortcuts while this screen is up
+ const guard=e=>{if(!el.contains(e.target)){e.stopImmediatePropagation();e.preventDefault();key(e)}};
+ addEventListener('keydown',guard,true);
+ el.addEventListener('keydown',e=>{e.stopPropagation();key(e)});
+ q('#tpBack').onclick=back;q('#tpGo').onclick=start;el.onclick=e=>{if(e.target===el)back()};
+ document.body.append(el);refresh();q('#tpGo').focus();
+ diffInfo(rec).then(i=>{stars=i.stars;refresh()}).catch(()=>{});
+}
+window.__ssqe={parseMapBuf,importFiles,testPlay,lib:()=>library};
 {let _st=0;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(render,140)}}
 let lastNoFail=false;
 $('play').onclick=()=>{lastNoFail=!!S.noFail;begin(lastNoFail)};
@@ -3364,7 +3527,7 @@ setSpeed(S.speed);
 initDB();initPlays();
 
 /* ---------- organised settings, Rhythia style ---------- */
-{const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
+{const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
 const el=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e};
 const top=el('div','stop'),head=el('div','shead','<div><b>Settings</b><small>Game Settings and Customizations</small></div><button aria-label="Close settings">✕</button>'),search=el('input','ssearch'),tabs=el('div','stabs'),acts=el('div','sacts'),none=el('p','snone','No settings match that search.');
 head.lastChild.onclick=()=>$('close').click();search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');
@@ -3699,7 +3862,7 @@ document.body.insertAdjacentHTML('beforeend',`
    <button id="edRedo" title="Redo (Ctrl+Y)">Redo</button>
    <button id="edExport" title="Download this map as an .sspm file">Export .sspm</button>
    <button id="edAdd" title="Put this map in your All Maps list">Add to my maps</button>
-   <button id="edTest" class="edpri" title="Add to my maps and play it">Test play</button>
+   <button id="edTest" class="edpri" title="Play this map right now without adding it to your maps">Test play</button>
   </div>
   <div class="edmain">
    <aside class="edp edctl" id="edCtl"><div class="edsec"><h4>Beat divisor <b id="edvDiv"></b></h4><input type="range" id="edDiv" min="0" max="12" step="1" aria-label="Beat divisor"><div class="edticks" id="edTk"></div><input type="number" id="edDivN" min="1" max="128" step="1" inputmode="numeric" aria-label="Custom beat divisor" title="Type any beat divisor from 1 to 128 (for example 5, 7, 10, 20)" placeholder="Custom 1/…"></div><div class="edsec"><h4>Grid snap <b id="edvSnap"></b></h4><input type="range" id="edSnap" min="0" max="3" step="1" aria-label="Grid snap"></div><hr><div class="edsec"><h4>Playback speed <b id="edvRate"></b></h4><input type="range" id="edRate" min="0.25" max="2" step="0.05" aria-label="Playback speed"></div><div class="edsec"><h4>Music volume <b id="edvVol"></b></h4><input type="range" id="edVol" min="0" max="1" step="0.01" aria-label="Music volume"></div><div class="edsec"><h4>Hit sound volume <b id="edvHs"></b></h4><input type="range" id="edHsVol" min="0" max="1" step="0.01" aria-label="Hit sound volume"></div><hr><div class="edsec"><h4>Timeline zoom <b id="edvZoom"></b></h4><input type="range" id="edZoom" min="0" max="100" step="1" aria-label="Timeline zoom"></div><div class="edsec"><h4>Preview range <b id="edvAppr"></b></h4><input type="range" id="edAppr" min="250" max="1500" step="50" aria-label="Preview range"></div></aside>
@@ -3964,6 +4127,7 @@ async function closeEditor(){
  if(P){await saveNow();halt();P=null}
  isOpen=false;ED.hidden=true;document.body.classList.remove('edOpen');closeModal();
 }
+window.__ssqeEd={async reopen(id){openEditor();try{const rec=(await dbAll()).find(r=>r.id===id);if(rec)await openProject(rec)}catch{}}};
 async function openProject(rec){
  $('edHome').hidden=true;$('edWork').hidden=false;$('edLoad').hidden=false;
  P={id:rec.id,name:rec.name||'Untitled',mapper:rec.mapper||'',diff:rec.diff||'N/A',points:(rec.points?.length?rec.points:[{t:0,bpm:120}]).map(p=>({t:p.t,bpm:p.bpm})),
@@ -4018,8 +4182,13 @@ async function addToGame(play){
  const g=window.__ssqe;if(!g)return toast('The game library is not available here.');
  await saveNow();halt();
  const f=new File([buildSSPM(P)],safeName(P.name)+'.sspm',{type:'application/octet-stream'});
+ if(play){ // test play: pick modifiers, then run the editor's map without adding it to All Maps; BACK returns here
+  const back=P.id;
+  try{await g.testPlay(f,{back,onStart:closeEditor})}catch(e){alert('Could not start the test play: '+(e?.message||'unknown error'))}
+  return;
+ }
  try{await g.importFiles([f])}catch{return toast('Could not add the map.')}
- if(play){await closeEditor();$('play').click()}else toast('Added to All Maps.');
+ toast('Added to All Maps.');
 }
 
 /* ---------- new project / import dialogs ---------- */
