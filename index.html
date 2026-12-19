@@ -999,6 +999,7 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
  #vbar #vClose{flex:none;min-width:44px;min-height:44px;margin:0!important}
  #vBack,#vNext,#vbar .vgrp:has(#vBack){display:none!important}
 }
+#vWho{display:none!important}
 #vtool{z-index:6!important;max-width:calc(100vw - 20px)}
 #vtool>b{touch-action:manipulation}
 #vtool:not(.open)>*:not(b){visibility:hidden}
@@ -2321,7 +2322,7 @@ function hud(t){
  $('vWho').style.visibility=S.hideBoard?'hidden':'';
  if(pl)L.forEach((it,i)=>it.draw(lx,pl.tops[i],pl.s));
  if(pr)R.forEach((it,i)=>it.draw(rx,pr.tops[i],pr.s));
- if(!G.viewer&&!G.replay&&!S.hideBoard)drawHudBoard(u,lx);
+ if(!S.hideBoard)drawHudBoard(u,lx);
  // Song information and progress are sized against the centered game layout.
  if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
  if(G.hint)tx('←/→ seek 5s  ·  Space pause',center,H*.975,11*u,'#ffffff80','center',700);
@@ -2334,27 +2335,43 @@ function hud(t){
 }
 // In-game leaderboard (left of the stats column): live run ranked against your saved runs on this map.
 function drawHudBoard(u,lx){
- const ub=Math.min(u,(lx-10)/345);if(ub<.45)return;
+ let ub=Math.min(u,(lx-10)/345),below=false,corner=false;
+ if(ub<.45){ // no room beside the playfield: try underneath it, shrinking to fit the screen height
+  below=true;ub=Math.min(.8,(W-20)/345);
+  const top0=H*.5+(1.7+BOUND*S.para/40+(S.spin?.6:0))*focal()/CD,fit=(H-top0-12)/(34+3*Math.max(46,30*S.fontSize+10));
+  if(fit<ub)ub=fit;
+  if(ub<.3){below=false;corner=true;ub=clamp(Math.min(.6,(W-20)/345,H*.3/(4*46)),.25,.6)} // still no room: pin to the bottom-left corner
+ }
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
-  G.boardOld=(savedPlays()[G.m.id]||[]).map(p=>({name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
-  G.boardName=name}
- const eligible=!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m);
- const live={name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
+  G.boardOld=(savedPlays()[G.m.id]||[]).map((p,i)=>({k:'o'+i,name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
+  G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
+ const eligible=!G.noFail&&!G.pauses&&isRanked(G.m)&&(G.replay?G.from==='results':!G.from);
+ const live={k:'live',name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
- let rows=all.slice(0,4).map((r,i)=>({...r,rank:i+1}));
- if(liveIdx>=4)rows[3]={...live,rank:liveIdx+1};
- const x0=lx-345*ub,pitch=46*ub,av=32*ub,tx0=x0+44*ub,fa=v=>String(+v.toFixed(2));
- ctx.save();ctx.globalAlpha=S.hudOpacity;
- rows.forEach((r,i)=>{
-  const y=H*.5+3*ub-(rows.length-1)*pitch/2+i*pitch;
-  rr(x0,y-22*ub,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
-  tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,y-22*ub+av*.7,av*.55,'#2a2a2a','center',900);
-  tx('#'+r.rank+' '+r.name,tx0,y,16*ub*S.fontSize,S.textColor,'left',900);
+ const nr=below?3:4;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
+ if(liveIdx>=nr)rows[nr-1]={...live,rank:liveIdx+1};
+ const fs=S.fontSize,av=30*ub*fs,pitch=Math.max(46,30*fs+10)*ub,x0=corner?10:below?W/2-172*ub:lx-345*ub,tx0=x0+av+12*ub*fs,fa=v=>String(+v.toFixed(2));
+ // pfp is exactly as tall as the two text lines and starts at the top of the name's capitals, so it lines up with the text
+ const n=rows.length,yOf=sl=>corner?H-24*ub-(n-1-sl)*pitch:below?H*.5+(1.7+BOUND*S.para/40+(S.spin?.6:0))*focal()/CD+34*ub+sl*pitch:H*.5+3*ub-(n-1)*pitch/2+sl*pitch;
+ // Slide animation: every entry keeps a smoothed slot position, so a row that gains or loses a place glides there.
+ // Rows pushed off the list slide down and fade out; rows entering from below fade in.
+ const nowMs=performance.now(),dt=G.boardT?Math.min(.1,Math.max(0,(nowMs-G.boardT)/1000)):0,k1=1-Math.exp(-dt*14),A=G.boardAnim||(G.boardAnim=new Map()),seen=new Set();
+ G.boardT=nowMs;
+ rows.forEach((r,i)=>{seen.add(r.k);let e=A.get(r.k);if(!e){e={s:G.boardInit?nr:i,a:G.boardInit?0:1};A.set(r.k,e)}e.t=i;e.row=r;e.on=true});
+ G.boardInit=true;
+ for(const[k,e]of A){if(!seen.has(k)){e.on=false;e.t=nr}e.s+=(e.t-e.s)*k1;e.a+=((e.on?1:0)-e.a)*k1;if(!e.on&&e.a<.03)A.delete(k)}
+ ctx.save();
+ for(const e of [...A.values()].sort((a,b)=>a.on-b.on||a.s-b.s)){
+  const r=e.row,y=yOf(e.s),ay=y-11.5*ub*fs,al=S.hudOpacity*clamp(e.a,0,1);
+  ctx.globalAlpha=al;
+  rr(x0,ay,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
+  tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,ay+av*.7,av*.55,'#2a2a2a','center',900);
+  tx('#'+r.rank+' '+r.name,tx0,y,16*ub*fs,S.textColor,'left',900);
   const d=r.rp+'rp  -  '+(r.acc===null?'--':fa(r.acc)+'%')+'  -  '+r.miss+' misses'+(r.live?'  -  '+r.combo+'x':'');
-  ctx.globalAlpha=S.hudOpacity*.85;tx(d,tx0,y+16*ub,12*ub*S.fontSize,S.textColor,'left',800);ctx.globalAlpha=S.hudOpacity;
- });
+  ctx.globalAlpha=al*.85;tx(d,tx0,y+16*ub*fs,12*ub*fs,S.textColor,'left',800);
+ }
  ctx.restore();
 }
 function comboRing(x,y,r){
