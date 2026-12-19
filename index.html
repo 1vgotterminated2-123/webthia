@@ -1656,8 +1656,13 @@ function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=rpE
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
 const RP_DECAY=.97;
 function rpBoard(){
- const ids=new Set([...DEMOS,...library].filter(isRanked).map(m=>m.id)),best=load('rhythiaRP4b');
- return Object.entries(best).filter(([id,v])=>ids.has(id)&&Number(v)>0).sort((a,b)=>b[1]-a[1])
+ const maps=[...DEMOS,...library].filter(isRanked),ids=new Set(maps.map(m=>m.id)),best=load('rhythiaRP4b');
+ // the same map can exist under several ids (re-imported, renamed file): identify it by title+mapper+difficulty and keep only its best play
+ // Two ids are the same map if title+mapper+difficulty match, OR title+mapper+note count+length match (difficulty text can differ between import routes).
+ const norm=x=>String(x??'').trim().toLowerCase(),ks=new Map(maps.map(m=>{const base=norm(m.name)+'|'+norm(m.mapper);return[m.id,[base+'|d:'+norm(m.diff),...(m.count>0?[base+'|n:'+m.count+'|l:'+Math.round(m.len||0)]:[])]]}));
+ const seen=new Set(),top=new Map();
+ for(const [id,v] of Object.entries(best).filter(([id,v])=>ids.has(id)&&Number(v)>0).sort((a,b)=>b[1]-a[1])){const k=ks.get(id);if(k.some(x=>seen.has(x)))continue;k.forEach(x=>seen.add(x));top.set(id,[id,Number(v)])}
+ return [...top.values()].sort((a,b)=>b[1]-a[1])
   .map(([id,rp],i)=>{const weight=Math.pow(RP_DECAY,i);return{id,rp:+rp,n:i+1,weight,weighted:rp*weight}});
 }
 function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.weighted,0))+' RP'}
@@ -1701,7 +1706,7 @@ async function playPreview(){
  P.on=true;P.at=ac.currentTime;P.from=P.pos;P.next=P.notes.findIndex(n=>n.t>=P.pos);$('pvBtn').textContent='❚❚';
  const tick=()=>{
   P.pos=P.from+(ac.currentTime-P.at)*1000*S.speed;
-  if(P.next>=0&&P.notes[P.next]?.t<=P.pos){if(S.hits)tone(1500,.04,.2);while(P.notes[P.next]?.t<=P.pos)P.next++}
+  if(P.next>=0&&P.notes[P.next]?.t<=P.pos){while(P.notes[P.next]?.t<=P.pos)P.next++}
   if(P.pos>=P.end){stopPreview();P.pos=P.end}else P.raf=requestAnimationFrame(tick);
   drawPreview();
  };tick();
