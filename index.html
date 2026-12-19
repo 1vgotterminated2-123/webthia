@@ -1545,15 +1545,29 @@ function dodgeStarBonus(notes,base){
  const ds=notes.filter(isDodgeNote);if(!ds.length)return 0;
  const sorted=[...ds].sort((a,b)=>a.t-b.t),span=Math.max(60000,(notes.at(-1)?.t||0)-(notes[0]?.t||0));
  const minutes=span/60000,density=ds.length/minutes;
- let pressured=0;
+ let pressured=0,spacePressure=0,edgePressure=0;
+ // Estimate the usable cursor area on the actual playfield. A dodge near an edge
+ // removes more of the already-limited safe area than one in the middle.
+ const B=1.36875,half=.25,steps=31,total=steps*steps;
+ for(const n of ds){
+  let safe=0,nearest=Infinity;
+  for(let iy=0;iy<steps;iy++)for(let ix=0;ix<steps;ix++){
+   const x=-B+2*B*ix/(steps-1),y=-B+2*B*iy/(steps-1);
+   const dx=Math.abs(x-(n.x-1)),dy=Math.abs(y-(n.y-1));
+   if(dx>half+.10||dy>half+.10){safe++;nearest=Math.min(nearest,Math.hypot(dx,dy));}
+  }
+  const free=safe/total;
+  spacePressure+=Math.max(0,.88-free)/.88;
+  edgePressure+=clamp((nearest-.35)/1.1,0,1);
+ }
+ spacePressure/=ds.length;edgePressure/=ds.length;
  for(let i=1;i<sorted.length;i++){
   const gap=sorted[i].t-sorted[i-1].t;
-  if(gap<900)pressured+=1;
-  else if(gap<1600)pressured+=.45;
+  if(gap<650)pressured+=1;
+  else if(gap<1300)pressured+=.45;
  }
  const pressureRate=pressured/minutes;
- // Smooth capped bonus: sparse dodge notes add a little, dense/rapid patterns add more.
- return Math.min(1.6,.16*Math.sqrt(density)+.28*Math.sqrt(pressureRate))*Math.max(.7,Math.min(1.25,.82+base*.055));
+ return Math.min(2.0,.14*Math.sqrt(density)+.25*Math.sqrt(pressureRate)+.48*spacePressure+.16*edgePressure)*Math.max(.7,Math.min(1.25,.82+base*.055));
 }
 function starsWithDodges(notes,base){return base+dodgeStarBonus(notes,base)}
 function rateAsync(notes){
@@ -2448,30 +2462,75 @@ function withTarget(cv,w,h,g,fn){
  const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
-function bot(notes){ // perfect auto-cursor: hit normal notes and deliberately avoid dodge notes
+function bot(notes){ // deterministic, window-aware auto cursor with planned dodge-safe holds
  const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,half=(S.hitbox||.5)/2;
- const src=[...notes].sort((a,b)=>a.t-b.t),way=[];
- const add=(t,x,y)=>{if(!way.length||t>way.at(-1).t)way.push({t,x,y});else if(t===way.at(-1).t)Object.assign(way.at(-1),{x,y})};
- let px=0,py=0;
- for(const q of src){
-  if(!isDodgeNote(q)){add(q.t,q.x-1,q.y-1);px=q.x-1;py=q.y-1;continue}
-  // Move to the safest grid corner before the dodge window, then remain there until it has passed.
-  const corners=[[-1,-1],[-1,1],[1,-1],[1,1]];
-  const safe=corners.filter(([x,y])=>Math.max(Math.abs(x-(q.x-1)),Math.abs(y-(q.y-1)))>half+.18)
-   .sort((a,b)=>Math.hypot(b[0]-px,b[1]-py)-Math.hypot(a[0]-px,a[1]-py))[0]||corners.sort((a,b)=>Math.hypot(b[0]-(q.x-1),b[1]-(q.y-1))-Math.hypot(a[0]-(q.x-1),a[1]-(q.y-1)))[0];
-  add(q.t-early-140,safe[0],safe[1]);add(q.t+win+40,safe[0],safe[1]);px=safe[0];py=safe[1];
+ const src=[...notes].sort((a,b)=>a.t-b.t),B=1.36875,margin=half+.16;
+ if(!src.length)return new Float64Array(0);
+ // Merge overlapping dodge windows into one avoidance interval. The cursor must be
+ // outside every square for the entire interval, not merely at the dodge timestamp.
+ const clusters=[];
+ for(const n of src){if(!isDodgeNote(n))continue;const start=n.t-early,end=n.t+win,prev=clusters.at(-1);
+  if(prev&&start<=prev.end+1){prev.end=Math.max(prev.end,end);prev.notes.push(n)}else clusters.push({start,end,notes:[n]});
  }
+ const way=[],add=(t,x,y)=>way.push({t,x,y});let px=0,py=0;
+ const safePoint=(cluster,from)=>{
+  let best=null,bestCost=Infinity;
+  // Search densely enough to find safe pockets even when several dodge squares overlap.
+  for(let iy=0;iy<=40;iy++)for(let ix=0;ix<=40;ix++){
+   const x=-B+2*B*ix/40,y=-B+2*B*iy/40;let clearance=Infinity,ok=true;
+   for(const n of cluster.notes){const dx=Math.abs(x-(n.x-1)),dy=Math.abs(y-(n.y-1));
+    const c=Math.max(dx,dy)-margin;if(c<=0){ok=false;break}clearance=Math.min(clearance,c);
+   }
+   if(!ok)continue;
+   const dist=Math.hypot(x-from[0],y-from[1]);
+   // Prefer a reachable point, but favor extra clearance when distances are similar.
+   const cost=dist+Math.max(0,.32-clearance)*1.8;
+   if(cost<bestCost){bestCost=cost;best=[x,y]}
+  }
+  if(best)return best;
+  // No common safe pocket: choose the point maximizing minimum distance from all hazards.
+  let far=[0,0],score=-Infinity;
+  for(let iy=0;iy<=40;iy++)for(let ix=0;ix<=40;ix++){
+   const x=-B+2*B*ix/40,y=-B+2*B*iy/40;
+   const c=Math.min(...cluster.notes.map(n=>Math.max(Math.abs(x-(n.x-1)),Math.abs(y-(n.y-1)))));
+   const v=c-Math.hypot(x-from[0],y-from[1])*.025;if(v>score){score=v;far=[x,y]}
+  }
+  return far;
+ };
+ // Plan each cluster in chronological order. Notes that would pull the cursor back
+ // through an avoidance interval (including notes during the approach) are skipped.
+ let cursor=[0,0],lastT=-700*speed;
+ for(const cl of clusters){
+  const approach=cl.start-1000*speed;
+  for(const n of src){if(isDodgeNote(n)||n.t<lastT||n.t>=approach)continue;
+   const inside=clusters.some(c=>n.t>=c.start-320*speed&&n.t<=c.end+1);
+   if(inside)continue;cursor=[n.x-1,n.y-1];add(n.t,cursor[0],cursor[1]);lastT=n.t;
+  }
+  const safe=safePoint(cl,cursor),dist=Math.hypot(safe[0]-cursor[0],safe[1]-cursor[1]);
+  const travel=Math.max(280*speed,dist/(.006/Math.max(.65,speed))); 
+  const moveAt=cl.start-travel;
+  // Keep the previous location until the planned departure, then arrive before the
+  // first active frame. This avoids reacting at the dodge timestamp itself.
+  add(moveAt,cursor[0],cursor[1]);add(cl.start,safe[0],safe[1]);add(cl.end+2,safe[0],safe[1]);
+  cursor=safe;lastT=cl.end+2;
+ }
+ // Normal notes after the final dodge cluster remain ordinary targets.
+ for(const n of src){if(isDodgeNote(n)||n.t<lastT)continue;const blocked=clusters.some(c=>n.t>=c.start-1&&n.t<=c.end+1);if(blocked)continue;add(n.t,n.x-1,n.y-1);cursor=[n.x-1,n.y-1];lastT=n.t}
  if(!way.length)return new Float64Array(0);
- const ease=u=>u*u*(3-2*u),r=[];
- const put=(t,x,y)=>r.push(t,x,y);
- for(let k=700;k>0;k-=12){const u=ease(1-k/700);put(way[0].t-k,way[0].x*u,way[0].y*u)}
- put(way[0].t,way[0].x,way[0].y);
- for(let i=0;i<way.length-1;i++){const a=way[i],b=way[i+1],d=b.t-a.t;if(d<=0)continue;
-  for(let k=12;k<d-6;k+=12){const u=ease(k/d);put(a.t+k,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u)}put(b.t,b.x,b.y);
+ way.sort((a,b)=>a.t-b.t);const ordered=[];
+ for(const p of way){if(ordered.length&&p.t<=ordered.at(-1).t)ordered[ordered.length-1]=p;else ordered.push(p)}
+ // Sample the planned trajectory at a fixed cadence. Linear interpolation keeps
+ // timing deterministic and prevents frame-rate-dependent dodge reactions.
+ const rec=[],step=Math.max(4,6*speed),ease=u=>u*u*(3-2*u);
+ const put=(t,x,y)=>rec.push(t,x,y);
+ put(ordered[0].t-700*speed,0,0);
+ for(let i=0;i<ordered.length;i++){
+  const a=ordered[i],b=ordered[i+1];put(a.t,a.x,a.y);
+  if(!b)continue;const d=b.t-a.t;if(d<=0)continue;
+  for(let t=step;t<d;t+=step){const u=ease(t/d);put(a.t+t,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u)}
  }
- return Float64Array.from(r);
+ return Float64Array.from(rec);
 }
-
 // Auto that moves like a hand: it rounds corners, carries momentum, swings round on back-and-forth jumps instead of
 // stopping dead, and sometimes spins while waiting. Every note keeps one exact sample inside its hitbox and window (full combo).
 function humanBot(notes,{half,win,speed}){
@@ -2544,7 +2603,7 @@ function humanBot(notes,{half,win,speed}){
  }
  return rec;
 }
-const autoRec=(notes,o)=>notes.some(q=>q.dodge||q.d)?bot(notes):(V.human?humanBot(notes,o):bot(notes));
+const autoRec=(notes,o)=>notes.some(isDodgeNote)?bot(notes):(V.human?humanBot(notes,o):bot(notes));
 
 /* ---------- rendering (real perspective; 1 unit = 1 grid cell) ---------- */
 function project(x,y,z){
