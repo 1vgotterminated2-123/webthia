@@ -1004,6 +1004,8 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 #vtool>b{touch-action:manipulation}
 #vtool:not(.open)>*:not(b){visibility:hidden}
 #vtool.open{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))!important}
+/* mouse users: hovering opens the toolbox with its contents visible; touch still uses tap-to-open */
+@media(hover:hover){#vtool:hover>*:not(b){visibility:visible}#vtool:hover{height:auto!important;opacity:1!important;max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))!important;overflow:auto!important}}
 #vWho{top:max(10px,env(safe-area-inset-top))!important}
 #vtool{top:max(10px,env(safe-area-inset-top))!important}
 </style>
@@ -2816,7 +2818,8 @@ for(const[id,k]of[['vHit','hit'],['vPath','path'],['vHud','hud']])$(id).onclick=
 $('vRate').onclick=()=>setRate(1);$('vBack').onclick=()=>nudge(-10);$('vNext').onclick=()=>nudge(10);
 $('vbar').addEventListener('click',e=>e.target.closest('button')?.blur()); // keep Space for play/pause
 {const vt=$('vtool'),hd=vt.querySelector('b');hd.setAttribute('role','button');hd.setAttribute('aria-expanded','false');
- hd.onclick=()=>{const o=!vt.classList.contains('open');vt.classList.toggle('open',o);hd.setAttribute('aria-expanded',o);if(!o)vt.querySelectorAll(':focus').forEach(x=>x.blur())}}
+ hd.onclick=()=>{const o=!vt.classList.contains('open');vt.classList.toggle('open',o);hd.setAttribute('aria-expanded',o);if(!o)vt.querySelectorAll(':focus').forEach(x=>x.blur())};
+ vt.addEventListener('mouseleave',()=>{if(!vt.classList.contains('open'))vt.querySelectorAll(':focus').forEach(x=>x.blur())})} // after a click, leaving with the mouse closes it again (and frees Space for play/pause)
 $('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.rhs$/i.test(f.name))importRhs(f).catch(err=>$('sMsg').textContent='Could not import: '+err.message);else importSettings(await f.text())};
 $('sExp').onclick=()=>{const{speed,noFail,cursorImg,bgImgs,cursorComboImg,cursorHitImg,cursorMissImg,...o}=S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='rhythia-settings.json';a.click()};
 $('bClr').onclick=()=>{S.bgImgs=[];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image removed.'};
