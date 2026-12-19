@@ -2903,7 +2903,10 @@ function renderLocalPlays(){
  const plays=(savedPlays()[selected.id]||[]).filter(p=>!(Number(p.from)>0)&&(localPlaySort==='accuracy'||!p.failed)); // never practice runs; failed runs only show in accuracy sort
  const legacy=(load('rhythiaScores')[selected.id]||[]).slice().map(x=>({...x,mapId:selected.id,mapName:selected.name,mapper:selected.mapper,diff:selected.diff,tier:selected.tier,legacy:true}));
  // Merge both sources instead of hiding legacy leaderboard entries whenever replay history exists.
- const entries=[...plays,...legacy].filter((p,i,a)=>a.findIndex(q=>String(q.date||'')===String(p.date||'')&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0))===i);
+ const allPlays=(savedPlays()[selected.id]||[]).filter(p=>!(Number(p.from)>0));
+ // A legacy (rhythiaScores) entry has no date, so it never matched the saved play it was copied from -> duplicate row without replay. Drop legacy rows that match a saved play by score + accuracy.
+ const legacyOnly=legacy.filter(l=>!allPlays.some(p=>Number(p.score||0)===Number(l.score||0)&&Math.abs(Number(p.acc||0)-Number(l.acc||0))<0.005));
+ const entries=[...plays,...legacyOnly].filter((p,i,a)=>a.findIndex(q=>String(q.date||'')===String(p.date||'')&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0))===i);
  const sort=document.createElement('div');sort.className='lpsort';
  const label=document.createElement('span');label.textContent=entries.length?'Local scores':'No local scores yet';
  const toggle=document.createElement('button');toggle.textContent='Sort: '+(localPlaySort==='rp'?'RP ↓':'Accuracy ↓');
