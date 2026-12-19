@@ -2288,13 +2288,13 @@ function hud(t){
  // Column items. h = height in units of the column scale, hw(s) = half width at scale s, draw(x,top,s) paints with its top edge at `top`.
  const cell=(label,val)=>({h:27+15*fs,hw:s=>Math.max(mw(label,14*s),mw(val,16*s*fs))/2,draw:(x,top,s)=>{ctx.globalAlpha=S.hudOpacity;tx(label,x,top+10*s,14*s,S.textColor,'center',800);tx(val,x,top+(24+11*fs)*s,16*s*fs,S.textColor,'center',800);ctx.globalAlpha=1}});
  const ringItem={h:66,hw:s=>33*s,draw:(x,top,s)=>comboRing(x,top+33*s,30*s)};
- const gradeItem={h:33,hw:s=>mw(grade,38*s,900)/2+3*s,draw:(x,top,s)=>{ctx.lineJoin='round';ctx.lineWidth=5*s;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*s}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,x,top+30*s);tx(grade,x,top+30*s,38*s,GRADE_COL[grade],'center',900)}};
+ const gradeItem={h:33,hw:s=>mw(grade,38*s,900)/2+3*s,draw:(x,top,s)=>{if(!judged)return;ctx.lineJoin='round';ctx.lineWidth=5*s;ctx.strokeStyle='#1a0f2e';ctx.font=`900 ${38*s}px Nunito,system-ui`;ctx.textAlign='center';ctx.strokeText(grade,x,top+30*s);tx(grade,x,top+30*s,38*s,GRADE_COL[grade],'center',900)}};
  // Only what is switched on takes part in the layout, so the column re-spaces itself instead of leaving gaps.
  const L=[],R=[];
  if(S.showPauses)L.push(cell('PAUSES',G.pauses+''));
  if(S.ring)L.push(ringItem);
  if(S.showGrade)L.push(gradeItem);
- if(S.showAcc)L.push(cell('ACCURACY',(acc===100?'100':acc.toFixed(2))+'%'));
+ if(S.showAcc)L.push(cell('ACCURACY',!judged?'--':(acc===100?'100':acc.toFixed(2))+'%'));
  if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
  if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+''));
  if(S.showMisses)R.push(cell('MISSES',G.miss+''));
@@ -2340,17 +2340,18 @@ function drawHudBoard(u,lx){
   below=true;ub=Math.min(.8,(W-20)/345);
   const top0=H*.5+(1.7+BOUND*S.para/40+(S.spin?.6:0))*focal()/CD,fit=(H-top0-12)/(34+3*Math.max(46,30*S.fontSize+10));
   if(fit<ub)ub=fit;
-  if(ub<.3){below=false;corner=true;ub=clamp(Math.min(.6,(W-20)/345,H*.3/(4*46)),.25,.6)} // still no room: pin to the bottom-left corner
+  if(ub<.3){below=false;corner=true;ub=clamp(Math.min(.6,(W-20)/345,H*.4/(7*46)),.25,.6)} // still no room: pin to the bottom-left corner
  }
+ if(!below&&!corner)ub=Math.min(ub,H*.9/(6*Math.max(46,30*S.fontSize+10))); // six rows must fit the screen height
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
   G.boardOld=(savedPlays()[G.m.id]||[]).map((p,i)=>({k:'o'+i,name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
   G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
  const eligible=!G.noFail&&!G.pauses&&isRanked(G.m)&&(G.replay?G.from==='results':!G.from);
- const live={k:'live',name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
+ const live={k:'live',none:!judged,name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
- const nr=below?3:4;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
+ const nr=below?3:6;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
  if(liveIdx>=nr)rows[nr-1]={...live,rank:liveIdx+1};
  const fs=S.fontSize,av=30*ub*fs,pitch=Math.max(46,30*fs+10)*ub,x0=corner?10:below?W/2-172*ub:lx-345*ub,tx0=x0+av+12*ub*fs,fa=v=>String(+v.toFixed(2));
  // pfp is exactly as tall as the two text lines and starts at the top of the name's capitals, so it lines up with the text
@@ -2369,7 +2370,7 @@ function drawHudBoard(u,lx){
   rr(x0,ay,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
   tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,ay+av*.7,av*.55,'#2a2a2a','center',900);
   tx('#'+r.rank+' '+r.name,tx0,y,16*ub*fs,S.textColor,'left',900);
-  const d=r.rp+'rp  -  '+(r.acc===null?'--':fa(r.acc)+'%')+'  -  '+r.miss+' misses'+(r.live?'  -  '+r.combo+'x':'');
+  const d=r.rp+'rp  -  '+(r.acc===null||r.none?'--':fa(r.acc)+'%')+'  -  '+r.miss+' misses'+(r.live?'  -  '+r.combo+'x':'');
   ctx.globalAlpha=al*.85;tx(d,tx0,y+16*ub*fs,12*ub*fs,S.textColor,'left',800);
  }
  ctx.restore();
