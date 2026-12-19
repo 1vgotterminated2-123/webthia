@@ -1069,7 +1069,7 @@ html body #list.rows{padding:0 0 20px!important}
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.whm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -1090,7 +1090,7 @@ html body #list.rows{padding:0 0 20px!important}
 </section>
 <section id="browser">
  <div id="list"></div>
- <p id="msg" role="status">Drop .sspm, .rhm or audio files anywhere, or paste a rhythia.com map link.</p>
+ <p id="msg" role="status">Drop .sspm, .rhm, .whm or audio files anywhere, or paste a rhythia.com map link.</p>
  <small>Move the cursor into each note’s cell as it reaches the grid. Space or Esc pauses, ` restarts, F is fullscreen.</small>
 </section>
 </main>
@@ -1231,7 +1231,7 @@ const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['win
 const S=Object.fromEntries(DEFS.map(d=>[d[0],d[2]])),LIM={cursor:[.2,3],ar:[1,200],ad:[1,100],window:[10,200],early:[0,100],hitbox:[.5,2],note:[.2,1.2],fade:[0,100],para:[0,20],fov:[40,110],sens:[.1,5],speed:[.1,4],offset:[-500,500],volume:[0,1],res:[.25,1],noteOpacity:[0,1],cursorOpacity:[0,1],trailTime:[.01,1],trailOpacity:[0,1],borderOpacity:[0,1],comboOpacity:[0,1]};
 LIM.comboSize=[10, 400];LIM.comboY=[0, 100];LIM.fontSize=[0.5, 2];LIM.hudOpacity=[0, 1];LIM.cursorRot=[-360, 360];LIM.healthAlpha=[0, 1];LIM.barAlpha=[0, 1];LIM.gridOpacity=[0, 1];LIM.gridWidth=[1, 20];S.speed=1;Object.assign(S,load('rhythiaSettings'));
 const IN={};
-const NEW=[['rpMode','RP calculation','web'],['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
+const NEW=[['rpMode','RP calculation','web'],['dodgeShape','Dodge note mesh','Rounded X'],['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
 ['hitEffect','Hit effect (none, splash, break)','none','HitEffect'],['hitColor','Hit effect color','#ffffff'],['splashRadius','Splash radius',1,'SplashEffectRadius'],['splashWidth','Splash thickness',.1,'SplashEffectThickness'],['splashAlpha','Splash opacity',1,'SplashEffectOpacity'],
 ['breakSpeed','Break speed',1,'BreakEffectSpeed'],['breakAlpha','Break opacity',1,'BreakEffectStartOpacity'],['breakFall','Break fall speed',1,'BreakEffectFallSpeed'],['breakCount','Break pieces',2,'BreakEffectPieceCount'],['breakRandom','Break randomness',0,'BreakEffectRandomization'],['breakPush','Break pushback',0,'BreakEffectPushbackAmount'],
 ['accentColor','Background accent color','#1effff'],['accentHit','Accent follows hit note',false,'BackgroundAccentFromHitNote'],
@@ -1251,7 +1251,7 @@ for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1
 Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
- const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct'],rpMode:[['web','Webthia (current)'],['rhythia','Rhythia (strict)']]};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(Array.isArray(g)?new Option(g[1],g[0]):new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
+ const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct'],rpMode:[['web','Webthia (current)'],['rhythia','Rhythia (strict)']],dodgeShape:[['Rounded X','Squircle + X (default)'],['Square X','Square + X'],['Cube X','Cube + X'],['Plane X','Plane + X'],['Custom','Custom image']]};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(Array.isArray(g)?new Option(g[1],g[0]):new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
  i.type==='checkbox'?i.checked=S[k]:i.value=S[k];
  i.onchange=()=>{S[k]=i.type==='checkbox'?i.checked:i.type==='number'?clamp(i.value===''?def:+i.value,...LIM[k]):i.value;if(i.type!=='checkbox')i.value=S[k];save('rhythiaSettings',S);if(k==='res')resize();if(k==='rpMode')recalcRP()};
  IN[k]=i;row.append(i);$('settings').append(row);
@@ -1490,7 +1490,7 @@ async function parseRHM(buf){
  if(!mf)throw Error('no map data inside');
  let d;try{d=JSON.parse((await mf.blob.text()).replace(/^\uFEFF/,''))}catch{throw Error('map data is not valid JSON')}
  const raw=d.Notes??d.notes;if(!Array.isArray(raw))throw Error('map has no notes');
- const notes=[];for(const n of raw){const q={t:+(n.Time??n.time??n.t),x:+(n.X??n.x),y:+(n.Y??n.y)};if(Number.isFinite(q.t)&&Number.isFinite(q.x)&&Number.isFinite(q.y))notes.push(q)} // one-pass conversion; drop corrupt notes without a temporary mapped array
+ const notes=[];for(const n of raw){const q={t:+(n.Time??n.time??n.t),x:+(n.X??n.x),y:+(n.Y??n.y)};if(n.Dodge)q.dodge=1;if(Number.isFinite(q.t)&&Number.isFinite(q.x)&&Number.isFinite(q.y))notes.push(q)} // one-pass conversion; drop corrupt notes without a temporary mapped array
  if(!notes.length)throw Error('map has no notes');
  notes.sort((a,b)=>a.t-b.t);
  const isAudio=f=>/\.(mp3|ogg|oga|opus|wav|flac|m4a|aac)$/i.test(f.name),isImage=f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name);
@@ -1501,7 +1501,8 @@ async function parseRHM(buf){
  const DIFF=['N/A','Easy','Medium','Hard','Logic','Tasukete'],mappers=Array.isArray(d.Mappers)?d.Mappers.join(', '):d.Mappers||'';
  const m={notes,audio:audio?audio.blob:null,cover:coverBlob,name:d.SongName||d.Title||'',mapper:mappers,
   diff:(+d.Difficulty>0&&DIFF[+d.Difficulty])||(d.CustomDifficultyName?String(d.CustomDifficultyName):'N/A'),
-  key:'rhm:'+[d.OnlineId??d.LegacyId??'',d.AudioFileName||'',d.Difficulty??'',notes.length,notes.at(-1).t].join(':')};
+  key:d.Format==='whm'&&d.Id?'whm:'+d.Id:'rhm:'+[d.OnlineId??d.LegacyId??'',d.AudioFileName||'',d.Difficulty??'',notes.length,notes.at(-1).t].join(':')};
+ if(d.Format==='whm')m.format='whm'; // Webthia project: may hold dodge notes
  if(!audio)m.warn='no audio found inside the file';
  return m;
 }
@@ -1540,18 +1541,18 @@ self.onmessage=e=>{const{id,buffer}=e.data;try{const a=new Float64Array(buffer),
 function rateAsync(notes){
  const cached=rateCache.get(notes);if(cached!==undefined)return Promise.resolve(cached);
  const pending=rateJobs.get(notes);if(pending)return pending;
- const worker=getStarWorker();let job;
+ const worker=getStarWorker();let job;const src=notes.some(q=>q.dodge)?notes.filter(q=>!q.dodge):notes;
  if(worker){
   job=new Promise((resolve,reject)=>{
-   const id=++starWorkerId,a=new Float64Array(notes.length*3);
-   for(let i=0,j=0;i<notes.length;i++){const n=notes[i];a[j++]=n.t;a[j++]=n.x;a[j++]=n.y}
+   const id=++starWorkerId,a=new Float64Array(src.length*3);
+   for(let i=0,j=0;i<src.length;i++){const n=src[i];a[j++]=n.t;a[j++]=n.x;a[j++]=n.y}
    starWaiters.set(id,{resolve,reject});try{worker.postMessage({id,buffer:a.buffer},[a.buffer])}catch(e){starWaiters.delete(id);reject(e)}
-  }).catch(()=>window.osuStars(notes,1));
- }else job=new Promise((resolve,reject)=>setTimeout(()=>{try{resolve(window.osuStars(notes,1))}catch(e){reject(e)}},0));
+  }).catch(()=>window.osuStars(src,1));
+ }else job=new Promise((resolve,reject)=>setTimeout(()=>{try{resolve(window.osuStars(src,1))}catch(e){reject(e)}},0));
  job=job.then(v=>{rateCache.set(notes,v);return v}).finally(()=>rateJobs.delete(notes));rateJobs.set(notes,job);return job;
 }
 // Synchronous path retained for tiny built-in previews and legacy result records only.
-function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=window.osuStars(notes,1));return base*speed}
+function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=window.osuStars(notes.some(q=>q.dodge)?notes.filter(q=>!q.dodge):notes,1));return base*speed}
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
 const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
 // health per difficulty. base = damage of an isolated miss, grow = how much each consecutive miss compounds it (capped at cap),
@@ -1871,7 +1872,7 @@ async function importFiles(files,opts={}){
   if(/\.whr$/i.test(f.name)){importReplay(await f.text());continue}
   if(/\.(json|txt|cfg|ini)$/i.test(f.name)){importSettings(await f.text());continue}
   let rec;
-  if(/\.(sspm|rhm)$/i.test(f.name)){
+  if(/\.(sspm|rhm|whm)$/i.test(f.name)){
    const m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);if(m.warn)warn.push(f.name+': '+m.warn);
    rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId};
   }else{
@@ -2271,11 +2272,18 @@ function sweep(a,b,from,to,cx,cy,h){
  if(!dy){if(Math.abs(sy-cy)>h)return null}else{let u=(cy-h-sy)/dy,v=(cy+h-sy)/dy;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v)}
  return lo<=hi?lo:null;
 }
+function dodgeMiss(g){g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);const hp=hpOf(g.hp);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap)}
+function dodgeHit(g){g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST))}
 function judgeAt(g,t,x,y){
  const win=g.win*g.speed,early=(g.early||0)*g.speed,p=g.last||{t,x,y};t=Math.max(t,p.t);const q=g.last={t,x,y};let hit=0;
  for(let i=g.head;i<g.notes.length&&g.notes[i].t-early<=t;i++){
   const n=g.notes[i];if(n.done)continue;
   const u=sweep(p,q,n.t-early,n.t+win,n.x-1,n.y-1,g.half);
+  if(n.dodge){ // dodge note: touching it is a miss, leaving it alone until it passes is a hit
+   if(u!==null){n.done=2;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;dodgeMiss(g)}
+   else if(t>n.t+win){n.done=1;n.hx=n.x-1;n.hy=n.y-1;g.lastHitNote=null;dodgeHit(g)} // no hit sound or hit effect
+   continue;
+  }
   if(u!==null){
    n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.lastHitNote=n;g.lastHitIndex=i;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
@@ -2297,7 +2305,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:n.dodge,done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpOf(g.hp).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
@@ -2422,7 +2430,8 @@ function withTarget(cv,w,h,g,fn){
  const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
-function bot(n){ // perfect auto-cursor: eases from note to note, exactly on each note at its time
+function bot(n){ // perfect auto-cursor: eases from note to note, exactly on each note at its time (dodge notes are skipped)
+ n=n.some(q=>q.dodge)?n.filter(q=>!q.dodge):n;
  const ease=u=>u*u*(3-2*u);let samples=n.length;
  if(n.length)samples+=59;
  for(let i=0;i<n.length-1;i++){const d=n[i+1].t-n[i].t;samples+=Math.max(0,Math.ceil((d-18)/12))}
@@ -2567,11 +2576,23 @@ function drawHudMods(u){
 const NOTE_SQUARE_OFFSETS=[[-1,-1],[1,-1],[1,1],[-1,1]];
 const NOTE_SQUIRCLE_OFFSETS=(()=>{const r=.45,p=[];for(const[sx,sy,q]of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=5;i++){const a=(q+i/5)*Math.PI/2;p.push([sx*(1-r)+Math.cos(a)*r,sy*(1-r)+Math.sin(a)*r])}return p})();
 function notePath(x,y,h,z,points){ctx.beginPath();for(let i=0;i<points.length;i++){const o=points[i],p=project(x+o[0]*h,y+o[1]*h,z);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}ctx.closePath()}
-function drawNote(x,y,h,z){
- const shape=S.noteShape||'Rounded',c=ctx.strokeStyle,center=project(x,y,z);
+// Dodge notes: any preset mesh with an X in the middle (default: squircle + X), or a custom image.
+let dodgeImgEl=null,dodgeImgSrc='';
+function drawDodgeImg(x,y,h,z){
+ if(S.dodgeShape!=='Custom'||!S.dodgeImg)return false;
+ if(dodgeImgSrc!==S.dodgeImg){dodgeImgSrc=S.dodgeImg;dodgeImgEl=Object.assign(new Image(),{src:S.dodgeImg})}
+ if(!dodgeImgEl.complete||!dodgeImgEl.naturalWidth)return false;
+ const a=project(x-h,y-h,z),b=project(x+h,y+h,z);ctx.drawImage(dodgeImgEl,a[0],a[1],b[0]-a[0],b[1]-a[1]);return true;
+}
+function drawNote(x,y,h,z,dodge){
+ let shape=S.noteShape||'Rounded';
+ if(dodge){const base=String(S.dodgeShape||'Rounded X').replace(/ X$/,'');shape=SHAPES.includes(base)?base:'Rounded';if(drawDodgeImg(x,y,h,z))return}
+ const c=ctx.strokeStyle,center=project(x,y,z);
  ctx.lineWidth=Math.max(1,center[2]*h*.22);
  if(shape==='Cube'){notePath(x,y,h,z+h,NOTE_SQUARE_OFFSETS);ctx.stroke();for(const o of NOTE_SQUARE_OFFSETS){const m=project(x+o[0]*h,y+o[1]*h,z),n=project(x+o[0]*h,y+o[1]*h,z+h);ctx.beginPath();ctx.moveTo(m[0],m[1]);ctx.lineTo(n[0],n[1]);ctx.stroke()}}
- notePath(x,y,h,z,shape==='Rounded'?NOTE_SQUIRCLE_OFFSETS:NOTE_SQUARE_OFFSETS);shape==='Plane'?ctx.fill():ctx.stroke();ctx.strokeStyle=c;
+ notePath(x,y,h,z,shape==='Rounded'?NOTE_SQUIRCLE_OFFSETS:NOTE_SQUARE_OFFSETS);shape==='Plane'?ctx.fill():ctx.stroke();
+ if(dodge){const k=.5;ctx.strokeStyle=shape==='Plane'?'#000000b8':c;ctx.lineWidth=Math.max(1,center[2]*h*.28);ctx.beginPath();for(const[a,b,d,e]of[[-k,-k,k,k],[-k,k,k,-k]]){const m=project(x+a*h,y+b*h,z),q=project(x+d*h,y+e*h,z);ctx.moveTo(m[0],m[1]);ctx.lineTo(q[0],q[1])}ctx.stroke()}
+ ctx.strokeStyle=c;
 }
 function text(s,x,y,size,color='#f5f1f6'){const p=project(x,y,0);ctx.fillStyle=color;ctx.font=`${size*p[2]}px Nunito,system-ui`;ctx.textAlign='center';ctx.fillText(s,p[0],p[1])}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -2817,7 +2838,7 @@ function draw(t){
   a=Math.pow(a*S.noteOpacity,1/1.7); // lift to match linear-light blending
   let ox=0,oy=0;
   if(drawMods.chaos&&z>0){const d=Math.sin(i*1.7+n.x*3+n.y*5+t/(G.speed*650))*Math.PI*2,r=(z/S.ad)**2;ox=Math.cos(d)*r;oy=Math.sin(d)*r}
-  ctx.globalAlpha=a;ctx.strokeStyle=ctx.fillStyle=colors[i%colorCount];drawNote(n.x-1+ox,n.y-1+oy,noteHalf,z);ctx.globalAlpha=1;
+  ctx.globalAlpha=a;ctx.strokeStyle=ctx.fillStyle=colors[i%colorCount];drawNote(n.x-1+ox,n.y-1+oy,noteHalf,z,n.dodge);ctx.globalAlpha=1;
  }
  overlays(t);if(!G.opt||G.opt.hud)hud(t);
  // cursor
@@ -3127,7 +3148,7 @@ function closeProfile(){$('profileModal').classList.remove('open');$('profileMod
 
 function finish(failed,endAt){setPB(false);
  G.over=true;try{source?.stop()}catch{}
- LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y})=>({t,x,y})),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,pl:G.pl,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
+ LAST={mods:G.mods,start:G.from?G.from-1500*G.speed:undefined,breaks:G.breaks,m:G.m,notes:G.notes.map(({t,x,y,dodge})=>dodge?{t,x,y,dodge:1}:{t,x,y}),rec:G.rec,speed:G.speed,win:G.win,early:G.early,half:G.half,off:G.off,end:G.end,endT:failed?Math.min(G.end,(G.rec.at(-3)||0)+600):G.end,noFail:G.noFail,pauses:G.pauses,buffer:G.buffer,pl:G.pl,stars:G.stars,hp:G.hp,tier:G.tier};document.exitPointerLock?.();
  const hasHits=G.hits>0;
  const acc=G.hits+G.miss>0?G.hits/(G.hits+G.miss)*100:null;
  const accForRP=acc??0;
@@ -3528,7 +3549,7 @@ setSpeed(S.speed);
 initDB();initPlays();
 
 /* ---------- organised settings, Rhythia style ---------- */
-{const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
+{const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
 const el=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e};
 const top=el('div','stop'),head=el('div','shead','<div><b>Settings</b><small>Game Settings and Customizations</small></div><button aria-label="Close settings">✕</button>'),search=el('input','ssearch'),tabs=el('div','stabs'),acts=el('div','sacts'),none=el('p','snone','No settings match that search.');
 head.lastChild.onclick=()=>$('close').click();search.type='search';search.placeholder='Search settings';search.setAttribute('aria-label','Search settings');
@@ -3537,6 +3558,7 @@ for(const[k,l,def]of DEFS){const i=IN[k],row=i?.parentElement;if(!row)continue;r
  const undo=el('button','undo','↺');undo.title='Reset '+l;undo.onclick=e=>{e.preventDefault();i.type==='checkbox'?i.checked=def:i.value=def;i.onchange()};row.append(undo);
  if(i.type==='number'){const r=document.createElement('input'),[a,b]=LIM[k];r.type='range';r.min=a;r.max=b;r.step=(b-a)/400;r.value=S[k];r.dataset.k=k;r.setAttribute('aria-label',l);r.oninput=()=>{i.value=+(+r.value).toFixed(3);i.onchange()};row.append(r,el('small','lim','<span>'+a+'</span><span>'+b+'</span>'))}}
 const load2=el('label','card2','Load note color set (.txt)<input type="file" accept=".txt">');load2.lastChild.onchange=async e=>{const c=parseColors(await e.target.files[0].text());if(c.length){S.colors=c.join(',');save('rhythiaSettings',S);syncUI()}else say('No colors found in that file.')};secs[0].append(load2);
+const dImg=el('label','card2','Dodge note custom image<input type="file" accept="image/*">');dImg.lastChild.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const bmp=await createImageBitmap(f),k=Math.min(1,256/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);S.dodgeImg=c.toDataURL('image/png');S.dodgeShape='Custom';save('rhythiaSettings',S);syncUI();say('Dodge note image set.')}catch{say('Could not read that image.')}e.target.value=''};secs[0].append(dImg);
 const picks=[['Note skin','noteShape',SHAPES.map(n=>[n,n]),'Rounded'],['Color set','colors',Object.entries(COLORSETS),'']].map(([label,key,opts,def])=>{const row=el('label','card2',label),sel=document.createElement('select');sel.add(new Option('Custom',''));for(const[n,v]of opts)sel.add(new Option(n,v));sel.onchange=()=>{if(!sel.value)return;S[key]=sel.value;save('rhythiaSettings',S);syncUI();drawPreview()};row.append(sel);secs[0].prepend(row);const strip=key==='colors'?row.appendChild(el('div','cstrip')):null;return()=>{sel.value=S[key]||def;if(sel.selectedIndex<0)sel.value='';if(strip){const c=String(S.colors).split(',');strip.style.background='linear-gradient(90deg,'+c.map((v,i)=>v+' '+i*100/c.length+'% '+(i+1)*100/c.length+'%')+')'}}});
 window.syncSets=()=>picks.forEach(f=>f());syncSets();
 const old=[...box.children].filter(e=>e.tagName!=='H2');
@@ -3849,7 +3871,7 @@ document.body.insertAdjacentHTML('beforeend',`
    <span class="edgrow"></span>
    <button id="edImport">Import map</button>
    <button id="edNew" class="edpri">New project</button>
-   <input type="file" id="edImpFile" accept=".sspm,.rhm" hidden>
+   <input type="file" id="edImpFile" accept=".sspm,.rhm,.whm" hidden>
   </div>
   <div class="edcards" id="edCards"></div>
  </section>
@@ -3952,9 +3974,9 @@ const clampG=v=>clamp(v,G_MIN,G_MAX);
 function snapPos(v){const s=P.prefs.snap;return s>0?clamp(Math.round(v/s)*s,0,2):clampG(Math.round(v*100)/100)}
 
 /* ---------- undo / redo ---------- */
-const stateStr=()=>JSON.stringify({n:P.notes.map(n=>[n.id,n.t,n.x,n.y]),p:P.points,m:P.marks});
+const stateStr=()=>JSON.stringify({n:P.notes.map(n=>[n.id,n.t,n.x,n.y,n.d?1:0]),p:P.points,m:P.marks});
 function pushUndo(){H.u.push(stateStr());if(H.u.length>80)H.u.shift();H.r.length=0;updHist()}
-function restore(s){const o=JSON.parse(s);P.notes=o.n.map(([id,t,x,y])=>({id,t,x,y}));P.points=o.p;P.marks=o.m;const ids=new Set(P.notes.map(n=>n.id));sel=new Set([...sel].filter(i=>ids.has(i)));sortNotes()}
+function restore(s){const o=JSON.parse(s);P.notes=o.n.map(([id,t,x,y,d])=>d?{id,t,x,y,d:1}:{id,t,x,y});P.points=o.p;P.marks=o.m;const ids=new Set(P.notes.map(n=>n.id));sel=new Set([...sel].filter(i=>ids.has(i)));sortNotes()}
 function undo(){if(!H.u.length)return;H.r.push(stateStr());restore(H.u.pop());changed(true)}
 function redo(){if(!H.r.length)return;H.u.push(stateStr());restore(H.r.pop());changed(true)}
 function updHist(){$('edUndo').disabled=!H.u.length;$('edRedo').disabled=!H.r.length}
@@ -3962,8 +3984,8 @@ function changed(side){P.dirty=true;setStatus('Unsaved');clearTimeout(saveT);sav
 let saveT=0;
 function setStatus(t,cls){const s=$('edStatus');s.textContent=t;s.className=cls||(t==='Saved'?'ok':'warn')}
 function toRecord(){
- const notes=[...P.notes].sort((a,b)=>a.t-b.t).map(({t,x,y})=>({t,x,y}));
- return{id:P.id,name:P.name,mapper:P.mapper,diff:P.diff,points:P.points.map(p=>({...p})),notes,marks:P.marks.map(m=>({...m})),audio:P.audio,audioName:P.audioName,cover:P.cover,len:P.len,count:notes.length,created:P.created,updated:Date.now(),prefs:{...P.prefs}};
+ const notes=[...P.notes].sort((a,b)=>a.t-b.t).map(({t,x,y,d})=>d?{t,x,y,d:1}:{t,x,y});
+ return{id:P.id,format:P.format,name:P.name,mapper:P.mapper,diff:P.diff,points:P.points.map(p=>({...p})),notes,marks:P.marks.map(m=>({...m})),audio:P.audio,audioName:P.audioName,cover:P.cover,len:P.len,count:notes.length,created:P.created,updated:Date.now(),prefs:{...P.prefs}};
 }
 async function saveNow(){
  if(!P)return;clearTimeout(saveT);setStatus('Saving…','warn');
@@ -4111,6 +4133,7 @@ function drawGameView(x,W,Hh,u,cx,cy,t,BW){
   x.globalAlpha=a;x.strokeStyle=x.fillStyle=col;x.lineWidth=Math.max(1,q[2]*half*.22);
   if(GS.shape==='Cube'){np(wx,wy,z+half);x.stroke();for(const o of BOX_OFF){const m=pj(wx+o[0]*half,wy+o[1]*half,z),k=pj(wx+o[0]*half,wy+o[1]*half,z+half);x.beginPath();x.moveTo(m[0],m[1]);x.lineTo(k[0],k[1]);x.stroke()}}
   np(wx,wy,z);GS.shape==='Plane'?x.fill():x.stroke();
+  if(n.d){x.strokeStyle=GS.shape==='Plane'?'#000b':col;x.beginPath();for(const[a1,b1,a2,b2]of[[-.55,-.55,.55,.55],[-.55,.55,.55,-.55]]){const m1=pj(wx+a1*half,wy+b1*half,z),m2=pj(wx+a2*half,wy+b2*half,z);x.moveTo(m1[0],m1[1]);x.lineTo(m2[0],m2[1])}x.stroke()}
   x.globalAlpha=1;
   if(P.prefs.nums&&q[3]>.45&&a>.3){x.fillStyle='#fff';x.font='800 '+Math.round(14*q[3])+'px Nunito,system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),q[0],q[1])}
   if(sl||cur){const h=half*u*q[3]+(sl?5:3.5);x.strokeStyle=sl?'#fff':'rgba(255,255,255,.7)';x.lineWidth=sl?2.5:1.5;x.strokeRect(q[0]-h,q[1]-h,h*2,h*2)}
@@ -4132,7 +4155,7 @@ window.__ssqeEd={async reopen(id){openEditor();try{const rec=(await dbAll()).fin
 async function openProject(rec){
  $('edHome').hidden=true;$('edWork').hidden=false;$('edLoad').hidden=false;
  P={id:rec.id,name:rec.name||'Untitled',mapper:rec.mapper||'',diff:rec.diff||'N/A',points:(rec.points?.length?rec.points:[{t:0,bpm:120}]).map(p=>({t:p.t,bpm:p.bpm})),
-  notes:(rec.notes||[]).map(n=>({id:++NID,t:n.t,x:n.x,y:n.y})),marks:(rec.marks||[]).map(m=>({...m})),audio:rec.audio||null,audioName:rec.audioName||'',cover:rec.cover||null,len:rec.len||0,created:rec.created||Date.now(),updated:rec.updated||Date.now(),prefs:{...DEF_PREFS,...(rec.prefs||{})},dirty:false};
+  format:rec.format==='whm'?'whm':'sspm',notes:(rec.notes||[]).map(n=>({id:++NID,t:n.t,x:n.x,y:n.y,...(n.d&&rec.format==='whm'?{d:1}:{})})),marks:(rec.marks||[]).map(m=>({...m})),audio:rec.audio||null,audioName:rec.audioName||'',cover:rec.cover||null,len:rec.len||0,created:rec.created||Date.now(),updated:rec.updated||Date.now(),prefs:{...DEF_PREFS,...(rec.prefs||{})},dirty:false};
  sortNotes();sel=new Set();H.u=[];H.r=[];playT=0;A.rate=P.prefs.rate||1;drag=null;
  await setAudio(P.audio);
  $('edName').value=P.name;$('edLoad').hidden=true;
@@ -4141,7 +4164,8 @@ async function openProject(rec){
  setTimeout(()=>{need=true},60);saveNow();
 }
 async function createProject(o){
- const rec={id:'ssqe-'+uid(),name:o.name||'Untitled',mapper:o.mapper||'',diff:o.diff||'N/A',points:[{t:0,bpm:o.bpm||120}],notes:o.notes||[],marks:[],audio:o.audio||null,audioName:o.audioName||'',cover:o.cover||null,len:0,count:(o.notes||[]).length,created:Date.now(),updated:Date.now(),prefs:{...DEF_PREFS}};
+ const rec={id:'ssqe-'+uid(),name:o.name||'Untitled',mapper:o.mapper||'',diff:o.diff||'N/A',points:[{t:0,bpm:o.bpm||120}],notes:o.notes||[],marks:[],audio:o.audio||null,audioName:o.audioName||'',cover:o.cover||null,len:0,count:(o.notes||[]).length,created:Date.now(),updated:Date.now(),prefs:{...DEF_PREFS},format:o.format==='whm'?'whm':'sspm'};
+ if(rec.format!=='whm')rec.notes=rec.notes.map(n=>n.d?{t:n.t,x:n.x,y:n.y}:n);
  await dbPut(rec);return rec;
 }
 
@@ -4172,9 +4196,33 @@ function buildSSPM(p){
  parts.push(nb);
  return new Blob(parts,{type:'application/octet-stream'});
 }
+/* ---------- Webthia project (.whm): a zip holding a JSON \"map\" (notes as {Time,X,Y,Dodge?}) plus \"audio\" and \"cover\", like .rhm ---------- */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){
+ const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const[name,data]of files){
+  const nb=enc.encode(name),crc=crc32(data),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nb.length,true);
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  parts.push(new Uint8Array(h.buffer),nb,data);cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+data.length;
+ }
+ const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+ e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/octet-stream'});
+}
+async function buildWHM(p){
+ const notes=[...p.notes].sort((a,b)=>a.t-b.t).map(n=>{const o={Time:Math.max(0,Math.round(n.t)),X:n.x,Y:n.y};if(n.d)o.Dodge=true;return o});
+ const map={Format:'whm',Version:1,Id:String(p.id),SongName:p.name,Mappers:p.mapper?[p.mapper]:[],Difficulty:Math.max(0,DIFFS.indexOf(p.diff)),AudioFileName:p.audioName||'audio',Notes:notes};
+ const files=[['map',new TextEncoder().encode(JSON.stringify(map))]];
+ if(p.cover)files.push(['cover',new Uint8Array(await p.cover.arrayBuffer())]);
+ if(p.audio)files.push(['audio',new Uint8Array(await p.audio.arrayBuffer())]);
+ return zipStore(files);
+}
+const mapExt=p=>p.format==='whm'?'.whm':'.sspm',buildMap=async p=>p.format==='whm'?buildWHM(p):buildSSPM(p);
 const safeName=s=>(String(s||'map').replace(/[\\/:*?"<>|\r\n]+/g,' ').trim()||'map').slice(0,80);
 function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-async function exportRec(rec){download(buildSSPM(rec),safeName(rec.name)+'.sspm')}
+async function exportRec(rec){download(await buildMap(rec),safeName(rec.name)+mapExt(rec))}
 
 /* ---------- send to the game ---------- */
 async function addToGame(play){
@@ -4182,7 +4230,7 @@ async function addToGame(play){
  if(!P.notes.length)return toast('Add some notes first.');
  const g=window.__ssqe;if(!g)return toast('The game library is not available here.');
  await saveNow();halt();
- const f=new File([buildSSPM(P)],safeName(P.name)+'.sspm',{type:'application/octet-stream'});
+ const f=new File([await buildMap(P)],safeName(P.name)+mapExt(P),{type:'application/octet-stream'});
  if(play){ // test play: pick modifiers, then run the editor's map without adding it to All Maps; BACK returns here
   const back=P.id;
   try{await g.testPlay(f,{back,onStart:closeEditor})}catch(e){alert('Could not start the test play: '+(e?.message||'unknown error'))}
@@ -4194,12 +4242,12 @@ async function addToGame(play){
 
 /* ---------- new project / import dialogs ---------- */
 function newDialog(){
- let audio=null,libSel=null,mode='audio';
+ let audio=null,libSel=null,mode='audio',fmt='sspm';
  const lib=(window.__ssqe?.lib?.()||[]).filter(r=>r.kind==='sspm'||r.kind==='auto');
  const b=modal('<h3>New project</h3><div class="edseg" role="tablist"><button data-m="audio" aria-selected="true">From a song</button><button data-m="lib" aria-selected="false">From my maps</button></div>'+
   '<div id="nAudio"><label class="eddrop" id="nDrop" tabindex="0"><b>Choose a song</b><span id="nFile">Drop an audio file here or click to browse (mp3, ogg, wav…)</span><input type="file" id="nPick" accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus" hidden></label></div>'+
   '<div id="nLib" hidden><div class="edlib" id="nList">'+(lib.length?lib.map((r,i)=>'<button data-i="'+i+'"><span>'+esc(r.name)+'</span><small>'+esc(r.mapper||'')+(r.count?' · '+r.count+' notes':'')+'</small></button>').join(''):'<p>No maps in your library yet.</p>')+'</div><p><small>Opens a copy, so the original map stays untouched.</small></p></div>'+
-  '<div class="edf"><label for="nName">Title</label><input id="nName" maxlength="80" autocomplete="off"></div>'+
+  '<div class="edf"><label>Project format</label><div class="edseg" id="nFmt"><button type="button" data-f="sspm" aria-selected="true">Rhythia (.sspm)</button><button type="button" data-f="whm" aria-selected="false" title="Webthia projects support dodge notes">Webthia (.whm)</button></div></div><div class="edf"><label for="nName">Title</label><input id="nName" maxlength="80" autocomplete="off"></div>'+
   '<div class="edline"><div class="edf" style="flex:1"><label for="nMapper">Mapper</label><input id="nMapper" maxlength="60" autocomplete="off"></div><div class="edf" style="width:110px"><label for="nBpm">BPM</label><input id="nBpm" type="number" min="20" max="999" step="any" value="120"></div></div>'+
   '<div class="ederr" id="nErr" role="alert"></div><div class="edbtns"><button data-r="0">Cancel</button><button data-r="1" class="edpri">Create</button></div>');
  const who=($('who')?.textContent||'').trim();$('nMapper').value=who&&who!=='Player'?who:'';
@@ -4209,6 +4257,8 @@ function newDialog(){
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
  dz.ondrop=e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('over');setAudioFile(e.dataTransfer.files[0])};
  b.onclick=async e=>{
+  const fb=e.target.closest('[data-f]');
+  if(fb){fmt=fb.dataset.f;b.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-selected',x===fb));return}
   const m=e.target.closest('[data-m]');
   if(m){mode=m.dataset.m;b.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-selected',x===m));$('nAudio').hidden=mode!=='audio';$('nLib').hidden=mode!=='lib';return}
   const li=e.target.closest('[data-i]');
@@ -4220,11 +4270,11 @@ function newDialog(){
    let rec;
    if(mode==='audio'){
     if(!audio)return $('nErr').textContent='Choose a song first.';
-    rec=await createProject({name:name||audio.name.replace(/\.[^.]+$/,''),mapper,bpm,audio,audioName:audio.name});
+    rec=await createProject({name:name||audio.name.replace(/\.[^.]+$/,''),mapper,bpm,audio,audioName:audio.name,format:fmt});
    }else{
     if(!libSel)return $('nErr').textContent='Pick a map from the list.';
     const m=await fromLibrary(libSel);
-    rec=await createProject({name:name||m.name,mapper:mapper||m.mapper,bpm:m.bpm||bpm,diff:m.diff,notes:m.notes,audio:m.audio,audioName:m.audio?(m.name||'audio'):'',cover:await coverPng(m.cover)});
+    rec=await createProject({format:(fmt==='whm'||m.notes.some(n=>n.d))?'whm':'sspm',name:name||m.name,mapper:mapper||m.mapper,bpm:m.bpm||bpm,diff:m.diff,notes:m.notes,audio:m.audio,audioName:m.audio?(m.name||'audio'):'',cover:await coverPng(m.cover)});
    }
    closeModal();openProject(rec);
   }catch(err){$('nErr').textContent=err.message||'Could not create the project.'}
@@ -4235,14 +4285,14 @@ async function fromLibrary(rec){
  const g=window.__ssqe;
  if(rec.kind==='auto')return{name:rec.name,mapper:'',diff:'N/A',notes:[],audio:rec.audio||null,bpm:rec.bpm};
  const m=await g.parseMapBuf(await rec.file.arrayBuffer());
- return{name:m.name||rec.name,mapper:m.mapper||rec.mapper||'',diff:DIFFS.includes(m.diff)?m.diff:'N/A',notes:m.notes.map(n=>({t:Math.round(n.t),x:n.x,y:n.y})),audio:m.audio||rec.audio||null,cover:m.cover||rec.cover||null};
+ return{name:m.name||rec.name,mapper:m.mapper||rec.mapper||'',diff:DIFFS.includes(m.diff)?m.diff:'N/A',notes:m.notes.map(n=>({t:Math.round(n.t),x:n.x,y:n.y,...(n.dodge?{d:1}:{})})),audio:m.audio||rec.audio||null,cover:m.cover||rec.cover||null};
 }
 async function importFile(f){
  if(!f)return;
  try{
   const g=window.__ssqe;if(!g)throw Error('The game is not ready yet.');
   const m=await g.parseMapBuf(await f.arrayBuffer());
-  const rec=await createProject({name:m.name||f.name.replace(/\.[^.]+$/,''),mapper:m.mapper,diff:DIFFS.includes(m.diff)?m.diff:'N/A',notes:m.notes.map(n=>({t:Math.round(n.t),x:n.x,y:n.y})),audio:m.audio||null,audioName:m.audio?'audio':'',cover:await coverPng(m.cover)});
+  const rec=await createProject({name:m.name||f.name.replace(/\.[^.]+$/,''),mapper:m.mapper,format:m.format==='whm'?'whm':'sspm',diff:DIFFS.includes(m.diff)?m.diff:'N/A',notes:m.notes.map(n=>({t:Math.round(n.t),x:n.x,y:n.y,...(n.dodge?{d:1}:{})})),audio:m.audio||null,audioName:m.audio?'audio':'',cover:await coverPng(m.cover)});
   if(!m.audio)toast('That map has no audio inside. Add a song from the Map tab to hear it.');
   await showHome();openProject(rec);
  }catch(e){toast('Could not import: '+(e.message||'unreadable file'))}
@@ -4257,6 +4307,7 @@ function toolsHTML(){
  '<h4>Transform</h4>'+g(b('fh','Flip horizontal')+b('fv','Flip vertical')+b('rcw','Rotate 90° ⟳')+b('rccw','Rotate 90° ⟲'))+
  '<div class="edrow"><input type="number" id="tScale" value="1.2" step=".05" min=".1" max="3" aria-label="Scale factor"><button data-t="scale">Scale</button></div>'+
  '<div class="edrow"><input type="number" id="tRot" value="15" step="1" aria-label="Rotation in degrees"><button data-t="rot">Rotate °</button></div>'+
+ (P.format==='whm'?'<h4>Dodge notes</h4>'+g(b('dodge','Toggle dodge on selected')+b('pdodge','Place as dodge: '+(P.prefs.pd?'ON':'OFF')))+'<p class="edhint"><small>A dodge note counts as a miss if you hit it, and as a hit if you leave it alone.</small></p>':'')+
  '<h4>Timing</h4>'+g(b('quant','Snap to beat grid')+b('rev','Reverse order'))+
  '<div class="edrow"><input type="number" id="tShift" value="10" step="1" aria-label="Shift in milliseconds"><button data-t="shift">Shift ms</button></div>';
 }
@@ -4266,12 +4317,12 @@ function xform(fn){
  for(const n of selNotes()){const r=fn(n);if(r){n.x=Math.round(clampG(r[0])*1000)/1000;n.y=Math.round(clampG(r[1])*1000)/1000}}
  changed();
 }
-function copySel(){if(!needSel())return false;const ns=selNotes(),t0=Math.min(...ns.map(n=>n.t));clip=ns.map(n=>({dt:n.t-t0,x:n.x,y:n.y}));toast('Copied '+clip.length+' note'+(clip.length>1?'s':''));return true}
+function copySel(){if(!needSel())return false;const ns=selNotes(),t0=Math.min(...ns.map(n=>n.t));clip=ns.map(n=>({dt:n.t-t0,x:n.x,y:n.y,d:n.d}));toast('Copied '+clip.length+' note'+(clip.length>1?'s':''));return true}
 function delSel(){if(!sel.size)return;pushUndo();P.notes=P.notes.filter(n=>!sel.has(n.id));sel.clear();changed()}
 function paste(){
  if(!clip.length)return toast('Nothing copied yet.');
  pushUndo();const base=snapT(playT);sel=new Set();
- for(const c of clip){const n={id:++NID,t:Math.max(0,Math.round(base+c.dt)),x:c.x,y:c.y};P.notes.push(n);sel.add(n.id)}
+ for(const c of clip){const n={id:++NID,t:Math.max(0,Math.round(base+c.dt)),x:c.x,y:c.y};if(c.d&&P.format==='whm')n.d=1;P.notes.push(n);sel.add(n.id)}
  sortNotes();changed();
 }
 function tool(a){
@@ -4283,6 +4334,8 @@ function tool(a){
   case'copy':copySel();break;
   case'cut':if(copySel())delSel();break;
   case'paste':paste();break;
+  case'dodge':if(P.format==='whm'&&needSel()){pushUndo();const ns=selNotes(),all=ns.every(n=>n.d);for(const n of ns){if(all)delete n.d;else n.d=1}changed()}break;
+  case'pdodge':if(P.format==='whm'){P.prefs.pd=!P.prefs.pd;changed(true)}break;
   case'fh':xform(n=>[2-n.x,n.y]);break;
   case'fv':xform(n=>[n.x,2-n.y]);break;
   case'rcw':xform(n=>[1-(n.y-1),1+(n.x-1)]);break;
@@ -4459,6 +4512,7 @@ function drawGrid(){
   const px=cx+(n.x-1)*u*s,py=cy+(n.y-1)*u*s,h=u*.4*s,col=colors[i%colors.length],cur=Math.abs(dt)<=BW,sl=sel.has(n.id);
   x.globalAlpha=a*(cur?.55:.22);x.fillStyle=col;x.fillRect(px-h,py-h,h*2,h*2);
   x.globalAlpha=a;x.strokeStyle=col;x.lineWidth=Math.max(1.5,3*s);x.strokeRect(px-h,py-h,h*2,h*2);
+  if(n.d){x.strokeStyle='#fff';x.lineWidth=Math.max(2,4*s);x.beginPath();x.moveTo(px-h*.6,py-h*.6);x.lineTo(px+h*.6,py+h*.6);x.moveTo(px+h*.6,py-h*.6);x.lineTo(px-h*.6,py+h*.6);x.stroke()}
   if(sl){x.strokeStyle='#fff';x.lineWidth=2.5;x.strokeRect(px-h-4,py-h-4,h*2+8,h*2+8)}
   else if(cur){x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.5;x.strokeRect(px-h-3,py-h-3,h*2+6,h*2+6)}
   if(P.prefs.nums&&s>.45&&a>.3){x.fillStyle='#fff';x.font='800 '+Math.round(14*s)+'px Nunito,system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),px,py)}
@@ -4466,7 +4520,7 @@ function drawGrid(){
  }
  x.globalAlpha=1;
  // hover ghost
- if(hv&&!drag){const gx=snapPos(hv.x),gy=snapPos(hv.y),p=pr(gx,gy,0),h=u*.4;x.setLineDash([5,4]);x.strokeStyle='rgba(180,92,255,.9)';x.lineWidth=2;x.strokeRect(p[0]-h,p[1]-h,h*2,h*2);x.setLineDash([])}
+ if(hv&&!drag){const gx=snapPos(hv.x),gy=snapPos(hv.y),p=pr(gx,gy,0),h=u*.4;x.setLineDash([5,4]);x.strokeStyle=P.format==='whm'&&P.prefs.pd?'rgba(255,90,90,.95)':'rgba(180,92,255,.9)';x.lineWidth=2;x.strokeRect(p[0]-h,p[1]-h,h*2,h*2);x.setLineDash([])}
  drawPreviewCursor(x,u,cx,cy,gameView);
  if(edTrail.length)need=true;
  // hud
@@ -4481,7 +4535,7 @@ function nearNote(p){let best=null,bd=.5;const bw=beatWin();for(const n of curNo
 function placeAt(x,y,advance){
  const t=snapT(playing?playT:playT),ex=P.notes.find(n=>Math.abs(n.t-t)<=1&&Math.abs(n.x-x)<.02&&Math.abs(n.y-y)<.02);
  if(ex){sel=new Set([ex.id]);need=true;return ex}
- pushUndo();const n={id:++NID,t,x,y};P.notes.push(n);sortNotes();sel=new Set([n.id]);changed();
+ pushUndo();const n={id:++NID,t,x,y};if(P.format==='whm'&&P.prefs.pd)n.d=1;P.notes.push(n);sortNotes();sel=new Set([n.id]);changed();
  if(advance&&P.prefs.adv&&!playing)stepTime(1);
  return n;
 }
