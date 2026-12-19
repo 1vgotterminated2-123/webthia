@@ -2791,21 +2791,29 @@ addEventListener('pointermove',e=>{ptrType=e.pointerType},true);
 //  arrives and is dropped only if the samples around it are tiny (or an opposite sample cancels it straight away). Fast real flicks have
 //  big neighbours and always pass.
 const SPIKE=200,HOLD_MS=12,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
-let held=null,prevMag=0,dbgAt=0;
-const inReset=()=>{held=null;prevMag=0};
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){lockAt=performance.now();inReset()}});
+let held=null,prevMag=0,prevAt=0,dbgAt=0;
+const inReset=()=>{held=null;prevMag=0;prevAt=0};
+document.addEventListener('pointerlockchange',()=>{inReset();if(document.pointerLockElement)lockAt=performance.now()});
 function reject(why,s,extra){inDbg.rejected++;inDbg.last={why,dx:s.dx,dy:s.dy,locked:!!document.pointerLockElement,spin:!!S.spin,...extra};const n=performance.now();if(n-dbgAt>1000){dbgAt=n;console.warn('[cursor] ignored a suspicious input sample',inDbg.last)}}
-// Decide about the held big sample once its successor (or the lack of one) is known. Returns true when the successor was cancelled too.
+// Decide about the held big sample once its successor (or the lack of one) is known.
+// Neighbouring movement only validates a spike when it occurred within 40ms.
 function settle(nxt,out){
  const h=held;held=null;
- if(nxt&&nxt.m>SPIKE&&Math.hypot(h.dx+nxt.dx,h.dy+nxt.dy)<.3*Math.max(h.m,nxt.m)){reject('relative warp and return',h,{dx2:nxt.dx,dy2:nxt.dy});prevMag=0;return true}
- if(Math.max(prevMag,nxt?nxt.m:0)<h.m*.25){reject('relative spike',h,{prev:prevMag,next:nxt?nxt.m:0});return false}
- out.push(h);prevMag=h.m;return false;
+ if(nxt&&nxt.m>SPIKE&&Math.hypot(h.dx+nxt.dx,h.dy+nxt.dy)<.3*Math.max(h.m,nxt.m)){
+  reject('relative warp and return',h,{dx2:nxt.dx,dy2:nxt.dy});prevMag=0;prevAt=0;return true;
+ }
+ const prevRecent=prevAt>0&&h.at-prevAt>=0&&h.at-prevAt<=40;
+ const nextRecent=!!nxt&&nxt.at-h.at>=0&&nxt.at-h.at<=40;
+ const prev=prevRecent?prevMag:0,next=nextRecent?nxt.m:0;
+ if(Math.max(prev,next)<h.m*.25){
+  reject('relative spike',h,{prev,next});prevMag=0;prevAt=0;return false;
+ }
+ out.push(h);prevMag=h.m;prevAt=h.at;return false;
 }
 function feed(dx,dy,ts,out){
  const s={dx,dy,ts,m:Math.hypot(dx,dy),at:performance.now()};
  if(held&&settle(s,out))return;
- if(s.m>SPIKE)held=s;else{out.push(s);prevMag=s.m}
+ if(s.m>SPIKE)held=s;else{out.push(s);prevMag=s.m;prevAt=s.at}
 }
 function commit(ts,t,ms){
  if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
