@@ -2349,7 +2349,7 @@ function drawHudBoard(u,lx){
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
   G.boardOld=(savedPlays()[G.m.id]||[]).map((p,i)=>({k:'o'+i,name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
   G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
- const eligible=!G.noFail&&!G.pauses&&isRanked(G.m)&&(G.replay?G.from==='results':!G.from);
+ const eligible=!G.noFail&&!G.pauses&&isRanked(G.m); // Auto and replays earn RP on the board too, from the play so far
  const live={k:'live',none:!judged,name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
