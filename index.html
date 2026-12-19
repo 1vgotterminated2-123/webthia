@@ -2939,6 +2939,9 @@ function onPenTouch(e,touch,t,ms){
   pa={x,y,ts};
  }
  moveBy(out,t,ms);
+ // Trackpad/relative: the jump flag was only ever cleared by commit(), which needs a movement sample. After a skip (or resume) the first event has none,
+ // so the flag stayed set and every later drag was discarded. Clear it here once the new anchor point is stored.
+ if(G.jumped){G.jumped=false;G.last=null;G.breaks.add(G.rec.length)}
 }
 function absMove(list,e,t,ms){
  const k=CD/focal()/Math.max(.2,1-S.para/40);
