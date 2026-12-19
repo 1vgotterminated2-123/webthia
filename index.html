@@ -1146,14 +1146,14 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}
 /* ---------- settings ---------- */
 const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['window','Hit Window (ms)',55],['early','Early Hit (ms)',10],['hitbox','Hitbox width',1.1375],['note','Note size',.875],
 ['fade','Fade length (%)',50],['ghost','Half Ghost',false],['pushback','Note pushback',true],['para','Parallax',3],['spin','Spin Camera',false],['fov','Camera FOV',70],
-['lock','Lock mouse',false],['sens','Sensitivity (locked mouse and touch)',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
+['lock','Lock mouse',false],['sens','Sensitivity',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
 ['comboColor','Combo text color','#ffffff'],['textColor','HUD text color','#ffffff'],['trailColor','Trail color','#ffffff'],['healthColor','Health bar color','#00dc50'],['barColor','Progress bar color','#000000'],['gridColor','Grid color','#ffffff'],['comboSize','Combo text size',100],['comboY','Combo text height (%)',85],['fontSize','HUD value size',1],['hudOpacity','HUD opacity',1],['cursorRot','Cursor rotation speed',0],['trailInherit','Trail uses cursor color',true],['trailShrink','Trail shrinks',false],['healthAlpha','Health bar opacity',0.86],['barAlpha','Progress bar opacity',1],['grid','Playfield grid',false],['gridOpacity','Grid opacity',1],['gridWidth','Grid thickness',2],['deathSlow','Death slowdown',true],['noteOpacity','Note opacity',1],['cursorOpacity','Cursor opacity',1],['cursorColor','Cursor color','#ffffff'],['trailTime','Trail length (s)',.12],['trailOpacity','Trail opacity',.28],
 ['bg','Background color','#333333'],['borderColor','Border color','#ffffff'],['borderOpacity','Border opacity',.11],['comboOpacity','Combo text opacity',.08],
 ['showInfo','Show song title and time',true],['showProgress','Show progress bar',true],['showPauses','Show pauses',true],['showGrade','Show grade',true],['showAcc','Show accuracy',true],['showPoints','Show points',true],['showMisses','Show misses',true],['showNotes','Show notes',true]];
 const S=Object.fromEntries(DEFS.map(d=>[d[0],d[2]])),LIM={cursor:[.2,3],ar:[1,200],ad:[1,100],window:[10,200],early:[0,100],hitbox:[.5,2],note:[.2,1.2],fade:[0,100],para:[0,20],fov:[40,110],sens:[.1,5],speed:[.1,4],offset:[-500,500],volume:[0,1],res:[.25,1],noteOpacity:[0,1],cursorOpacity:[0,1],trailTime:[.01,1],trailOpacity:[0,1],borderOpacity:[0,1],comboOpacity:[0,1]};
 LIM.comboSize=[10, 400];LIM.comboY=[0, 100];LIM.fontSize=[0.5, 2];LIM.hudOpacity=[0, 1];LIM.cursorRot=[-360, 360];LIM.healthAlpha=[0, 1];LIM.barAlpha=[0, 1];LIM.gridOpacity=[0, 1];LIM.gridWidth=[1, 20];S.speed=1;Object.assign(S,load('rhythiaSettings'));
 const IN={};
-const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input when locked (ignores OS acceleration; trackpads may feel slow)',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
+const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
 ['hitEffect','Hit effect (none, splash, break)','none','HitEffect'],['hitColor','Hit effect color','#ffffff'],['splashRadius','Splash radius',1,'SplashEffectRadius'],['splashWidth','Splash thickness',.1,'SplashEffectThickness'],['splashAlpha','Splash opacity',1,'SplashEffectOpacity'],
 ['breakSpeed','Break speed',1,'BreakEffectSpeed'],['breakAlpha','Break opacity',1,'BreakEffectStartOpacity'],['breakFall','Break fall speed',1,'BreakEffectFallSpeed'],['breakCount','Break pieces',2,'BreakEffectPieceCount'],['breakRandom','Break randomness',0,'BreakEffectRandomization'],['breakPush','Break pushback',0,'BreakEffectPushbackAmount'],
 ['accentColor','Background accent color','#1effff'],['accentHit','Accent follows hit note',false,'BackgroundAccentFromHitNote'],
@@ -1167,13 +1167,13 @@ const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',fal
 ['cursorCombo','Combo effect (behind cursor once goal grade is reached)',false],['cursorComboGrade','Combo effect goal grade','S'],['cursorComboSize','Combo effect size (× cursor size)',2],['cursorComboOpacity','Combo effect opacity',1],
 ['cursorHit','Cursor hit image (shown after hitting a note)',false],['cursorHitTime','Hit image duration (s)',.15],
 ['cursorMiss','Cursor miss image (shown after missing a note)',false],['cursorMissTime','Miss image duration (s)',.3],
-['cursorTouchMode','Touch mode','Trackpad'],['cursorPenMode','Stylus mode','Absolute']];
+['cursorTouchMode','Touch & pen mode','Trackpad']];
 for(const[k,l,d,f]of NEW){DEFS.push([k,l,d]);S[k]??=load('rhythiaSettings')[k]??d}
 for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1,d*4)];
 Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
- const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct'],cursorPenMode:['Absolute','Relative']};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
+ const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct']};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
  i.type==='checkbox'?i.checked=S[k]:i.value=S[k];
  i.onchange=()=>{S[k]=i.type==='checkbox'?i.checked:i.type==='number'?clamp(i.value===''?def:+i.value,...LIM[k]):i.value;if(i.type!=='checkbox')i.value=S[k];save('rhythiaSettings',S);if(k==='res')resize()};
  IN[k]=i;row.append(i);$('settings').append(row);
@@ -2699,7 +2699,7 @@ function onPenTouch(e,touch,t,ms){
  ptrAt=performance.now();
  const l0=e.getCoalescedEvents?.()||[],list=l0.length?l0:[e];
  if(G.jumped)inReset();
- if(touch?S.cursorTouchMode==='Direct':(S.cursorPenMode!=='Relative'&&!S.spin))return absMove(list,e,t,ms);
+ if(S.cursorTouchMode==='Direct'&&(touch||!S.spin))return absMove(list,e,t,ms);
  const out=[];
  for(const c of list){
   const x=c.clientX,y=c.clientY;if(!Number.isFinite(x)||!Number.isFinite(y))continue;
