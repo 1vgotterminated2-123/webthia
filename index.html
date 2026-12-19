@@ -1461,6 +1461,7 @@ const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a'
 // heal = divisor for recovery: every hit restores base/heal HP, a flat amount that does NOT scale with the compounded miss step.
 // (Scaling recovery with the compounded step made the first hits after a streak heal huge, so ~1 miss in 3 was survivable forever.)
 // Resulting sustained miss rate at which a run is a coin flip to die: Easy ~22%, Medium ~19%, Hard ~16%, Logic ~13%, Tasukete ~11%.
+const HEAL_BOOST=1.4; // health regained per hit is multiplied by this (1 = old value; raise for more regain)
 const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:100,heal:3.5},Hard:{base:9,grow:1.18,cap:100,heal:4},Logic:{base:13,grow:1.2,cap:100,heal:4.5},Tasukete:{base:15,grow:1.2,cap:100,heal:5}};
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
 const DIP=new Map(),DI=new Map();
@@ -2017,7 +2018,7 @@ function judgeAt(g,t,x,y){
    n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
    if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}
-   const hp=g.hp||HP.Hard;g.step=Math.max(g.step/1.45,hp.base);g.health=Math.min(100,g.health+hp.base/hp.heal); // flat recovery per hit
+   const hp=g.hp||HP.Hard;g.step=Math.max(g.step/1.45,hp.base);g.health=Math.min(100,g.health+hp.base/hp.heal*HEAL_BOOST); // flat recovery per hit
   }else if(t>n.t+win){
    n.done=2;g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);
    const hp=g.hp||HP.Hard;g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap);
