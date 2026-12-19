@@ -1011,13 +1011,63 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 @media(hover:hover){#vtool:hover>*:not(b){visibility:visible}#vtool:hover{height:auto!important;opacity:1!important;max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))!important;overflow:auto!important}}
 #vWho{top:max(10px,env(safe-area-inset-top))!important}
 #vtool{top:max(10px,env(safe-area-inset-top))!important}
+
+/* ===== phones / small screens (<=900px): compact header, sane cover + leaderboard, roomy touch targets ===== */
+@media(max-width:900px){
+html body header{display:flex!important;flex-wrap:wrap!important;align-items:center;height:auto!important;min-height:0;padding:6px 8px!important;gap:4px 6px}
+html body header #av{width:34px!important;height:34px!important}
+html body header #profileBtn{flex:1 1 90px!important;min-width:0!important;max-width:none;margin:0!important;padding:0 4px!important;min-height:0}
+html body header #hicons{flex:0 1 auto!important;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+html body header #hicons::-webkit-scrollbar{display:none}
+html body header .hic{padding:7px 8px;flex:none}
+html body header>button:not(.hic),html body header>button#colTab,html body header>button#allTab{flex:none;padding:0 12px!important;font-size:13px!important;height:34px!important;line-height:1!important;white-space:nowrap}
+html body header #search{flex:1 1 100px!important;width:auto!important;min-width:90px;height:34px;margin:0!important}
+@media(pointer:coarse){#mc{display:none!important}}
+html body main{padding:8px 10px!important;gap:10px!important;overflow-y:auto;-webkit-overflow-scrolling:touch}
+html body #detail{height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;justify-content:flex-start!important}
+html body #detail .top{display:flex!important;flex-direction:column;align-items:center;width:100%!important;max-width:none!important;height:auto!important;margin:0 0 6px;gap:8px;overflow:visible}
+html body #coverWrap{position:relative!important;left:auto!important;top:auto!important;width:130px!important;height:130px!important;margin:6px 0 10px!important;animation:none!important}
+html body #menu #coverWrap #dCover,html body #menu #dCover{position:static!important;width:130px!important;height:130px!important;margin:0!important;animation:none!important;transform:perspective(700px) rotateY(14deg) rotate(-5deg)!important;box-shadow:-8px 8px 0 #0007!important}
+html body #dCoverBg{display:none!important}
+html body #detail .top .board{position:static!important;left:auto!important;width:100%!important;max-width:none!important;opacity:1!important;animation:none!important;display:block;margin:0}
+html body #menu .top.swap #coverWrap,html body #menu .top.swap .board{animation:none!important}
+html body #detail .info,html body #detail #dName{min-width:0}
+html body #detail #dName{font-size:22px}
+html body #detail .actions{flex-wrap:wrap;justify-content:center}
+html body #detail #play{flex:1 1 150px!important;min-width:140px;height:52px!important}
+html body #detail #eye,html body #detail #mark{height:52px!important;width:52px!important}
+html body #detail .actions .m,html body #detail .actions #modBtn{width:52px!important;height:52px!important}
+html body #detail #modWrap #modMenu{max-width:calc(100vw - 24px)}
+html body #browser{height:auto!important;overflow:visible!important}
+html body #list.rows{padding:0 0 70px!important;gap:6px!important;overflow:visible}
+html body #list.rows .map,html body #list.rows .map.on,html body #list.rows .map:hover{height:76px!important;gap:10px;padding:0 8px 0 0!important;transform:none!important;border-width:4px!important}
+html body #list.rows .cover{width:62px!important;height:62px!important}
+html body #list.rows .map>div{font-size:16px;line-height:1.2}
+html body #list.rows .map small{font-size:12px}
+html body #list:not(.rows){display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:0 0 70px}
+html body #settings{left:0!important;right:0!important;top:0!important;bottom:0!important;width:100%!important;max-width:100%!important;border-radius:0!important;padding:10px!important}
+html body #profileModal{padding:12px!important}
+html body #profileModal .pmodal{width:100%!important;max-width:100%!important;position:static!important}
+html body .pmodal .pbody{max-height:calc(100vh - 110px)}
+}
+/* landscape phones: info panel on the left, song list on the right, each scrolling on its own */
+@media(max-width:900px) and (max-height:500px){
+html body header{flex-wrap:nowrap!important;padding:4px 8px!important}
+html body header #search{flex:0 1 120px!important}
+html body main{display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,6fr)!important;grid-template-rows:minmax(0,1fr)!important;gap:12px!important;overflow:hidden!important;padding:6px 10px!important;flex:1 1 0;min-height:0}
+html body #detail,html body #browser{height:100%!important;min-height:0;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+html body #coverWrap,html body #menu #coverWrap #dCover,html body #menu #dCover{width:96px!important;height:96px!important}
+html body #detail #dName{font-size:18px}
+html body #list.rows{padding:0 0 20px!important}
+}
+.rbtns{flex-wrap:wrap}.rbtns button:disabled{opacity:.35;cursor:default;pointer-events:none}
 </style>
 
 
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.rhs,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -1061,7 +1111,7 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
  <div class="rcard rtop"><img id="rCover" alt=""><div class="rinfo"><h2 id="rTitle"></h2><small id="rDiff"></small><b id="rBy"></b><b id="rPlayed"></b></div><div id="rGrade"></div></div>
  <div class="rcols"><div><h3>Statistics</h3><div class="rcard" id="rStats"></div></div>
   <div><h3 class="gtoggle">Graph <button id="gHealth" class="gt on">Health</button><button id="gAcc" class="gt">Accuracy</button><label id="gSpreadW" class="gsp" hidden title="Left: true scale (S and A zones are thin). Right: every grade zone gets equal height.">Spacing<input type="range" id="gSpread" min="0" max="100"></label></h3><div class="rcard rgraph"><canvas id="rGraph" width="560" height="170"></canvas></div><h3>Mods</h3><div class="rcard" id="rMods"></div></div></div>
- <div class="rbtns"><button class="quit">BACK</button><span style="flex:1"></span><button id="vrep">VIEW REPLAY</button><button id="again">RETRY</button></div>
+ <div class="rbtns"><button class="quit">BACK</button><span style="flex:1"></span><button id="vrep">VIEW REPLAY</button><button id="saveRep">SAVE REPLAY</button><button id="delScore">DELETE SCORE</button><button id="again">RETRY</button></div>
 </div></div>
 <div id="vbar" hidden>
  <button id="vPlay" title="Play / pause (Space)">❚❚</button><small id="vT0">00:00</small><input type="range" id="vSeek" min="0" value="0" aria-label="Seek"><small id="vT1">00:00</small>
@@ -1764,6 +1814,7 @@ async function importFiles(files){
  let ok=0,bad=[],warn=[];navigator.storage?.persist?.();
  for(const f of files){try{
   if(/\.rhs$/i.test(f.name)){await importRhs(f);continue}
+  if(/\.whr$/i.test(f.name)){importReplay(await f.text());continue}
   if(/\.(json|txt|cfg|ini)$/i.test(f.name)){importSettings(await f.text());continue}
   let rec;
   if(/\.(sspm|rhm)$/i.test(f.name)){
@@ -2674,6 +2725,34 @@ function die(t0){
 
 let localPlays=null,lb=null;
 function savedPlays(){return load('rhythiaLocalPlays1')||{}}
+/* ---- results screen: save replay (.whr file) / delete score ---- */
+const WHR_MAGIC='WHS-REPLAY';
+function syncResBtns(){if(typeof resetDel==='function')resetDel();const e=LAST?.entry;$('saveRep').disabled=!(e?.notes?.length&&e?.rec?.length);$('delScore').disabled=!e}
+function saveReplay(){
+ const e=LAST?.entry;if(!e?.notes?.length||!e?.rec?.length)return say('No replay data to save for this play.');
+ const data={magic:WHR_MAGIC,version:1,exported:new Date().toISOString(),play:e};
+ const safe=String(e.mapName||'replay').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,40)||'replay';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/octet-stream'}));
+ a.download=safe+'_'+(Number(e.score)||0)+'.whr';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ say('Replay saved as '+a.download);
+}
+function importReplay(text){
+ let j;try{j=JSON.parse(text)}catch{return say('That is not a valid .whr replay file.')}
+ const pl=j?.play;if(j?.magic!==WHR_MAGIC||!pl||!pl.mapId||!pl.notes?.length||!pl.rec?.length)return say('That is not a valid .whr replay file.');
+ const h=savedPlays(),arr=h[pl.mapId]||[];
+ if(!arr.some(q=>String(q.date)===String(pl.date)&&Number(q.score)===Number(pl.score))){arr.push(pl);arr.sort((a,b)=>new Date(a.date)-new Date(b.date));h[pl.mapId]=arr.slice(-6);persistPlays(h)}
+ renderLocalPlays();showSavedPlay(pl);
+}
+$('saveRep').onclick=saveReplay;
+let delTimer=0;
+function resetDel(){clearTimeout(delTimer);delTimer=0;$('delScore').textContent='DELETE SCORE'}
+$('delScore').onclick=()=>{
+ if(!LAST?.entry)return;
+ if(LAST.saved&&!delTimer){$('delScore').textContent='CLICK AGAIN TO CONFIRM';delTimer=setTimeout(resetDel,3000);return} // in-page confirm: confirm() is blocked in some embedded views
+ resetDel();
+ if(LAST.saved&&!deletePlay(LAST.entry,true))return;
+ closeProfile();quit();
+};
 let localPlaySort=load('rhythiaLocalPlaySort')==='accuracy'?'accuracy':'rp';
 function persistPlays(history){
  // Keep replay history within localStorage limits. If storage is tight, discard the oldest entries first.
@@ -2724,6 +2803,7 @@ function showSavedPlay(p){
  const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName||'Unknown map',mapper:p.mapper||'Unknown',diff:p.diff||'N/A',kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
  LAST={m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.rp||0};
+ LAST.entry=p;LAST.saved=true;
  $('rTitle').textContent=p.mapName||m.name;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
  $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent=p.date?'Played on '+new Date(p.date).toLocaleString():'Saved play';
  const gd=$('rGrade'),savedHasHits=Number(p.hits)>0,savedGrade=savedHasHits?(p.grade||gradeOf(Number(p.acc||0))):'';gd.textContent=savedGrade;gd.hidden=!savedGrade;gd.style.color=GRADE_COL[savedGrade]||'#fff';
@@ -2732,6 +2812,7 @@ function showSavedPlay(p){
  for(const[a,b]of [['Score',(Number(p.score)||0).toLocaleString()],['Accuracy',Number(p.hits)>0?(Number(p.acc)||0).toFixed(2)+'%':'--'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',(p.rp||0)+' RP']]){
   const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)
  }
+ syncResBtns();
  $('vrep').disabled=!(p.notes?.length&&p.rec?.length);$('vrep').title=$('vrep').disabled?'Replay data is not available for this older score':'View replay';
  $('rMods').innerHTML=activeMods(p.speed||1,!!p.noFail,p.mods||{}).join(' ');
  
@@ -2763,10 +2844,10 @@ function delPlayBtn(p){
  x.onclick=go;x.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')go(e)};
  return x;
 }
-function deletePlay(p){
- const id=p.mapId;if(!id)return;
+function deletePlay(p,skipConfirm){
+ const id=p.mapId;if(!id)return false;
  const same=q=>{const sc=Number(q.score||0)===Number(p.score||0);return p.date&&q.date?(String(q.date)===String(p.date)&&sc):(sc&&Number(q.acc||0)===Number(p.acc||0))};
- if(!confirm('Delete this play? Its RP will be removed from your total too.'))return;
+ if(!skipConfirm&&!confirm('Delete this play? Its RP will be removed from your total too.'))return false;
  const hist=savedPlays(),sc=load('rhythiaScores');
  const removed=[];
  const take=(list)=>{if(!Array.isArray(list))return list;const i=list.findIndex(same);if(i>=0)removed.push(Number(list[i].rp)||0),list.splice(i,1);return list};
@@ -2781,7 +2862,7 @@ function deletePlay(p){
   save('rhythiaRP4b',rp);
  }
  if(!(hist[id]?.length||sc[id]?.length)){const b=load('rhythiaBest');if(id in b){delete b[id];save('rhythiaBest',b)}}
- showRP();renderProfile();renderLocalPlays();
+ showRP();renderProfile();renderLocalPlays();return true;
 }
 function renderProfile(){
  const name=$('who').textContent.trim()||'Player',scores=allSavedScores();
@@ -2840,16 +2921,18 @@ function finish(failed,endAt){setPB(false);
   setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
  if(!failed&&!G.noFail&&!G.from&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
- if(!G.from){
-  const history=savedPlays(),arr=history[G.m.id]||[];
-  arr.push({mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
+ const entry={mapId:G.m.id,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
    score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endAt:clamp(endAt,G.from||0,G.end),from:G.from||0,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
-   modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')});
+   modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')};
+ LAST.entry=entry;LAST.saved=!G.from;
+ if(!G.from){
+  const history=savedPlays(),arr=history[G.m.id]||[];
+  arr.push(entry);
   history[G.m.id]=arr.slice(-6);if(!persistPlays(history))say('Could not save local play history: browser storage is full.');renderLocalPlays();
  }
- canvas.style.cursor='';$('results').style.display='grid';if($('profileModal').classList.contains('open'))renderProfile();
+ syncResBtns();canvas.style.cursor='';$('results').style.display='grid';if($('profileModal').classList.contains('open'))renderProfile();
 }
 
 /* ---------- input ---------- */
