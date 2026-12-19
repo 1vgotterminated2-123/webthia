@@ -1619,7 +1619,14 @@ const modColor=v=>MOD_COL[MODS.reduce((best,m,i)=>Math.abs(m[1]-v)<Math.abs(MODS
 const badge=(label,col)=>{const b=document.createElement('span');b.className='mb';b.textContent=label;b.style.setProperty('--m',col);return b};
 // Rhythia's server formula: S = speed * stars (stars are the map's fixed 1x rating), ease = 2^(e*acc - e), e = max(5, 100 - 12*S),
 // RP = round(((S * ease * 100) / 2)^2 / 1000) * 2. Accuracy is hits / notes, so a miss is just one lost note.
-function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=Math.max(5,90-10*s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
+// RP accuracy strictness. e controls how fast RP falls as accuracy drops (bigger = harsher).
+// At/above RP_PIVOT stars: e = max(5, RP_E_PIVOT - RP_HIGH_SLOPE*(stars-RP_PIVOT)). Below it: e = RP_E_PIVOT + RP_LOW_SLOPE*(RP_PIVOT-stars).
+// A small RP_LOW_SLOPE keeps easy maps about as forgiving as mid-difficulty ones. (Originally e = max(5, 90 - 10*stars).)
+const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
+// RP_STRICT scales the whole thing: 1 = the previous curve, lower = more forgiving everywhere, higher = harsher.
+const RP_STRICT=0.55;
+const rpE=s=>RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
+function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
 // Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
 const RP_DECAY=.97;
