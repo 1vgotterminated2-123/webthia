@@ -1261,8 +1261,7 @@ for(const[k,label,def]of DEFS){
 S.x=S.x||{};
 const MORE={AbsoluteSensitivity:1,AbsoluteInput:false,ApproachTime:.5,CursorDrift:true,FadeOut:75,HUDParallax:0,Skin:'default',MenuSpace:'skin',GameSpace:'skin',SpaceHitEffects:true,SpaceEffects:true,NoteOpacityExponent:1.25,NoteMesh:'skin',GridGuides:true,CursorRotation:0,TrailDetail:100,UseCursorInMenus:false,HPLerpValue:60,SimpleHUD:false,SuperSimpleHUD:false,AltComboCounter:false,VisibilityAssist:false,HitPopups:true,MissPopups:true,Fullscreen:true,BorderlessFullscreen:false,LockFPS:false,FPS:240,VSyncMenus:true,AntiAliasing:'Off',AutoplayJukebox:true,AlwaysPlayHitSound:false,EnableMissSound:true,EnableMenuMusic:true,VolumeMusic:50,VolumeSFX:50,VolumeHitSound:50,VolumeMissSound:50,VolumeMenuMusic:50,SetUserFolderPath:'',RecordReplays:true,OptionalPlaytestParameters:true};
 const xBox=document.createElement('div');xBox.id='xBox';$('settings').append(xBox);
-// Keep official .rhs names mapped synchronously before any import can run.
-Object.assign(RHS,{ApproachRate:'ar',SpawnDistance:'ad',CameraFov:'fov',SpinCamera:'spin',SpinBoundedCamera:'spinBound',FadeLength:'fade',HalfGhost:'ghost',DeathSlowdown:'deathSlow',PushBack:'pushback',CursorScale:'cursor',CursorOpacity:'cursorOpacity',CursorTrailEnabled:'trail',CursorTrailFadeTimeSeconds:'trailTime',CursorTrailOpacity:'trailOpacity',CursorTrailInheritFromCursor:'trailInherit',CursorTrailShrinkOverTime:'trailShrink',PanelOpacity:'hudOpacity',SongInfoEnabled:'showInfo',SongProgressBarEnabled:'showProgress',HealthBarEnabled:'showHealth',HealthBarAlpha:'healthAlpha',SongProgressBarAlpha:'barAlpha',PlayfieldGridEnabled:'grid',PlayfieldGridOpacity:'gridOpacity',PlayfieldGridThickness:'gridWidth',PlayfieldComboTextFontSize:'comboSize',PlayfieldComboTextVerticalPositionPercent:'comboY',InterfaceValuesFontSize:'fontSize',PlayfieldComboTextOpacity:'comboOpacity',LeftPanelPausesEnabled:'showPauses',LeftPanelGradeEnabled:'showGrade',LeftPanelAccuracyEnabled:'showAcc',RightPanelPointsEnabled:'showPoints',RightPanelMissesEnabled:'showMisses',RightPanelNotesEnabled:'showNotes'});
+for(const[k,,,f]of NEW)if(f)queueMicrotask(()=>RHS[f]=k);
 function drawExtra(){
  xBox.innerHTML='<h3>Other Rhythia settings</h3><small>Saved and exported, but they do not change this web version.</small>';
  for(const[k,v]of Object.entries({...MORE,...S.x})){
@@ -1370,15 +1369,20 @@ const RHS={PlayfieldComboTextFontSize:'comboSize',PlayfieldComboTextVerticalPosi
  CursorScale:'cursor',CursorOpacity:'cursorOpacity',CursorTrailEnabled:'trail',CursorTrailFadeTimeSeconds:'trailTime',CursorTrailOpacity:'trailOpacity',BorderOpacity:'borderOpacity',
  PlayfieldComboTextOpacity:'comboOpacity',HealthBarEnabled:'showHealth',SongInfoEnabled:'showInfo',SongProgressBarEnabled:'showProgress',LeftPanelPausesEnabled:'showPauses',
  Sensitivity:'sens',ApproachDistance:'ad',FoV:'fov',CameraParallax:'para',Pushback:'pushback',NoteSize:'note',CursorTrail:'trail',TrailTime:'trailTime',LocalOffset:'offset',EnableHitSound:'hits',DisplayFPS:'showFps',FadeIn:'fade',
- LeftPanelGradeEnabled:'showGrade',LeftPanelAccuracyEnabled:'showAcc',RightPanelPointsEnabled:'showPoints',RightPanelMissesEnabled:'showMisses',RightPanelNotesEnabled:'showNotes'};
-for(const[k,,,f]of NEW)if(f)RHS[f]=k;
+ LeftPanelGradeEnabled:'showGrade',LeftPanelAccuracyEnabled:'showAcc',RightPanelPointsEnabled:'showPoints',RightPanelMissesEnabled:'showMisses',RightPanelNotesEnabled:'showNotes',
+ GridParallax:'gridParallax',HitEffect:'hitEffect',SplashEffectRadius:'splashRadius',SplashEffectThickness:'splashWidth',SplashEffectOpacity:'splashAlpha',
+ BreakEffectSpeed:'breakSpeed',BreakEffectStartOpacity:'breakAlpha',BreakEffectFallSpeed:'breakFall',BreakEffectPieceCount:'breakCount',BreakEffectRandomization:'breakRandom',BreakEffectPushbackAmount:'breakPush',
+ BackgroundAccentFromHitNote:'accentHit',BackgroundTunnelEnabled:'tunnel',BackgroundTunnelOpacity:'tunnelAlpha',BackgroundSineEnabled:'sine',BackgroundSineOpacity:'sineAlpha',BackgroundSineAmbientOpacity:'sineAmbient',BackgroundSineOuterAmbientOpacity:'sineOuter',BackgroundSineLineWidth:'sineWidth',BackgroundSineWaveAmplitude:'sineAmp',BackgroundSineWaveDuration:'sineTime',
+ BackgroundChevronEnabled:'chev',BackgroundChevronOpacity:'chevAlpha',BackgroundChevronWidth:'chevWidth',BackgroundChevronGap:'chevGap',BackgroundChevronSpeedMultiplier:'chevSpeed',BackgroundChevronSmallSize:'chevSmall',BackgroundChevronLargeSize:'chevLarge',
+ BackgroundRaysEnabled:'rays',BackgroundRaysIntensity:'rayPower',BackgroundRaysOpacity:'rayAlpha',BackgroundRaysWidth:'rayWidth',BackgroundGridEnabled:'bgGrid',BackgroundGridOpacity:'bgGridAlpha',BackgroundGridLineWidth:'bgGridWidth',BackgroundGridCellSize:'bgCell',BackgroundGridCenterGap:'bgCenter',BackgroundGridSpeedMultiplier:'bgGridSpeed',BackgroundGridFadeFalloff:'bgFade',
+ PanelBackgroundOpacity:'panelBg',PanelGap:'panelGap',PanelAngle:'panelAngle',FailVignetteOpacity:'vignette',MissEffectOpacity:'missFx',SpinBoundedCamera:'spinBound',LeftPanelComboRingEnabled:'ring',ComboRingOpacity:'ringOpacity',RightPanelScoreEnabled:'showScore',HideLeaderboard:'hideBoard',GameSceneDisableGui:'guiOff',ReplayOverlayEnabled:'replayUI'};
 async function importRhythia(cfg,files){
  const val=k=>cfg[k]?.Value,base=p=>String(p).split(/[\\/]/).pop(),find=(dir,path)=>files.find(f=>f.name.startsWith(dir)&&base(f.name)===base(path));
  const rgbOf=prefix=>['Red','Green','Blue'].map(c=>val(prefix+c)??255),skipped=[];let count=0;
  const set=(k,v)=>{if(v===undefined||v===null||Number.isNaN(v))return;S[k]=LIM[k]?clamp(+v,...LIM[k]):v;count++};
  for(const[from,to]of Object.entries(RHS))set(to,val(from));
  if(val('FadeLength')!==undefined)set('fade',val('FadeLength')*100);
- if(val('NoteScale')!==undefined)set('note',val('NoteScale'));
+ if(val('NoteScale')!==undefined)set('note',.875*val('NoteScale'));
  for(const[k,prefix]of[['bg','Background'],['borderColor','BorderColor'],['cursorColor','CursorColor'],['comboColor','PlayfieldComboTextColor'],['textColor','InterfaceTextColor'],['trailColor','CursorTrailColor'],['healthColor','HealthBarColor'],['barColor','SongProgressBarColor'],['gridColor','PlayfieldGridColor'],['ringColor','ComboRingColor'],['hitColor','HitEffectColor'],['accentColor','BackgroundAccent'],['panelColor','PanelColor'],['vignetteColor','FailVignetteColor']])if(val(prefix+'Red')!==undefined)set(k,'#'+rgbOf(prefix).map(x=>clamp(Math.round(x),0,255).toString(16).padStart(2,'0')).join(''));
  if(val('VolumeMaster')!==undefined){const v=+val('VolumeMaster');set('volume',v>1?v/100:v)}
  const used=new Set([...Object.keys(RHS),'FadeLength','NoteScale','NoteColors','VolumeMaster','CursorSkin','BackgroundImages','ColorSet',...['Background','BorderColor','CursorColor','PlayfieldComboTextColor','InterfaceTextColor','CursorTrailColor','HealthBarColor','SongProgressBarColor','PlayfieldGridColor','ComboRingColor','HitEffectColor','BackgroundAccent','PanelColor','FailVignetteColor'].flatMap(p=>[p+'Red',p+'Green',p+'Blue'])]);
@@ -1410,7 +1414,7 @@ async function importRhythia(cfg,files){
  if(colorFile){const c=parseColors((await colorFile.blob.text()).trim());if(c.length)set('colors',c.join(','))}
  else if(COLORSETS[base(val('ColorSet')||'').replace(/\.txt$/,'')])set('colors',COLORSETS[base(val('ColorSet')).replace(/\.txt$/,'')]);
  else if(val('ColorSet'))skipped.push('note colors “'+base(val('ColorSet')).replace(/\.txt$/,'')+'” (not inside the file)');
- drawExtra();save('rhythiaSettings',S);syncUI();syncMods();resize();drawPreview();
+ save('rhythiaSettings',S);syncUI();syncMods();resize();drawPreview();
  const msg='Applied '+count+' Rhythia settings, kept '+kept+' others.'+(skipped.length?' Not imported: '+skipped.join(', ')+'.':'');
  $('sMsg').textContent=msg;say(msg);
 }
