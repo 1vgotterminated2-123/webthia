@@ -3405,7 +3405,7 @@ const show=()=>{const q=search.value.trim().toLowerCase();let hits=0;box.classLi
  none.hidden=!q||!!hits;grid.hidden=!!q||tab>=0;back.hidden=!!q||tab<0;tabs.hidden=true;{const n=!q&&tab>=0?GROUPS[tab][0]:'';head.querySelector('b').innerHTML=n?'<span>Settings &gt;</span> '+n:'Settings';head.querySelector('small').textContent=n?({System:'Core gameplay settings',Notes:'Note look and timing',Cursor:'Cursor and input',Camera:'Camera and parallax',Audio:'Volume and sounds',Effects:'Hit and miss effects',Background:'Playfield backgrounds',Interface:'HUD and panels'}[n]||n+' settings'):'Game Settings and Customizations';acts.hidden=!!n}[...tabs.children].forEach((b,n)=>b.setAttribute('aria-selected',!q&&n===tab))};
 GROUPS.forEach(([n],i)=>{const b=el('button','',n);b.setAttribute('role','tab');b.onclick=()=>{tab=i;search.value='';show();box.scrollTop=0};tabs.append(b)});
 search.oninput=()=>{show();box.scrollTop=0};
-back.textContent='‹';back.setAttribute('aria-label','All settings');head.insertBefore(back,head.lastChild);top.append(head,acts,search);box.replaceChildren(top,grid,none,...secs);show();
+back.innerHTML='<svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';back.setAttribute('aria-label','All settings');head.insertBefore(back,head.lastChild);top.append(head,acts,search);box.replaceChildren(top,grid,none,...secs);show();
 const cv=document.createElement('canvas');cv.id='sprev';cv.width=760;cv.height=430;document.body.append(cv);
 const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',name:'Settings Preview'};let g,t0=0,sim=0,key='';
 (function tick(now){requestAnimationFrame(tick);const on=box.style.display==='block';cv.style.display=on?'block':'none';if(!on)return;
@@ -3474,6 +3474,8 @@ body.edOpen #mc{display:none}
 html.mcur #ed,html.mcur #ed *{cursor:auto!important}
 html.mcur #ed button,html.mcur #ed select,html.mcur #ed label,html.mcur #ed .edcard,html.mcur #ed [data-a],html.mcur #ed input[type=range],html.mcur #ed input[type=checkbox]{cursor:pointer!important}
 html.mcur #ed canvas{cursor:crosshair!important}
+#edDivN{width:100%;margin-top:6px;padding:4px 8px!important;font-size:13px}
+html.mcur #ed canvas.edNoCur,#ed canvas.edNoCur{cursor:none!important}
 html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed input:not([type]){cursor:text!important}
 #ed{position:fixed;inset:0;z-index:40;background:#151515;color:#f4eff8;font:600 14px Nunito,system-ui,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
 #ed[hidden]{display:none!important}
@@ -3491,7 +3493,8 @@ html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed in
 #ed button.edpri:hover:not(:disabled){background:#c47bff}
 #ed button.eddng{color:#ff7b7b}#ed button.eddng:hover:not(:disabled){background:#ff5a5a33}
 #ed button.edic{width:38px;height:38px;padding:0;font-size:22px;display:grid;place-items:center;background:none;border:0}
-#ed button.edic:hover:not(:disabled){background:#ffffff14}
+#ed button.edic .lu{width:22px;height:22px;vertical-align:0}
+.edic:hover:not(:disabled){background:#ffffff14}
 #ed button.on{background:#b45cff;border-color:#b45cff}
 #ed input:not([type=range]):not([type=checkbox]):not([type=file]),#ed select{font:inherit;font-weight:700;background:#1c1c20;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:7px 10px;min-width:0;-webkit-user-select:text;user-select:text}
 #ed input:focus-visible,#ed select:focus-visible,#ed button:focus-visible,#ed canvas:focus-visible{outline:2px solid #b45cff;outline-offset:1px}
@@ -3660,7 +3663,7 @@ const fmt=(ms,fr)=>{ms=Math.max(0,ms||0);const s=ms/1000;return Math.floor(s/60)
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const DIFFS=['N/A','Easy','Medium','Hard','Logic','Tasukete'];
 const DIVS=[1,2,3,4,5,6,7,8,9,12,16,24,32],SNAPS=[1,.5,.25,0],SNL=['1','½','¼','Free'];
-const DEF_PREFS={div:4,snap:1,snapT:true,pps:200,rate:1,vol:.7,hs:true,hsVol:.6,metro:false,adv:false,appr:700,nums:true,keys:true};
+const DEF_PREFS={div:4,snap:1,snapT:true,pps:200,rate:1,vol:.7,hs:true,hsVol:.6,metro:false,adv:false,appr:700,nums:true,keys:true,cur:true,view:'editor'};
 const G_MIN=-.5,G_MAX=2.5;
 
 /* ---------- local project storage (IndexedDB) ---------- */
@@ -3676,7 +3679,7 @@ document.body.insertAdjacentHTML('beforeend',`
 <div id="ed" hidden>
  <section id="edHome">
   <div class="edbar">
-   <button class="edic" id="edBack" title="Back to menu" aria-label="Back to menu">‹</button>
+   <button class="edic" id="edBack" title="Back to menu" aria-label="Back to menu"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
    <b class="edtitle">Map Editor</b>
    <input id="edFilter" placeholder="Search projects" aria-label="Search projects" autocomplete="off">
    <span class="edgrow"></span>
@@ -3688,7 +3691,7 @@ document.body.insertAdjacentHTML('beforeend',`
  </section>
  <section id="edWork" hidden>
   <div class="edbar">
-   <button class="edic" id="edClose" title="Back to projects" aria-label="Back to projects">‹</button>
+   <button class="edic" id="edClose" title="Back to projects" aria-label="Back to projects"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
    <input id="edName" class="edname" aria-label="Map title" maxlength="80" autocomplete="off">
    <small id="edStatus">Saved</small>
    <span class="edgrow"></span>
@@ -3699,7 +3702,7 @@ document.body.insertAdjacentHTML('beforeend',`
    <button id="edTest" class="edpri" title="Add to my maps and play it">Test play</button>
   </div>
   <div class="edmain">
-   <aside class="edp edctl" id="edCtl"><div class="edsec"><h4>Beat divisor <b id="edvDiv"></b></h4><input type="range" id="edDiv" min="0" max="12" step="1" aria-label="Beat divisor"><div class="edticks" id="edTk"></div></div><div class="edsec"><h4>Grid snap <b id="edvSnap"></b></h4><input type="range" id="edSnap" min="0" max="3" step="1" aria-label="Grid snap"></div><hr><div class="edsec"><h4>Playback speed <b id="edvRate"></b></h4><input type="range" id="edRate" min="0.25" max="2" step="0.05" aria-label="Playback speed"></div><div class="edsec"><h4>Music volume <b id="edvVol"></b></h4><input type="range" id="edVol" min="0" max="1" step="0.01" aria-label="Music volume"></div><div class="edsec"><h4>Hit sound volume <b id="edvHs"></b></h4><input type="range" id="edHsVol" min="0" max="1" step="0.01" aria-label="Hit sound volume"></div><hr><div class="edsec"><h4>Timeline zoom <b id="edvZoom"></b></h4><input type="range" id="edZoom" min="0" max="100" step="1" aria-label="Timeline zoom"></div><div class="edsec"><h4>Preview range <b id="edvAppr"></b></h4><input type="range" id="edAppr" min="250" max="1500" step="50" aria-label="Preview range"></div></aside>
+   <aside class="edp edctl" id="edCtl"><div class="edsec"><h4>Beat divisor <b id="edvDiv"></b></h4><input type="range" id="edDiv" min="0" max="12" step="1" aria-label="Beat divisor"><div class="edticks" id="edTk"></div><input type="number" id="edDivN" min="1" max="128" step="1" inputmode="numeric" aria-label="Custom beat divisor" title="Type any beat divisor from 1 to 128 (for example 5, 7, 10, 20)" placeholder="Custom 1/…"></div><div class="edsec"><h4>Grid snap <b id="edvSnap"></b></h4><input type="range" id="edSnap" min="0" max="3" step="1" aria-label="Grid snap"></div><hr><div class="edsec"><h4>Playback speed <b id="edvRate"></b></h4><input type="range" id="edRate" min="0.25" max="2" step="0.05" aria-label="Playback speed"></div><div class="edsec"><h4>Music volume <b id="edvVol"></b></h4><input type="range" id="edVol" min="0" max="1" step="0.01" aria-label="Music volume"></div><div class="edsec"><h4>Hit sound volume <b id="edvHs"></b></h4><input type="range" id="edHsVol" min="0" max="1" step="0.01" aria-label="Hit sound volume"></div><hr><div class="edsec"><h4>Timeline zoom <b id="edvZoom"></b></h4><input type="range" id="edZoom" min="0" max="100" step="1" aria-label="Timeline zoom"></div><div class="edsec"><h4>Preview range <b id="edvAppr"></b></h4><input type="range" id="edAppr" min="250" max="1500" step="50" aria-label="Preview range"></div></aside>
    <div class="edp edstage"><canvas id="edGrid" tabindex="0" aria-label="Note grid. Click to place a note at the playhead."></canvas></div>
    <aside class="edp edside">
     <div class="edtabs" role="tablist" id="edTabs"></div>
@@ -3714,6 +3717,9 @@ document.body.insertAdjacentHTML('beforeend',`
     <span class="edgrow"></span>
     <button id="edHs" title="Play a tick on every note">Hit sounds</button>
     <button id="edMet" title="Metronome click on every beat">Metronome</button>
+    <button id="edSnapT" title="On: notes and the playhead snap to the beat divisor. Off: place notes at any millisecond, off the beat">Snap to beat</button>
+    <button id="edCur" title="Show a preview cursor on the grid. It follows your mouse, and glides between notes during playback when the mouse is elsewhere">Preview cursor</button>
+    <button id="edView" title="Switch how the grid looks: the editor's own view, or the game view using your own settings (approach rate, note size, colors, fade, cursor, parallax...)">View: Editor</button>
    </div>
    <canvas id="edTL" tabindex="0" aria-label="Timeline"></canvas>
   </div>
@@ -3871,8 +3877,84 @@ async function showHome(){
  else if(f&&h.indexOf('edproj')<0)h+='<p class="edempty">No projects match “'+esc(f)+'”.</p>';
  $('edCards').innerHTML=h;
 }
+/* game settings used by the editor's "My settings" view (read from the same storage the game saves to) */
+let GS={},GSimg=null,GSimgSrc='',edTrail=[],GV=null;
+const SQ_OFF=(()=>{const r=.45,p=[];for(const[sx,sy,q]of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=5;i++){const a=(q+i/5)*Math.PI/2;p.push([sx*(1-r)+Math.cos(a)*r,sy*(1-r)+Math.sin(a)*r])}return p})();
+const BOX_OFF=[[1,1],[-1,1],[-1,-1],[1,-1]];
+function readGS(){
+ let s={};try{s=JSON.parse(localStorage.getItem('rhythiaSettings'))||{}}catch{}
+ const n=(k,d)=>{const v=+s[k];return s[k]==null||s[k]===''||!isFinite(v)?d:v},b=(k,d)=>s[k]==null?d:!!s[k],c=(k,d)=>typeof s[k]==='string'&&s[k]?s[k]:d;
+ GS={ar:Math.max(1,n('ar',32)),ad:Math.max(1,n('ad',16)),note:n('note',.875),fade:n('fade',50),ghost:b('ghost',false),para:n('para',3),noteOpacity:n('noteOpacity',1),shape:c('noteShape','Rounded'),
+  bg:c('bg','#333333'),borderColor:c('borderColor','#ffffff'),borderOpacity:n('borderOpacity',.11),grid:b('grid',false),gridColor:c('gridColor','#ffffff'),gridOpacity:n('gridOpacity',1),gridWidth:n('gridWidth',2),gridParallax:n('gridParallax',0),
+  trail:b('trail',true),trailTime:n('trailTime',.12),trailOpacity:n('trailOpacity',.28),trailColor:c('trailColor','#ffffff'),trailInherit:b('trailInherit',true),trailShrink:b('trailShrink',false),
+  cursor:n('cursor',1),cursorColor:c('cursorColor','#ffffff'),cursorOpacity:n('cursorOpacity',1),cursorRot:n('cursorRot',0)};
+ const src=typeof s.cursorImg==='string'?s.cursorImg:'';
+ if(src!==GSimgSrc){GSimgSrc=src;GSimg=src?Object.assign(new Image(),{src}):null}
+}
+function syncView(){
+ if(!P)return;const g=P.prefs.view==='game';
+ $('edView').textContent='View: '+(g?'My settings':'Editor');$('edView').classList.toggle('on',g);
+ $('edCur').classList.toggle('on',!!P.prefs.cur);$('edSnapT').classList.toggle('on',!!P.prefs.snapT);gcv.classList.toggle('edNoCur',!!P.prefs.cur);
+}
+/* where the preview cursor is, in game units (-1.5..1.5): the mouse if it is over the grid, otherwise it glides between notes while playing */
+function curPos(){
+ if(!P||!P.prefs.cur)return null;
+ if(hv)return{x:hv.x-1,y:hv.y-1};
+ if(!playing||!P.notes.length)return null;
+ const i=lowerBound(playT+.001),nx=P.notes[i],pv=P.notes[i-1];
+ let q;if(!pv)q=nx;else if(!nx)q=pv;else{let k=clamp((playT-pv.t)/Math.max(1,nx.t-pv.t),0,1);k=k*k*(3-2*k);return{x:clamp(pv.x+(nx.x-pv.x)*k,-.5,2.5)-1,y:clamp(pv.y+(nx.y-pv.y)*k,-.5,2.5)-1}}
+ return{x:q.x-1,y:q.y-1};
+}
+function drawPreviewCursor(x,u,cx,cy,game){
+ const cp=curPos();const now=performance.now();
+ if(!game)edTrail.length=0;
+ if(!cp){while(edTrail.length&&now-edTrail[0][2]>GS.trailTime*1000)edTrail.shift();return}
+ let wx=cp.x,wy=cp.y,px,py;
+ if(game){wx=clamp(wx,-1.36875,1.36875);wy=clamp(wy,-1.36875,1.36875);const q=GV.pj(wx,wy,0);px=q[0];py=q[1]}
+ else{wx=clamp(wx,-1.5,1.5);wy=clamp(wy,-1.5,1.5);px=cx+wx*u;py=cy+wy*u}
+ x.save();
+ if(game){
+  if(GS.trail){edTrail.push([px,py,now]);while(edTrail.length&&now-edTrail[0][2]>GS.trailTime*1000)edTrail.shift();
+   for(const[tx,ty,at]of edTrail){const k=Math.max(0,1-(now-at)/(GS.trailTime*1000));x.globalAlpha=k*GS.trailOpacity;x.beginPath();x.arc(tx,ty,u*.05*(GS.trailShrink?k:1),0,7);x.fillStyle=GS.trailInherit?GS.cursorColor:GS.trailColor;x.fill()}}
+  x.globalAlpha=GS.cursorOpacity;
+  if(GSimg&&GSimg.complete&&GSimg.naturalWidth){const r=u*.15*GS.cursor;x.translate(px,py);x.rotate(now/1000*GS.cursorRot*Math.PI/180);x.drawImage(GSimg,-r,-r,2*r,2*r)}
+  else{x.beginPath();x.arc(px,py,u*.07*GS.cursor,0,7);x.lineWidth=2;x.strokeStyle=GS.cursorColor;x.stroke()}
+ }else{
+  x.beginPath();x.arc(px,py,u*.07,0,7);x.fillStyle='rgba(255,255,255,.14)';x.fill();x.lineWidth=2;x.strokeStyle='rgba(255,255,255,.95)';x.stroke();
+  x.beginPath();x.arc(px,py,2,0,7);x.fillStyle='#fff';x.fill();
+ }
+ x.restore();x.globalAlpha=1;
+}
+/* the game's own look: its perspective (camera distance 3.75), parallax, approach speed/distance, fade, note shape/size/colors, grid, border and cursor */
+function drawGameView(x,W,Hh,u,cx,cy,t,BW){
+ const CD=3.75,cp=curPos(),para=cp?clamp(cp.x,-1.36875,1.36875)*GS.para/40:0,paraY=cp?clamp(cp.y,-1.36875,1.36875)*GS.para/40:0;
+ const pj=(wx,wy,z)=>{const s=CD/(CD+z);return[cx+(wx-para)*u*s,cy+(wy-paraY)*u*s,u*s,s]};
+ GV={pj};
+ x.fillStyle=GS.bg;x.fillRect(0,0,W,Hh);
+ const path=(pts,z,close)=>{x.beginPath();pts.forEach(([a,b],i)=>{const q=pj(a,b,z);i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});if(close)x.closePath()};
+ x.strokeStyle=GS.borderColor;x.globalAlpha=GS.borderOpacity;x.lineWidth=2;path([[-1.5,-1.5],[1.5,-1.5],[1.5,1.5],[-1.5,1.5]],0,true);x.stroke();x.globalAlpha=1;
+ if(GS.grid){x.strokeStyle=GS.gridColor;x.globalAlpha=GS.gridOpacity;x.lineWidth=GS.gridWidth;const gx=(cp?cp.x:0)*GS.gridParallax*.1,gy=(cp?cp.y:0)*GS.gridParallax*.1;for(const v of[-.5,.5]){path([[v+gx,-1.5],[v+gx,1.5]],0);x.stroke();path([[-1.5,v+gy],[1.5,v+gy]],0);x.stroke()}x.globalAlpha=1}
+ if(P.prefs.keys){x.fillStyle='rgba(255,255,255,.16)';x.font='900 '+Math.round(u*.32)+'px Nunito,system-ui';x.textAlign='center';x.textBaseline='middle';[...'QWEASDZXC'].forEach((c,i)=>{const q=pj((i%3)-1,((i/3)|0)-1,0);x.fillText(c,q[0],q[1])})}
+ const spd=GS.ar/1000,limitT=t+GS.ad/spd,ns=P.notes,lo=lowerBound(t-BW),hi=lowerBound(limitT+1),half=GS.note/2;
+ const offs=GS.shape==='Rounded'?SQ_OFF:BOX_OFF;
+ const np=(wx,wy,z)=>{x.beginPath();offs.forEach((o,i)=>{const q=pj(wx+o[0]*half,wy+o[1]*half,z);i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});x.closePath()};
+ for(let i=hi-1;i>=lo;i--){
+  const n=ns[i],dt=n.t-t,z=Math.max(0,dt*spd),wx=n.x-1,wy=n.y-1;
+  let a=GS.fade?clamp((GS.ad-z)/(GS.ad*GS.fade/100),0,1):1;
+  if(GS.ghost)a*=clamp(.2+.8*(z/GS.ad-.06)/.18,.2,1);
+  a=Math.pow(a*GS.noteOpacity,1/1.7);
+  const col=colors[i%colors.length],q=pj(wx,wy,z),cur=Math.abs(dt)<=BW,sl=sel.has(n.id);
+  x.globalAlpha=a;x.strokeStyle=x.fillStyle=col;x.lineWidth=Math.max(1,q[2]*half*.22);
+  if(GS.shape==='Cube'){np(wx,wy,z+half);x.stroke();for(const o of BOX_OFF){const m=pj(wx+o[0]*half,wy+o[1]*half,z),k=pj(wx+o[0]*half,wy+o[1]*half,z+half);x.beginPath();x.moveTo(m[0],m[1]);x.lineTo(k[0],k[1]);x.stroke()}}
+  np(wx,wy,z);GS.shape==='Plane'?x.fill():x.stroke();
+  x.globalAlpha=1;
+  if(P.prefs.nums&&q[3]>.45&&a>.3){x.fillStyle='#fff';x.font='800 '+Math.round(14*q[3])+'px Nunito,system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),q[0],q[1])}
+  if(sl||cur){const h=half*u*q[3]+(sl?5:3.5);x.strokeStyle=sl?'#fff':'rgba(255,255,255,.7)';x.lineWidth=sl?2.5:1.5;x.strokeRect(q[0]-h,q[1]-h,h*2,h*2)}
+ }
+ x.globalAlpha=1;
+}
 function openEditor(){
- if(isOpen)return;isOpen=true;ED.hidden=false;document.body.classList.add('edOpen');
+ if(isOpen)return;readGS();isOpen=true;ED.hidden=false;document.body.classList.add('edOpen');
  const pb=$('pvBtn');if(pb&&pb.textContent==='❚❚')pb.click();
  try{colors=String((JSON.parse(localStorage.getItem('rhythiaSettings'))||{}).colors||'#ff3d8b,#4fe3ff').split(',').filter(Boolean)}catch{}
  if(!colors.length)colors=['#ff3d8b','#4fe3ff'];
@@ -3889,7 +3971,7 @@ async function openProject(rec){
  sortNotes();sel=new Set();H.u=[];H.r=[];playT=0;A.rate=P.prefs.rate||1;drag=null;
  await setAudio(P.audio);
  $('edName').value=P.name;$('edLoad').hidden=true;
- $('edHs').classList.toggle('on',P.prefs.hs);$('edMet').classList.toggle('on',P.prefs.metro);syncCtl();
+ $('edHs').classList.toggle('on',P.prefs.hs);$('edMet').classList.toggle('on',P.prefs.metro);syncView();syncCtl();
  setStatus('Saved');updPlay();updHist();buildTools();buildTabs();refreshPane();need=true;
  setTimeout(()=>{need=true},60);saveNow();
 }
@@ -4105,7 +4187,7 @@ function refreshPane(force){
   else if(f==='diff'){P.diff=t.value;changed()}
   else if(f==='pt-t'||f==='pt-b'){const i=+t.dataset.i;pushUndo();if(f==='pt-t')P.points[i].t=Math.max(0,+t.value||0);else P.points[i].bpm=clamp(+t.value||120,20,999);P.points.sort((x,y)=>x.t-y.t);changed(true)}
   else if(f==='mk-n'){P.marks[+t.dataset.i].name=t.value;changed()}
-  else if(f==='snapT'||f==='adv'||f==='nums'||f==='keys'){P.prefs[f]=t.checked;changed()}
+  else if(f==='snapT'||f==='adv'||f==='nums'||f==='keys'){P.prefs[f]=t.checked;if(f==='snapT')syncView();changed()}
  });
  side.addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f||!P)return;if(f==='hsVol'){P.prefs.hsVol=+t.value;if(A.fx)A.fx.gain.value=P.prefs.hsVol;changed()}else if(f==='appr'){P.prefs.appr=+t.value;changed();const l=t.previousElementSibling?.querySelector('small');if(l)l.textContent='('+t.value+' ms of notes ahead)'}});
 }
@@ -4122,14 +4204,18 @@ const pct=el=>el.style.setProperty('--p',((+el.value-+el.min)/(+el.max-+el.min)*
 function syncCtl(){
  if(!P)return;const p=P.prefs,set=(id,v,txt,lab)=>{const e=$(id);e.value=v;pct(e);if(lab)$(lab).textContent=txt};
  const di=Math.max(0,DIVS.indexOf(p.div)),si=Math.max(0,SNAPS.indexOf(p.snap));
- set('edDiv',di,'1/'+DIVS[di],'edvDiv');set('edSnap',si,SNL[si],'edvSnap');set('edRate',p.rate,p.rate.toFixed(2)+'×','edvRate');
+ {const near=DIVS.reduce((b,d,k)=>Math.abs(d-p.div)<Math.abs(DIVS[b]-p.div)?k:b,0),dn=$('edDivN');set('edDiv',DIVS.includes(p.div)?di:near,'1/'+p.div,'edvDiv');if(document.activeElement!==dn)dn.value=p.div}set('edSnap',si,SNL[si],'edvSnap');set('edRate',p.rate,p.rate.toFixed(2)+'×','edvRate');
  set('edVol',p.vol,Math.round(p.vol*100)+'%','edvVol');set('edHsVol',p.hsVol,Math.round(p.hsVol*100)+'%','edvHs');
  set('edZoom',zoomToSlider(p.pps),p.pps+' px/s','edvZoom');set('edAppr',p.appr,p.appr+' ms','edvAppr');
 }
 {
  $('edTk').innerHTML=DIVS.map(d=>'<i data-l="'+([1,2,4,8,16,32].includes(d)?d:'')+'"></i>').join('');
  const L=(id,fn)=>$(id).addEventListener('input',e=>{if(!P)return;fn(+e.target.value);syncCtl()});
- L('edDiv',v=>{P.prefs.div=DIVS[v];changed()});L('edSnap',v=>{P.prefs.snap=SNAPS[v];changed()});
+ L('edDiv',v=>{P.prefs.div=DIVS[v];changed()});
+ {const dn=$('edDivN'),apply=final=>{const v=Math.round(+dn.value);if(dn.value!==''&&v>=1&&v<=128){if(v!==P.prefs.div){P.prefs.div=v;changed();need=true}if(final)dn.value=v;syncCtl()}else if(final){dn.value=P.prefs.div}};
+  dn.addEventListener('input',()=>{if(P)apply(false)});dn.addEventListener('change',()=>{if(P)apply(true)});dn.addEventListener('blur',()=>{if(P)apply(true)});
+  dn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){apply(true);dn.blur()}if(e.key==='Escape'){dn.value=P.prefs.div;dn.blur()}});
+  $('edSnapT').onclick=()=>{P.prefs.snapT=!P.prefs.snapT;syncView();changed();need=true;refreshPane();toast(P.prefs.snapT?'Snapping to the beat.':'Free placement: notes can go off the beat.')}}L('edSnap',v=>{P.prefs.snap=SNAPS[v];changed()});
  L('edVol',v=>{P.prefs.vol=v;if(A.mus)A.mus.gain.value=v;changed()});
  L('edHsVol',v=>{P.prefs.hsVol=v;if(A.fx)A.fx.gain.value=v;changed()});
  L('edAppr',v=>{P.prefs.appr=v;changed()});L('edZoom',v=>{P.prefs.pps=sliderToZoom(v);need=true});
@@ -4137,6 +4223,8 @@ function syncCtl(){
  $('edRate').addEventListener('input',e=>{$('edvRate').textContent=(+e.target.value).toFixed(2)+'×';pct(e.target)});
  $('edRate').addEventListener('change',e=>{if(P){setRate(+e.target.value);syncCtl()}});
  $('edRate').addEventListener('dblclick',()=>{if(P){setRate(1);syncCtl()}});
+ $('edCur').onclick=()=>{P.prefs.cur=!P.prefs.cur;syncView();changed();need=true};
+ $('edView').onclick=()=>{P.prefs.view=P.prefs.view==='game'?'editor':'game';if(P.prefs.view==='game')readGS();edTrail.length=0;syncView();changed();need=true;toast(P.prefs.view==='game'?'Showing the game view with your settings.':'Showing the editor view.')};
  $('edHs').onclick=()=>{P.prefs.hs=!P.prefs.hs;$('edHs').classList.toggle('on',P.prefs.hs);changed()};
  $('edMet').onclick=()=>{P.prefs.metro=!P.prefs.metro;$('edMet').classList.toggle('on',P.prefs.metro);changed()};
  $('edPlay').onclick=()=>playing?pause():play();
@@ -4181,6 +4269,8 @@ function drawGrid(){
  const x=fitCanvas(gcv),W=gcv.cw,Hh=gcv.ch,{u,cx,cy}=gridGeom(),t=playT,APP=P.prefs.appr,BW=beatWin();
  x.clearRect(0,0,W,Hh);
  const pr=(gx,gy,z)=>{const s=scz(z);return[cx+(gx-1)*u*s,cy+(gy-1)*u*s]};
+ const gameView=P.prefs.view==='game';
+ if(gameView)drawGameView(x,W,Hh,u,cx,cy,t,BW);else{
  // tunnel
  x.lineWidth=1;
  for(let i=4;i>=1;i--){const z=i/4,a=.035+.2*(1-z),p0=pr(-.5,-.5,z),p1=pr(2.5,2.5,z);x.strokeStyle='rgba(255,255,255,'+a+')';x.strokeRect(p0[0],p0[1],p1[0]-p0[0],p1[1]-p0[1])}
@@ -4203,9 +4293,12 @@ function drawGrid(){
   else if(cur){x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.5;x.strokeRect(px-h-3,py-h-3,h*2+6,h*2+6)}
   if(P.prefs.nums&&s>.45&&a>.3){x.fillStyle='#fff';x.font='800 '+Math.round(14*s)+'px Nunito,system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),px,py)}
  }
+ }
  x.globalAlpha=1;
  // hover ghost
  if(hv&&!drag){const gx=snapPos(hv.x),gy=snapPos(hv.y),p=pr(gx,gy,0),h=u*.4;x.setLineDash([5,4]);x.strokeStyle='rgba(180,92,255,.9)';x.lineWidth=2;x.strokeRect(p[0]-h,p[1]-h,h*2,h*2);x.setLineDash([])}
+ drawPreviewCursor(x,u,cx,cy,gameView);
+ if(edTrail.length)need=true;
  // hud
  x.textAlign='left';x.textBaseline='top';x.fillStyle='#fff';x.font='900 22px Nunito,system-ui';x.fillText(fmt(t,1),14,12);
  const cn=curNotes().length;x.font='700 12px Nunito,system-ui';x.fillStyle='#a99dbb';
@@ -4402,7 +4495,7 @@ addEventListener('keydown',e=>{
  if(k==='End'){e.preventDefault();seek(P.len);return}
  if(k==='Delete'||k==='Backspace'){e.preventDefault();if(sel.size)delSel();return}
  if(k==='KeyB'){e.preventDefault();pushUndo();P.marks.push({t:Math.round(playT),name:'Bookmark '+(P.marks.length+1)});P.marks.sort((a,b)=>a.t-b.t);changed(true);toast('Bookmark added');return}
- if(k==='BracketLeft'||k==='BracketRight'){e.preventDefault();const i=clamp(DIVS.indexOf(P.prefs.div)+(k==='BracketRight'?1:-1),0,DIVS.length-1);P.prefs.div=DIVS[i];changed();syncCtl();return}
+ if(k==='BracketLeft'||k==='BracketRight'){e.preventDefault();const dv=P.prefs.div,up=k==='BracketRight',nx=up?DIVS.find(d=>d>dv):DIVS.findLast(d=>d<dv);if(nx!=null){P.prefs.div=nx;changed();syncCtl()}return}
  if(CELL[k]&&!e.repeat){e.preventDefault();const[cx,cy]=CELL[k];placeAt(cx,cy,true)}
 },true);
 
