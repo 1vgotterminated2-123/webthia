@@ -1114,7 +1114,7 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}
 /* ---------- settings ---------- */
 const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['window','Hit Window (ms)',55],['early','Early Hit (ms)',10],['hitbox','Hitbox width',1.1375],['note','Note size',.875],
 ['fade','Fade length (%)',50],['ghost','Half Ghost',false],['pushback','Note pushback',true],['para','Parallax',3],['spin','Spin Camera',false],['fov','Camera FOV',70],
-['lock','Lock mouse',false],['sens','Sensitivity (locked)',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
+['lock','Lock mouse',false],['sens','Sensitivity (locked mouse and touch)',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
 ['comboColor','Combo text color','#ffffff'],['textColor','HUD text color','#ffffff'],['trailColor','Trail color','#ffffff'],['healthColor','Health bar color','#00dc50'],['barColor','Progress bar color','#000000'],['gridColor','Grid color','#ffffff'],['comboSize','Combo text size',100],['comboY','Combo text height (%)',85],['fontSize','HUD value size',1],['hudOpacity','HUD opacity',1],['cursorRot','Cursor rotation speed',0],['trailInherit','Trail uses cursor color',true],['trailShrink','Trail shrinks',false],['healthAlpha','Health bar opacity',0.86],['barAlpha','Progress bar opacity',1],['grid','Playfield grid',false],['gridOpacity','Grid opacity',1],['gridWidth','Grid thickness',2],['deathSlow','Death slowdown',true],['noteOpacity','Note opacity',1],['cursorOpacity','Cursor opacity',1],['cursorColor','Cursor color','#ffffff'],['trailTime','Trail length (s)',.12],['trailOpacity','Trail opacity',.28],
 ['bg','Background color','#333333'],['borderColor','Border color','#ffffff'],['borderOpacity','Border opacity',.11],['comboOpacity','Combo text opacity',.08],
 ['showInfo','Show song title and time',true],['showProgress','Show progress bar',true],['showPauses','Show pauses',true],['showGrade','Show grade',true],['showAcc','Show accuracy',true],['showPoints','Show points',true],['showMisses','Show misses',true],['showNotes','Show notes',true]];
@@ -1135,10 +1135,10 @@ const NEW=[['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',fal
 ['cursorCombo','Combo effect (behind cursor once goal grade is reached)',false],['cursorComboGrade','Combo effect goal grade','S'],['cursorComboSize','Combo effect size (× cursor size)',2],['cursorComboOpacity','Combo effect opacity',1],
 ['cursorHit','Cursor hit image (shown after hitting a note)',false],['cursorHitTime','Hit image duration (s)',.15],
 ['cursorMiss','Cursor miss image (shown after missing a note)',false],['cursorMissTime','Miss image duration (s)',.3],
-['cursorTouchMode','Touch control (Trackpad = drag anywhere, Direct = cursor under finger)','Trackpad'],['cursorTouchSens','Touch sensitivity (Trackpad mode)',1]];
+['cursorTouchMode','Touch mode','Trackpad']];
 for(const[k,l,d,f]of NEW){DEFS.push([k,l,d]);S[k]??=load('rhythiaSettings')[k]??d}
 for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1,d*4)];
-Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2],cursorTouchSens:[.1,5]});
+Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
  const SEL={cursorComboGrade:['SS','S','A','B','C','D'],cursorTouchMode:['Trackpad','Direct']};const i=document.createElement(SEL[k]?'select':'input');if(SEL[k])SEL[k].forEach(g=>i.add(new Option(g)));else{i.type=typeof def==='boolean'?'checkbox':typeof def==='number'?'number':'text';i.step='any'}
@@ -2589,14 +2589,17 @@ function finish(failed,endAt){setPB(false);
 
 /* ---------- input ---------- */
 // pointerrawupdate delivers samples as they arrive; getCoalescedEvents recovers any the browser bundled together
-let lockAt=0,mouseId=null,ax=NaN,ay=NaN,touchId=null,pa=null,ptrType='mouse'; // touchId: the one finger steering; pa: last pen/touch point (trackpad-style movement)
+let lockAt=0,mouseId=null,ax=NaN,ay=NaN,pa=null,ptrType='mouse',ptrAt=0; // pa: last pen/touch point (trackpad-style movement); ptrAt: when a pen/touch pointer event last arrived
 // remember which physical pointer the player is actually using (whatever they last clicked with), so a second device can't steer the cursor
 addEventListener('pointerdown',e=>{ptrType=e.pointerType;
  if(e.pointerType==='mouse')mouseId=e.pointerId; // only mice are filtered by id; a pen or finger must never be locked out by an old mouse
- else if(e.pointerType==='touch'&&e.isPrimary){touchId=e.pointerId;pa=null;if(G&&!G.replay&&!G.paused&&S.cursorTouchMode==='Direct')G.jumped=true} // a new touch point must not sweep through notes
+ else{ptrAt=performance.now();
+  if(e.pointerType==='touch'&&e.isPrimary){pa=null;
+   // a finger landing on the playfield: Direct puts the cursor there without sweeping across notes, Trackpad just remembers where the drag starts
+   if(e.target===canvas&&G&&!G.replay&&!G.paused&&!G.over){if(S.cursorTouchMode==='Direct')G.jumped=true;onMouse(e)}}}
 },true);
 addEventListener('pointermove',e=>{ptrType=e.pointerType},true);
-{const endTouch=e=>{if(e.pointerType==='touch'&&e.pointerId===touchId){touchId=null;pa=null}};addEventListener('pointerup',endTouch,true);addEventListener('pointercancel',endTouch,true)}
+{const endTouch=e=>{if(e.pointerType==='touch'&&e.isPrimary)pa=null};addEventListener('pointerup',endTouch,true);addEventListener('pointercancel',endTouch,true)}
 // Cursor input.
 //  Absolute mode (mouse not locked): the OS cursor position IS the cursor, so every position is trusted as it comes. (An earlier "speed limit"
 //  filter threw away any jump over ~25 px/ms. A fast flick or a trackpad swipe covers that in one event, so the cursor froze mid-sweep, and
@@ -2638,7 +2641,7 @@ function flushHeld(){
 function onMouse(e){
  if(!G||G.paused||(G.over&&!G.dying)||G.replay)return;
  const type=e.pointerType||'mouse';
- if(type==='touch'){if(!e.isPrimary||e.pointerId!==touchId)return} // only the finger that is steering
+ if(type==='touch'){if(!e.isPrimary)return} // only the first finger steers; a resting palm or second finger is ignored
  else if(type==='mouse'){if(e.isPrimary===false)return;if(mouseId!==null&&e.pointerId!==mouseId)return} // a second mouse that isn't the one being used
  const t=now(),ms=performance.now();
  if(type!=='mouse')return onPenTouch(e,type==='touch',t,ms);
@@ -2661,6 +2664,7 @@ function onMouse(e){
 //  Pen: cursor sits under the pen tip (or moves by pen deltas if Spin camera is on).
 //  Touch: "Trackpad" moves the cursor by how far the finger drags (the finger never hides it); "Direct" puts it under the finger.
 function onPenTouch(e,touch,t,ms){
+ ptrAt=performance.now();
  const l0=e.getCoalescedEvents?.()||[],list=l0.length?l0:[e];
  if(G.jumped)inReset();
  if(touch?S.cursorTouchMode==='Direct':!S.spin)return absMove(list,e,t,ms);
@@ -2671,7 +2675,7 @@ function onPenTouch(e,touch,t,ms){
   if(pa&&ts-pa.ts<150&&!G.jumped){const dx=x-pa.x,dy=y-pa.y;if(dx||dy)out.push({dx,dy,ts})} // a long gap (pen left and re-entered, or the game was paused) is not movement
   pa={x,y,ts};
  }
- moveBy(out,t,ms,touch?S.cursorTouchSens:S.sens);
+ moveBy(out,t,ms);
 }
 function absMove(list,e,t,ms){
  const k=CD/focal()/Math.max(.2,1-S.para/40);
@@ -2685,8 +2689,14 @@ function absMove(list,e,t,ms){
  addEventListener(raw?'pointerrawupdate':'pointermove',e=>{if(!(raw&&e.pointerType==='touch'))onMouse(e)});
  // touch is always read from pointermove (not every browser sends raw updates for fingers); pens are read from both, which is safe because repeated positions are ignored
  if(raw)addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')onMouse(e)})}
-// tapping the playfield on a touch screen sets the cursor straight away in Direct mode
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.isPrimary&&G&&!G.replay&&!G.paused&&!G.over&&S.cursorTouchMode==='Direct')onMouse(e)});
+// Fallback for browsers that don't deliver pointer events for fingers: the same logic fed from touch events. It stays out of the way
+// whenever pointer events are arriving (so nothing is ever counted twice), and ignores stylus touches (the pen path handles those).
+{const live=()=>G&&!G.paused&&!(G.over&&!G.dying)&&!G.replay&&performance.now()-ptrAt>250;
+ const tf=e=>{const t0=e.touches[0];if(!t0||t0.touchType==='stylus'||!live())return;onPenTouch({clientX:t0.clientX,clientY:t0.clientY,timeStamp:e.timeStamp},true,now(),performance.now());ptrAt=0};
+ canvas.addEventListener('touchstart',e=>{if(!live())return;pa=null;if(S.cursorTouchMode==='Direct')G.jumped=true;tf(e)},{passive:true});
+ canvas.addEventListener('touchmove',tf,{passive:true});
+ for(const ev of['touchend','touchcancel'])canvas.addEventListener(ev,()=>{if(!e0())pa=null},{passive:true});
+ function e0(){return performance.now()-ptrAt<250}}
 canvas.onpointerdown=e=>{if(e.pointerType==='mouse'&&!document.pointerLockElement)lockMouse()};canvas.oncontextmenu=e=>e.preventDefault();
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();stopPreview();drawPreview()}});
