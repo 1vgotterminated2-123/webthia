@@ -1748,7 +1748,7 @@ async function recalcRP(){
  for(const [id,arr] of Object.entries(hist))for(const p of (Array.isArray(arr)?arr:[])){
   if(!p)continue;const mid=p.mapId||id;
   if(Number(p.stars)>0&&!starsOf.has(mid))starsOf.set(mid,Number(p.stars));
-  if(!(Number(p.rp)>0)||!(Number(p.stars)>0)||p.acc==null)continue;
+  if(p.failed||!(Number(p.rp)>0)||!(Number(p.stars)>0)||p.acc==null)continue;
   const v=rpFor(Number(p.stars),+p.acc,p.speed||1);
   if(v!==p.rp){p.rp=v;changed.push(p)}
   byMap.set(mid,Math.max(byMap.get(mid)||0,v));
@@ -3024,19 +3024,21 @@ function renderLocalPlays(){
   wrap.append(row);
  });
 }
+// RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
+const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1):(Number(p.rp)||0)):(p.rp||0);
 async function showSavedPlay(p,loud){
  p=await hydratePlay(p);
  await ensureReplayMap(p,loud);
  const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName||'Unknown map',mapper:p.mapper||'Unknown',diff:p.diff||'N/A',kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
- LAST={start:Number(p.from)>0?p.from-1500*(p.speed||1):undefined,m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.rp||0};
+ LAST={start:Number(p.from)>0?p.from-1500*(p.speed||1):undefined,m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.failed?0:(p.rp||0)};
  LAST.entry=p;LAST.saved=true;
  $('rTitle').textContent=p.mapName||m.name;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
  $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent=p.date?'Played on '+new Date(p.date).toLocaleString():'Saved play';
  const gd=$('rGrade'),savedHasHits=Number(p.hits)>0,savedGrade=savedHasHits?(p.grade||gradeOf(Number(p.acc||0))):'';gd.textContent=savedGrade;gd.hidden=!savedGrade;gd.style.color=GRADE_COL[savedGrade]||'#fff';
  $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of [['Score',(Number(p.score)||0).toLocaleString()],['Accuracy',Number(p.hits)>0?(Number(p.acc)||0).toFixed(2)+'%':'--'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',(p.rp||0)+' RP']]){
+ for(const[a,b]of [['Score',(Number(p.score)||0).toLocaleString()],['Accuracy',Number(p.hits)>0?(Number(p.acc)||0).toFixed(2)+'%':'--'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',savedShownRP(p)+' RP']]){
   const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)
  }
  syncResBtns();
@@ -3054,7 +3056,7 @@ async function showSavedPlay(p,loud){
 
 function allSavedScores(){
  const h=savedPlays(),out=[];
- for(const [mapId,arr] of Object.entries(h))for(const p of (Array.isArray(arr)?arr:[]))if(!(Number(p.from)>0))out.push({...p,mapId:p.mapId||mapId}); // practice runs are not part of profile stats
+ for(const [mapId,arr] of Object.entries(h))for(const p of (Array.isArray(arr)?arr:[]))if(!(Number(p.from)>0))out.push({...p,mapId:p.mapId||mapId,...(p.failed?{rp:0}:{})}); // practice runs are not part of profile stats
  // Include older leaderboard entries too; these may not have replay data, but can still open a results summary.
  const legacy=load('rhythiaScores')||{};
  for(const [mapId,arr] of Object.entries(legacy))for(const p of (Array.isArray(arr)?arr:[])){
@@ -3130,9 +3132,8 @@ function finish(failed,endAt){setPB(false);
  const acc=G.hits+G.miss>0?G.hits/(G.hits+G.miss)*100:null;
  const accForRP=acc??0;
  const grade=!hasHits?null:(failed?'F':gradeOf(accForRP));
- // Preserve the RP calculated from the run's accuracy at the moment it ended,
- // including failed runs; failure does not erase the progress already earned.
- const runRP=(!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed):0;
+ // Failed runs earn no RP (runRP is what gets saved/counted), but the end screen still shows what the run was worth (shownRP).
+ const shownRP=(!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed):0,runRP=failed?0:shownRP;
  let earnedRP=(!failed)?runRP:0;
  
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
@@ -3141,7 +3142,7 @@ function finish(failed,endAt){setPB(false);
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',runRP?runRP+' RP'+(G.m.test?' (test)':''):((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',shownRP?shownRP+' RP'+(G.m.test?' (test)':''):((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end);
