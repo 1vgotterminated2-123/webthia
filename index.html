@@ -213,6 +213,11 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #vtool{top:10px!important;bottom:auto!important;left:auto!important;right:10px!important;width:200px!important;height:40px;overflow:hidden!important;border-radius:6px!important;opacity:.85}
 #vtool:hover,#vtool:focus-within{height:auto;opacity:1}#vtool>b::after{content:" ▾"}#vtool>b{padding:2px 0}
 #vtool button.on::after{background:#fff!important;border-color:#fff!important;color:#111!important}
+/* Toolbox: tap the header to open / close (hover only opens it for mouse users) */
+#vtool>b{display:block;margin:-10px -14px;padding:10px 14px!important;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#vtool.open{height:auto!important;opacity:1!important;max-height:calc(100dvh - 24px);overflow:auto!important}
+@media(hover:none){#vtool:hover:not(.open),#vtool:focus-within:not(.open){height:40px;opacity:.85}}
+@media(pointer:coarse){#vtool button{padding:10px 0!important}#vbar button{min-height:40px}#vbar #vPlay{min-width:44px;min-height:44px}}
 #vWho{top:10px!important;left:10px!important;background:#111c!important;border-radius:6px!important;padding:8px 14px 8px 44px!important}
 .cstrip{height:14px;border-radius:7px;width:100%;flex-basis:100%;grid-column:1/-1}
 
@@ -975,6 +980,33 @@ html,body{width:100%;height:100%;overflow:hidden}
 #pauseBtn:active{transform:scale(.94)}
 html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 </style>
+<style>
+/* Mobile viewer fixes: the bottom bar no longer overflows (close / + / speed were cut off in portrait),
+   and the toolbox gets a proper touch target and stays above the bar */
+@media(max-width:760px){
+ #vbar{flex-wrap:wrap!important;width:96vw!important;max-width:96vw!important;box-sizing:border-box;gap:6px 8px!important;justify-content:flex-start!important;align-items:center;bottom:max(10px,env(safe-area-inset-bottom))!important}
+ #vbar #vSeek{order:-2!important;flex:0 0 calc(100% - 52px)!important;min-width:0!important;height:28px}
+ #vbar #vClose{order:-1!important}
+ #vWho{max-width:calc(100vw - 20px - 150px)!important;padding:8px 12px!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #vtool{width:140px!important}
+ #vbar #vPlay{flex:none}
+ #vbar #vT0,#vbar #vT1{flex:none;font-size:11px}
+ #vbar .vgrp button{padding-left:10px!important;padding-right:10px!important;min-width:34px}
+ #vbar .vgrp #vRate{min-width:30px;text-align:center}
+ #vbar #vPlay{min-width:42px!important;width:42px!important}
+ #vbar #vT1{margin-right:auto!important}
+ #vbar .vgrp{flex:none}
+ #vbar #vClose{flex:none;min-width:44px;min-height:44px;margin:0!important}
+ #vBack,#vNext,#vbar .vgrp:has(#vBack){display:none!important}
+}
+#vtool{z-index:6!important;max-width:calc(100vw - 20px)}
+#vtool>b{touch-action:manipulation}
+#vtool:not(.open)>*:not(b){visibility:hidden}
+#vtool.open{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))!important}
+#vWho{top:max(10px,env(safe-area-inset-top))!important}
+#vtool{top:max(10px,env(safe-area-inset-top))!important}
+</style>
+
 
 </head>
 <body>
@@ -1928,7 +1960,7 @@ async function openViewer(L,label,from){
   audioCtx();stopPreview();await ac.resume();stop();
   if(L.buffer&&!L.pl){const pb=await prepAudio(L.buffer,L.speed);if(pb)L={...L,buffer:pb,pl:true}}
   const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true,missT:calcMisses(L)});G=g;trail=[];
-  $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;
+  $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;$('vtool').classList.remove('open');
   $('vPlay').textContent='❚❚';$('vRate').textContent='1x';viewInfo(g,from);$('vHuman').hidden=from!=='menu';$('vHuman').classList.toggle('on',!!V.human);document.activeElement?.blur();
   canvas.style.cursor='default';replaySeek(L.start??-1500);nextFrame();
  }catch(e){quit();say('Could not open viewer: '+(e.message||''))}finally{busy=false}
@@ -2765,6 +2797,8 @@ $('vSeek').oninput=e=>{vDrag=true;seekTo(+e.target.value)};$('vSeek').onchange=$
 for(const[id,k]of[['vHit','hit'],['vPath','path'],['vHud','hud']])$(id).onclick=()=>toggleView(k,id);
 $('vRate').onclick=()=>setRate(1);$('vBack').onclick=()=>nudge(-10);$('vNext').onclick=()=>nudge(10);
 $('vbar').addEventListener('click',e=>e.target.closest('button')?.blur()); // keep Space for play/pause
+{const vt=$('vtool'),hd=vt.querySelector('b');hd.setAttribute('role','button');hd.setAttribute('aria-expanded','false');
+ hd.onclick=()=>{const o=!vt.classList.contains('open');vt.classList.toggle('open',o);hd.setAttribute('aria-expanded',o);if(!o)vt.querySelectorAll(':focus').forEach(x=>x.blur())}}
 $('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.rhs$/i.test(f.name))importRhs(f).catch(err=>$('sMsg').textContent='Could not import: '+err.message);else importSettings(await f.text())};
 $('sExp').onclick=()=>{const{speed,noFail,cursorImg,bgImgs,cursorComboImg,cursorHitImg,cursorMissImg,...o}=S,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:'application/json'}));a.download='rhythia-settings.json';a.click()};
 $('bClr').onclick=()=>{S.bgImgs=[];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image removed.'};
