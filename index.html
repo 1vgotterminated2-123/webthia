@@ -1538,10 +1538,28 @@ self.onmessage=e=>{const{id,buffer}=e.data;try{const a=new Float64Array(buffer),
   return starWorker;
  }catch{return null}
 }
+const isDodgeNote=n=>!!(n&&(n.dodge||n.d));
+// Dodge notes are not ordinary hit circles: their difficulty comes from how often the cursor
+// must leave a location and how tightly those avoidance windows are packed together.
+function dodgeStarBonus(notes,base){
+ const ds=notes.filter(isDodgeNote);if(!ds.length)return 0;
+ const sorted=[...ds].sort((a,b)=>a.t-b.t),span=Math.max(60000,(notes.at(-1)?.t||0)-(notes[0]?.t||0));
+ const minutes=span/60000,density=ds.length/minutes;
+ let pressured=0;
+ for(let i=1;i<sorted.length;i++){
+  const gap=sorted[i].t-sorted[i-1].t;
+  if(gap<900)pressured+=1;
+  else if(gap<1600)pressured+=.45;
+ }
+ const pressureRate=pressured/minutes;
+ // Smooth capped bonus: sparse dodge notes add a little, dense/rapid patterns add more.
+ return Math.min(1.6,.16*Math.sqrt(density)+.28*Math.sqrt(pressureRate))*Math.max(.7,Math.min(1.25,.82+base*.055));
+}
+function starsWithDodges(notes,base){return base+dodgeStarBonus(notes,base)}
 function rateAsync(notes){
  const cached=rateCache.get(notes);if(cached!==undefined)return Promise.resolve(cached);
  const pending=rateJobs.get(notes);if(pending)return pending;
- const worker=getStarWorker();let job;const src=notes.some(q=>q.dodge)?notes.filter(q=>!q.dodge):notes;
+ const worker=getStarWorker();let job;const src=notes.some(isDodgeNote)?notes.filter(q=>!isDodgeNote(q)):notes;
  if(worker){
   job=new Promise((resolve,reject)=>{
    const id=++starWorkerId,a=new Float64Array(src.length*3);
@@ -1549,10 +1567,10 @@ function rateAsync(notes){
    starWaiters.set(id,{resolve,reject});try{worker.postMessage({id,buffer:a.buffer},[a.buffer])}catch(e){starWaiters.delete(id);reject(e)}
   }).catch(()=>window.osuStars(src,1));
  }else job=new Promise((resolve,reject)=>setTimeout(()=>{try{resolve(window.osuStars(src,1))}catch(e){reject(e)}},0));
- job=job.then(v=>{rateCache.set(notes,v);return v}).finally(()=>rateJobs.delete(notes));rateJobs.set(notes,job);return job;
+ job=job.then(v=>{v=starsWithDodges(notes,v);rateCache.set(notes,v);return v}).finally(()=>rateJobs.delete(notes));rateJobs.set(notes,job);return job;
 }
 // Synchronous path retained for tiny built-in previews and legacy result records only.
-function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=window.osuStars(notes.some(q=>q.dodge)?notes.filter(q=>!q.dodge):notes,1));return base*speed}
+function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=starsWithDodges(notes,window.osuStars(notes.some(isDodgeNote)?notes.filter(q=>!isDodgeNote(q)):notes,1)));return base*speed}
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
 const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
 // health per difficulty. base = damage of an isolated miss, grow = how much each consecutive miss compounds it (capped at cap),
@@ -2436,7 +2454,7 @@ function bot(notes){ // perfect auto-cursor: hit normal notes and deliberately a
  const add=(t,x,y)=>{if(!way.length||t>way.at(-1).t)way.push({t,x,y});else if(t===way.at(-1).t)Object.assign(way.at(-1),{x,y})};
  let px=0,py=0;
  for(const q of src){
-  if(!q.dodge){add(q.t,q.x-1,q.y-1);px=q.x-1;py=q.y-1;continue}
+  if(!isDodgeNote(q)){add(q.t,q.x-1,q.y-1);px=q.x-1;py=q.y-1;continue}
   // Move to the safest grid corner before the dodge window, then remain there until it has passed.
   const corners=[[-1,-1],[-1,1],[1,-1],[1,1]];
   const safe=corners.filter(([x,y])=>Math.max(Math.abs(x-(q.x-1)),Math.abs(y-(q.y-1)))>half+.18)
