@@ -3067,7 +3067,7 @@ async function initPlays(){
 //#endregion
 /* ---- results screen: save replay (.whr file) / delete score ---- */
 const WHR_MAGIC='WHS-REPLAY';
-function syncResBtns(){if(typeof resetDel==='function')resetDel();const e=LAST?.entry,hasRep=!!(LAST?.notes?.length&&LAST?.rec?.length);const isTest=!!LAST?.m?.test;$('saveRep').disabled=isTest||!(e?.notes?.length&&e?.rec?.length);$('delScore').disabled=isTest||!e;
+function syncResBtns(){if(typeof resetDel==='function')resetDel();const e=LAST?.entry,hasRep=!!(LAST?.notes?.length&&LAST?.rec?.length);const isTest=!!LAST?.m?.test;$('saveRep').disabled=isTest||!(e?.notes?.length&&e?.rec?.length);$('delScore').disabled=isTest||!e||!LAST?.saved;
  $('vrep').disabled=!hasRep;$('vrep').title=hasRep?'View replay':'Replay data is not available for this score'}
 function saveReplay(){
  const e=LAST?.entry;if(!e?.notes?.length||!e?.rec?.length)return say('No replay data to save for this play.');
@@ -3080,9 +3080,8 @@ function saveReplay(){
 function importReplay(text){
  let j;try{j=JSON.parse(text)}catch{return say('That is not a valid .whr replay file.')}
  const pl=j?.play;if(j?.magic!==WHR_MAGIC||!pl||!pl.mapId||!pl.notes?.length||!pl.rec?.length)return say('That is not a valid .whr replay file.');
- const h=savedPlays(),arr=h[pl.mapId]||[];
- if(!arr.some(q=>String(q.date)===String(pl.date)&&Number(q.score)===Number(pl.score))){arr.push({...pl});arr.sort((a,b)=>new Date(a.date)-new Date(b.date));h[pl.mapId]=arr;persistPlays(h)}
- renderLocalPlays();showSavedPlay(pl,true);
+ // Imported replay files are view-only: opening one must never add a local leaderboard/profile score.
+ showSavedPlay({...pl,importedReplay:true},true,true);
 }
 $('saveRep').onclick=saveReplay;
 let delTimer=0;
@@ -3136,13 +3135,13 @@ function renderLocalPlays(){
 }
 // RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
 const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1):(Number(p.rp)||0)):(p.rp||0);
-async function showSavedPlay(p,loud){
+async function showSavedPlay(p,loud,imported=false){
  p=await hydratePlay(p);
  await ensureReplayMap(p,loud);
  const m=[...DEMOS,...library].find(x=>x.id===p.mapId)||{id:p.mapId,name:p.mapName||'Unknown map',mapper:p.mapper||'Unknown',diff:p.diff||'N/A',kind:'saved'};
  const cover=m.cover?URL.createObjectURL(m.cover):'';
  LAST={start:Number(p.from)>0?p.from-1500*(p.speed||1):undefined,m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.failed?0:(p.rp||0)};
- LAST.entry=p;LAST.saved=true;
+ LAST.entry=p;LAST.saved=!imported;LAST.imported=!!imported;
  $('rTitle').textContent=p.mapName||m.name;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
  $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent=p.date?'Played on '+new Date(p.date).toLocaleString():'Saved play';
  const gd=$('rGrade'),savedHasHits=Number(p.hits)>0,savedGrade=savedHasHits?(p.grade||gradeOf(Number(p.acc||0))):'';gd.textContent=savedGrade;gd.hidden=!savedGrade;gd.style.color=GRADE_COL[savedGrade]||'#fff';
