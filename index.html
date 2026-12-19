@@ -1405,7 +1405,7 @@ function parseSSPM(buf){
   if(best.err&&best.notes.length)m.warn=(m.warn?m.warn+'; ':'')+'some marker data could not be read ('+best.err.message+')';
   else if(best.err)throw best.err;
  }else throw Error('unsupported SSPM version '+ver);
- m.notes=m.notes.filter(n=>Number.isFinite(n.t)&&Number.isFinite(n.x)&&Number.isFinite(n.y)); // drop corrupt notes
+ let kept=0;for(let i=0;i<m.notes.length;i++){const n=m.notes[i];if(Number.isFinite(n.t)&&Number.isFinite(n.x)&&Number.isFinite(n.y))m.notes[kept++]=n}m.notes.length=kept; // compact valid notes in place; avoid a second large array
  if(!m.notes.length)throw Error('map has no notes');
  m.notes.sort((a,b)=>a.t-b.t);return m;
 }
@@ -1417,7 +1417,7 @@ async function parseRHM(buf){
  if(!mf)throw Error('no map data inside');
  let d;try{d=JSON.parse((await mf.blob.text()).replace(/^\uFEFF/,''))}catch{throw Error('map data is not valid JSON')}
  const raw=d.Notes??d.notes;if(!Array.isArray(raw))throw Error('map has no notes');
- const notes=raw.map(n=>({t:+(n.Time??n.time??n.t),x:+(n.X??n.x),y:+(n.Y??n.y)})).filter(n=>Number.isFinite(n.t)&&Number.isFinite(n.x)&&Number.isFinite(n.y)); // drop corrupt notes
+ const notes=[];for(const n of raw){const q={t:+(n.Time??n.time??n.t),x:+(n.X??n.x),y:+(n.Y??n.y)};if(Number.isFinite(q.t)&&Number.isFinite(q.x)&&Number.isFinite(q.y))notes.push(q)} // one-pass conversion; drop corrupt notes without a temporary mapped array
  if(!notes.length)throw Error('map has no notes');
  notes.sort((a,b)=>a.t-b.t);
  const isAudio=f=>/\.(mp3|ogg|oga|opus|wav|flac|m4a|aac)$/i.test(f.name),isImage=f=>/\.(png|jpe?g|webp|gif)$/i.test(f.name);
@@ -1447,14 +1447,38 @@ function generate(bpm,dur){
 const DEMOS=[['demo1','NEON PULSE',128,68],['demo2','CHROMA DRIVE',160,62],['demo3','GLASS CATHEDRAL',184,58]].map(([id,name,bpm,dur])=>({id,name,bpm,dur,kind:'demo',mapper:'Built-in',diff:bpm+' BPM'}));
 
 /* ---------- star rating (estimate from note rate + cursor travel) ---------- */
-const rateCache=new WeakMap();
-// Rhythia's site rates maps with osu!'s difficulty calculator (Relax mod), bundled here as osuStars.
-// Stars are rated once at 1x; speed mods multiply that rating, matching the RP formula.
-function rate(notes,speed){
- let base=rateCache.get(notes);
- if(base===undefined)rateCache.set(notes,base=window.osuStars(notes,1));
- return base*speed;
+const rateCache=new WeakMap(),rateJobs=new WeakMap();
+let starWorker=null,starWorkerURL=null,starWorkerId=0;const starWaiters=new Map();
+// The original osu! difficulty calculator is also available in a worker. This is the same
+// bundled code and same inputs/results; it simply keeps large-map calculations off the UI thread.
+function getStarWorker(){
+ if(starWorker)return starWorker;
+ if(!('Worker'in window)||!('Blob'in window)||!URL.createObjectURL)return null;
+ const source=[...document.scripts].find(x=>x.textContent.includes('window.osuStars='));if(!source)return null;
+ try{
+  const workerCode=source.textContent.replace('window.osuStars=','self.osuStars=').replace('[...n].sort((p,q)=>p.t-q.t)','n')+`
+self.onmessage=e=>{const{id,buffer}=e.data;try{const a=new Float64Array(buffer),n=new Array(a.length/3);for(let i=0,j=0;i<a.length;i+=3,j++)n[j]={t:a[i],x:a[i+1],y:a[i+2]};const stars=self.osuStars(n,1);self.postMessage({id,stars})}catch(error){self.postMessage({id,error:String(error&&error.message||error)})}};`;
+  starWorkerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));starWorker=new Worker(starWorkerURL);
+  starWorker.onmessage=e=>{const w=starWaiters.get(e.data.id);if(!w)return;starWaiters.delete(e.data.id);if(e.data.error)w.reject(Error(e.data.error));else w.resolve(e.data.stars)};
+  starWorker.onerror=()=>{for(const w of starWaiters.values())w.reject(Error('Difficulty worker failed'));starWaiters.clear();try{starWorker.terminate()}catch{}starWorker=null};
+  return starWorker;
+ }catch{return null}
 }
+function rateAsync(notes){
+ const cached=rateCache.get(notes);if(cached!==undefined)return Promise.resolve(cached);
+ const pending=rateJobs.get(notes);if(pending)return pending;
+ const worker=getStarWorker();let job;
+ if(worker){
+  job=new Promise((resolve,reject)=>{
+   const id=++starWorkerId,a=new Float64Array(notes.length*3);
+   for(let i=0,j=0;i<notes.length;i++){const n=notes[i];a[j++]=n.t;a[j++]=n.x;a[j++]=n.y}
+   starWaiters.set(id,{resolve,reject});try{worker.postMessage({id,buffer:a.buffer},[a.buffer])}catch(e){starWaiters.delete(id);reject(e)}
+  }).catch(()=>window.osuStars(notes,1));
+ }else job=new Promise((resolve,reject)=>setTimeout(()=>{try{resolve(window.osuStars(notes,1))}catch(e){reject(e)}},0));
+ job=job.then(v=>{rateCache.set(notes,v);return v}).finally(()=>rateJobs.delete(notes));rateJobs.set(notes,job);return job;
+}
+// Synchronous path retained for tiny built-in previews and legacy result records only.
+function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=window.osuStars(notes,1));return base*speed}
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
 const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
 // health per difficulty. base = damage of an isolated miss, grow = how much each consecutive miss compounds it (capped at cap),
@@ -1472,8 +1496,8 @@ const DIP=new Map(),DI=new Map();
 // Stars and tier are computed once per map at 1x (never from the speed mod). A derived tier is saved so it can't drift.
 function diffInfo(m){
  let p=DIP.get(m.id);
- if(!p){p=Promise.resolve(rawNotes(m)).then(n=>{
-  const stars=n.length?rate(n,1):0,store=load('rhythiaTiers7');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
+ if(!p){p=Promise.resolve(rawNotes(m)).then(async n=>{
+  const stars=n.length?await rateAsync(n):0,store=load('rhythiaTiers7');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
   if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers7',store)}}
   // Recalculate RP saved under earlier star ratings.
   const r=load('rhythiaRP4b'),h=load('rhythiaScores');
@@ -1660,7 +1684,7 @@ function stopPreview(){P.token++;P.on=false;cancelAnimationFrame(P.raf);try{P.sr
 async function showMap(m){
  const key=m.id+(m.audio?.size||'');if(P.id===key)return;
  stopPreview();P.id=key;P.notes=[];P.g=null;P.buf=null;drawPreview();
- try{const n=await getNotes(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:rate(n,1),speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:bot(n),label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
+ try{const n=await getNotes(m);if(P.id!==key)return;const info=await diffInfo(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:info.stars,speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:bot(n),label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
 }
 async function playPreview(){
  stopPreview();if(!P.notes.length)return;
@@ -1691,7 +1715,7 @@ function drawPreview(){
  syncStart();
  const cv=$('pv'),g=P.g;
  if(g){
-  if(g.speed!==S.speed){g.speed=S.speed;g.stars=rate(P.notes,1);g.simT=Infinity}
+  if(g.speed!==S.speed){g.speed=S.speed;g.simT=Infinity}
   g.win=S.window;g.early=S.early;g.half=S.hitbox/2+CR;g.colors=S.colors.split(',');
   if(P.pos<g.simT)reset(g);g.simT=P.pos;stepReplay(g,P.pos,false);if(!g.idx&&g.rec.length){cur.x=g.rec[1];cur.y=g.rec[2]}
   withTarget(cv,640,360,g,()=>draw(P.pos));
@@ -2014,10 +2038,10 @@ function skipEmpty(){
 function sweep(a,b,from,to,cx,cy,h){
  const dt=b.t-a.t;let lo=0,hi=1;
  if(dt>0){lo=Math.max(0,(from-a.t)/dt);hi=Math.min(1,(to-a.t)/dt)}else if(b.t<from||b.t>to)return null;
- for(const[s,d,c]of[[a.x,b.x-a.x,cx],[a.y,b.y-a.y,cy]]){
-  if(!d){if(Math.abs(s-c)>h)return null;continue}
-  let u=(c-h-s)/d,v=(c+h-s)/d;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);
- }
+ const dx=b.x-a.x,sx=a.x;
+ if(!dx){if(Math.abs(sx-cx)>h)return null}else{let u=(cx-h-sx)/dx,v=(cx+h-sx)/dx;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v)}
+ const dy=b.y-a.y,sy=a.y;
+ if(!dy){if(Math.abs(sy-cy)>h)return null}else{let u=(cy-h-sy)/dy,v=(cy+h-sy)/dy;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v)}
  return lo<=hi?lo:null;
 }
 function judgeAt(g,t,x,y){
@@ -2026,7 +2050,7 @@ function judgeAt(g,t,x,y){
   const n=g.notes[i];if(n.done)continue;
   const u=sweep(p,q,n.t-early,n.t+win,n.x-1,n.y-1,g.half);
   if(u!==null){
-   n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
+   n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.lastHitNote=n;g.lastHitIndex=i;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
    if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}
    const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST)); // Rhythia: gain = step/1.75 after the step decays
@@ -2066,9 +2090,10 @@ const V={hit:false,path:false,hud:true},RATES=[.1,.25,.5,.75,1,1.25,1.5,2,3];let
 async function loadAudio(m){const blob=m.kind==='sspm'?(await parsedSSPM(m)).audio||m.audio:m.audio;return blob?decodeBytes(await blob.arrayBuffer()):null}
 function viewInfo(g,from){
  const who=from==='results'?'You':'Auto';$('vName').textContent=who;$('vSum').textContent=(who==='Auto'?'100% - 0 misses - ':'')+modName(g.speed);
- const d=[],bins=Array(12).fill(0);for(let i=3;i<g.rec.length;i+=3)d.push(g.rec[i]-g.rec[i-3]);
- const max=Math.max(1,...d.slice(0,20000));let sum=0;for(const x of d){sum+=x;bins[Math.max(0,Math.min(11,Math.floor(x/max*12)))]++}
- $('vDelta').textContent='Avg '+(d.length?sum/d.length:0).toFixed(2)+' ms';
+ const r=g.rec,bins=Array(12).fill(0),count=Math.max(0,Math.floor(r.length/3)-1);let max=1,sum=0;
+ for(let i=3,stop=Math.min(r.length,60003);i<stop;i+=3)max=Math.max(max,r[i]-r[i-3]);
+ for(let i=3;i<r.length;i+=3){const x=r[i]-r[i-3];sum+=x;bins[Math.max(0,Math.min(11,Math.floor(x/max*12)))]++}
+ $('vDelta').textContent='Avg '+(count?sum/count:0).toFixed(2)+' ms';
  const c=$('vHist').getContext('2d'),top=Math.max(1,...bins);c.clearRect(0,0,200,70);c.fillStyle='#3ee887';bins.forEach((n,i)=>c.fillRect(i*17,70-n/top*68,13,n/top*68))
 }
 for(const[id,k]of[['vCur','cur'],['vFrame','frame'],['vGame','noGame']])$(id).onclick=()=>{V[k]=!V[k];$(id).classList.toggle('on',k==='noGame'?!V[k]:V[k]);if(G?.paused)draw(now())};
@@ -2078,7 +2103,7 @@ async function openViewer(L,label,from){
  try{
   audioCtx();stopPreview();await ac.resume();stop();
   if(L.buffer&&!L.pl){const pb=await prepAudio(L.buffer,L.speed);if(pb)L={...L,buffer:pb,pl:true}}
-  const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true,missT:calcMisses(L)});G=g;trail=[];
+  const g=mkState(L.m,L.notes,L);Object.assign(g,{label,from,opt:V,rate:1,viewer:true});g.missT=calcMisses(L,g);G=g;trail=[];
   $('menu').style.display=$('results').style.display=$('pause').style.display='none';canvas.style.display='block';$('vbar').hidden=false;$('vtool').classList.remove('open');
   $('vPlay').textContent='❚❚';$('vRate').textContent='1x';viewInfo(g,from);$('vHuman').hidden=from!=='menu';$('vHuman').classList.toggle('on',!!V.human);document.activeElement?.blur();
   canvas.style.cursor='default';replaySeek(L.start??-1500);nextFrame();
@@ -2089,18 +2114,18 @@ async function openPreview(){
  if(busy)return;const m=selected;
  try{
   audioCtx();await ac.resume();say('Loading map…');
-  const notes=await getNotes(m),buf=await loadAudio(m).catch(()=>null);
-  openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:rate(notes,1),buffer:buf,noFail:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
+  const notes=await getNotes(m),[buf,info]=await Promise.all([loadAudio(m).catch(()=>null),diffInfo(m)]);
+  openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:info.stars,buffer:buf,noFail:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
  }catch(e){say('Could not open the map viewer.')}
 }
 // dry-run the replay once to find the time of every missed note, so the playbar can mark them
-function calcMisses(L){
- const cx=cur.x,cy=cur.y;
+function calcMisses(L,s){
+ const cx=cur.x,cy=cur.y,owned=!s;s=s||mkState(L.m,L.notes,L);
  try{
-  const s=mkState(L.m,L.notes,L),tEnd=s.endT||s.end||0;stepReplay(s,tEnd,false);
+  const tEnd=s.endT||s.end||0;stepReplay(s,tEnd,false);
   if(s.last)judgeAt(s,tEnd,s.last.x,s.last.y);
   return s.notes.filter(n=>n.done===2).map(n=>n.t);
- }catch{return[]}finally{cur.x=cx;cur.y=cy}
+ }catch{return[]}finally{cur.x=cx;cur.y=cy;if(!owned)reset(s)}
 }
 // The seek bar is drawn on a canvas that sits BEHIND the (transparent) range input: track, progress fill, then a red line per
 // missed note that is taller than the bar. The input's thumb (the play head) is therefore drawn on top of the lines.
@@ -2170,11 +2195,14 @@ function withTarget(cv,w,h,g,fn){
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
 function bot(n){ // perfect auto-cursor: eases from note to note, exactly on each note at its time
- const r=[],ease=u=>u*u*(3-2*u);
- if(n.length)for(let k=700;k>0;k-=12){const u=ease(1-k/700);r.push(n[0].t-k,(n[0].x-1)*u,(n[0].y-1)*u)}
- for(let i=0;i<n.length;i++){const a=n[i],b=n[i+1];r.push(a.t,a.x-1,a.y-1);
-  if(b){const d=b.t-a.t;for(let k=12;k<d-6;k+=12){const u=ease(k/d);r.push(a.t+k,a.x-1+(b.x-a.x)*u,a.y-1+(b.y-a.y)*u)}}}
- return r;
+ const ease=u=>u*u*(3-2*u);let samples=n.length;
+ if(n.length)samples+=59;
+ for(let i=0;i<n.length-1;i++){const d=n[i+1].t-n[i].t;samples+=Math.max(0,Math.ceil((d-18)/12))}
+ const r=new Float64Array(samples*3);let at=0,put=(t,x,y)=>{r[at++]=t;r[at++]=x;r[at++]=y};
+ if(n.length)for(let k=700;k>0;k-=12){const u=ease(1-k/700);put(n[0].t-k,(n[0].x-1)*u,(n[0].y-1)*u)}
+ for(let i=0;i<n.length;i++){const a=n[i],b=n[i+1];put(a.t,a.x-1,a.y-1);
+  if(b){const d=b.t-a.t;for(let k=12;k<d-6;k+=12){const u=ease(k/d);put(a.t+k,a.x-1+(b.x-a.x)*u,a.y-1+(b.y-a.y)*u)}}}
+ return at===r.length?r:r.subarray(0,at);
 }
 
 // Auto that moves like a hand: it rounds corners, carries momentum, swings round on back-and-forth jumps instead of
@@ -2303,13 +2331,15 @@ function drawHudMods(u){
  const mods=activeMods(G.speed,G.noFail,G.mods),z=34*u;
  mods.forEach((svg,i)=>drawModTile(svg,!i,G.speed,W/2+(i-(mods.length-1)/2)*40*u-z/2,H*.94-z/2,z)); // speed is always first
 }
+const NOTE_SQUARE_OFFSETS=[[-1,-1],[1,-1],[1,1],[-1,1]];
+const NOTE_SQUIRCLE_OFFSETS=(()=>{const r=.45,p=[];for(const[sx,sy,q]of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=5;i++){const a=(q+i/5)*Math.PI/2;p.push([sx*(1-r)+Math.cos(a)*r,sy*(1-r)+Math.sin(a)*r])}return p})();
+function notePath(x,y,h,z,points){ctx.beginPath();for(let i=0;i<points.length;i++){const o=points[i],p=project(x+o[0]*h,y+o[1]*h,z);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}ctx.closePath()}
 function drawNote(x,y,h,z){
- const shape=S.noteShape||'Rounded',c=ctx.strokeStyle,sq=[[x-h,y-h],[x+h,y-h],[x+h,y+h],[x-h,y+h]];
- ctx.lineWidth=Math.max(1,project(x,y,z)[2]*h*.22);
- if(shape==='Cube'){path(sq,z+h,true);ctx.stroke();for(const[a,b]of sq){const m=project(a,b,z),n=project(a,b,z+h);ctx.beginPath();ctx.moveTo(m[0],m[1]);ctx.lineTo(n[0],n[1]);ctx.stroke()}}
- path(shape==='Rounded'?squircle(x,y,h):sq,z,true);shape==='Plane'?ctx.fill():ctx.stroke();ctx.strokeStyle=c;
+ const shape=S.noteShape||'Rounded',c=ctx.strokeStyle,center=project(x,y,z);
+ ctx.lineWidth=Math.max(1,center[2]*h*.22);
+ if(shape==='Cube'){notePath(x,y,h,z+h,NOTE_SQUARE_OFFSETS);ctx.stroke();for(const o of NOTE_SQUARE_OFFSETS){const m=project(x+o[0]*h,y+o[1]*h,z),n=project(x+o[0]*h,y+o[1]*h,z+h);ctx.beginPath();ctx.moveTo(m[0],m[1]);ctx.lineTo(n[0],n[1]);ctx.stroke()}}
+ notePath(x,y,h,z,shape==='Rounded'?NOTE_SQUIRCLE_OFFSETS:NOTE_SQUARE_OFFSETS);shape==='Plane'?ctx.fill():ctx.stroke();ctx.strokeStyle=c;
 }
-function squircle(x,y,h){const r=h*.45,pts=[];[[1,1],[-1,1],[-1,-1],[1,-1]].forEach(([sx,sy],q)=>{for(let i=0;i<=5;i++){const a=(q+i/5)*Math.PI/2;pts.push([x+sx*(h-r)+Math.cos(a)*r,y+sy*(h-r)+Math.sin(a)*r])}});return pts}
 function text(s,x,y,size,color='#f5f1f6'){const p=project(x,y,0);ctx.fillStyle=color;ctx.font=`${size*p[2]}px Nunito,system-ui`;ctx.textAlign='center';ctx.fillText(s,p[0],p[1])}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const rr=(x,y,w,h,r,fill,stroke,lw=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}};
@@ -2320,7 +2350,7 @@ const gradeOf=a=>a===100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D'
 /* ---------- end-screen graph: health or running accuracy ---------- */
 let RGD=null,RGM='health',RGH=null; // RGH = pointer x over the graph (canvas px), null when not hovering
 // running accuracy after each judged note: [[time, accuracy%], ...]
-const accSeries=notes=>{const o=[];let h=0,n=0;for(const q of[...notes].sort((a,b)=>a.t-b.t)){if(q.done===1)h++;else if(q.done!==2)continue;n++;o.push([q.t,h/n*100])}return o};
+const accSeries=notes=>{const o=[];let h=0,n=0;for(const q of notes){if(q.done===1)h++;else if(q.done!==2)continue;n++;o.push([q.t,h/n*100])}return o};
 // older saved plays only keep notes + cursor recording, so replay them to recover the accuracy curve (null if that data is missing)
 function accFor(p,from,to){
  if(!p.notes?.length||!p.rec?.length)return null;
@@ -2522,7 +2552,7 @@ function backFx(){
 }
 function frontFx(u){
  const ms=performance.now(),list=G.fx??=[];
- if(G.hits>(G.ph??0)){const n=G.notes.findLast(n=>n.done===1)||G.notes[Math.max(0,G.hits+G.miss-1)];if(n){list.push({at:ms,x:n.x-1,y:n.y-1});G.lastCol=S.colors.split(',')[G.notes.indexOf(n)%S.colors.split(',').length]}}
+ if(G.hits>(G.ph??0)){const n=G.lastHitNote;if(n){list.push({at:ms,x:n.x-1,y:n.y-1});const fxColors=S.colors.split(',');G.lastCol=fxColors[G.lastHitIndex%fxColors.length]}}
  if(G.miss>(G.pm??0))G.missAt=ms;G.ph=G.hits;G.pm=G.miss;
  while(list.length&&ms-list[0].at>400)list.shift();
  ctx.save();
@@ -2539,18 +2569,22 @@ function draw(t){
  ctx.strokeStyle=S.borderColor;ctx.globalAlpha=S.borderOpacity;ctx.lineWidth=2;path(box,0,true);ctx.stroke();ctx.globalAlpha=1;
  if(S.grid){ctx.strokeStyle=S.gridColor;ctx.globalAlpha=S.gridOpacity;ctx.lineWidth=S.gridWidth;const gx=cur.x*S.gridParallax*.1,gy=cur.y*S.gridParallax*.1;for(const v of[-.5,.5]){path([[v+gx,-1.5],[v+gx,1.5]],0);ctx.stroke();path([[-1.5,v+gy],[1.5,v+gy]],0);ctx.stroke()}ctx.globalAlpha=1}
  backFx();
- // far notes first so nearer ones draw on top
- const speed=S.ar/1000/G.speed,visible=[];
- for(let i=G.head;i<G.notes.length&&(G.notes[i].t-t)*speed<=S.ad;i++)if(!G.notes[i].done)visible.push(i);
- for(let k=visible.length-1;k>=0;k--){
-  const i=visible[k],n=G.notes[i];let z=(n.t-t)*speed;if(z<0)continue;
+ // Far notes first so nearer notes draw on top. Find the exact same approach-window
+ // boundary with a binary search; no per-frame index array and no visual note limit.
+ const speed=S.ar/1000/G.speed,limitT=t+S.ad/speed,notes=G.notes;
+ let lo=G.head,hi=notes.length;
+ while(lo<hi){const mid=(lo+hi)>>>1;if(notes[mid].t<=limitT)lo=mid+1;else hi=mid}
+ const drawMods=G.mods||curMods(),noteHalf=S.note/2*(drawMods.hr?.8:1),colors=G.colors,colorCount=colors.length;
+ for(let i=lo-1;i>=G.head;i--){
+  const n=notes[i];if(n.done)continue;
+  const z=(n.t-t)*speed;if(z<0)continue;
   let a=S.fade?clamp((S.ad-z)/(S.ad*S.fade/100),0,1):1;
-  const p=clamp(1-z/S.ad,0,1);
-  if((G.mods||curMods()).ghost)a=clamp(Math.min(1,p/.15)-2*p,0,1);else if(S.ghost)a*=clamp(.2+.8*(z/S.ad-.06)/.18,.2,1);
+  const progress=clamp(1-z/S.ad,0,1);
+  if(drawMods.ghost)a=clamp(Math.min(1,progress/.15)-2*progress,0,1);else if(S.ghost)a*=clamp(.2+.8*(z/S.ad-.06)/.18,.2,1);
   a=Math.pow(a*S.noteOpacity,1/1.7); // lift to match linear-light blending
-  const mm=G.mods||curMods(),h=S.note/2*(mm.hr?.8:1);let ox=0,oy=0;
-  if(mm.chaos&&z>0){const d=Math.sin(i*1.7+n.x*3+n.y*5+t/(G.speed*650))*Math.PI*2,r=(z/S.ad)**2;ox=Math.cos(d)*r;oy=Math.sin(d)*r}
-  ctx.globalAlpha=a;ctx.strokeStyle=ctx.fillStyle=G.colors[i%G.colors.length];drawNote(n.x-1+ox,n.y-1+oy,h,z);ctx.globalAlpha=1;
+  let ox=0,oy=0;
+  if(drawMods.chaos&&z>0){const d=Math.sin(i*1.7+n.x*3+n.y*5+t/(G.speed*650))*Math.PI*2,r=(z/S.ad)**2;ox=Math.cos(d)*r;oy=Math.sin(d)*r}
+  ctx.globalAlpha=a;ctx.strokeStyle=ctx.fillStyle=colors[i%colorCount];drawNote(n.x-1+ox,n.y-1+oy,noteHalf,z);ctx.globalAlpha=1;
  }
  overlays(t);if(!G.opt||G.opt.hud)hud(t);
  // cursor
