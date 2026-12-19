@@ -1000,6 +1000,8 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
  #vBack,#vNext,#vbar .vgrp:has(#vBack){display:none!important}
 }
 #vWho{display:none!important}
+#mapLink{width:230px;margin:0!important;border-radius:8px;flex:0 1 230px}#mapLink[hidden]{display:none}
+.lbr .lmods{display:flex;gap:2px;flex:none;align-items:center}.lbr .lmods:empty{display:none}.lbr .lmods svg{width:18px;height:18px}
 #vtool{z-index:6!important;max-width:calc(100vw - 20px)}
 #vtool>b{touch-action:manipulation}
 #vtool:not(.open)>*:not(b){visibility:hidden}
@@ -1035,7 +1037,7 @@ html.mcur #pauseBtn,html.mcur #pauseBtn *{cursor:pointer!important}
 </section>
 <section id="browser">
  <div id="list"></div>
- <p id="msg" role="status">Drop .sspm, .rhm or audio files anywhere.</p>
+ <p id="msg" role="status">Drop .sspm, .rhm or audio files anywhere, or paste a rhythia.com map link.</p>
  <small>Move the cursor into each note’s cell as it reaches the grid. Space or Esc pauses, ` restarts, F is fullscreen.</small>
 </section>
 </main>
@@ -1734,6 +1736,108 @@ async function importFiles(files){
  }catch(e){bad.push(f.name+': '+(e.message||'could not read'))}}
  if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; ')+(warn.length?' Loaded with warnings — '+warn.join('; '):''));render();
 }
+/* ---------- download a map from a rhythia.com link or ID ---------- */
+const RH_API='https://production.rhythia.com/api/',rhSeen=new Map();
+// Accepts https://www.rhythia.com/maps/20706, "20706", or a direct .sspm/.rhm file link.
+function parseRhythiaRef(t){
+ t=String(t||'').trim();if(!t)return null;
+ let m=t.match(/rhythia\.com\/(?:maps?|beatmaps?)\/(\d+)/i)||(/rhythia\.com\//i.test(t)&&t.match(/[?&](?:id|map|beatmap)=(\d+)/i))||t.match(/^#?(\d{1,9})$/);
+ if(m)return{id:+m[1]};
+ if(/^(?:https?:\/\/)?\S+$/i.test(t)&&/^https?:\/\//i.test(t)&&(/rhythia\.com\//i.test(t)||/\.(sspm|rhm)(\?.*)?$/i.test(t)))return{file:t};
+ return null;
+}
+// every link/ID in a pasted blob (spaces, commas or new lines between them), de-duplicated
+function parseRhythiaRefs(t){
+ const out=[],seen=new Set();
+ for(const p of String(t||'').split(/[\s,;]+/)){const r=parseRhythiaRef(p);if(!r)continue;const k=r.id!=null?'i'+r.id:'f'+r.file;if(!seen.has(k)){seen.add(k);out.push(r)}}
+ return out;
+}
+// browsers sometimes block direct cross-site requests; retry through a public CORS relay
+const RH_PROXY='https://corsproxy.io/?url=';
+async function rhFetch(url,opt){
+ try{return await fetch(url,opt)}
+ catch(e){if(!(e instanceof TypeError))throw e;return await fetch(RH_PROXY+encodeURIComponent(url),opt)}
+}
+async function rhApi(name,body){
+ const url=RH_API+name,payload=JSON.stringify({session:'',...body}),tries=[
+  ['direct JSON',()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:payload})],
+  ['direct, no preflight',()=>fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:payload})], // "simple" request: skips the CORS preflight
+  ['via relay',()=>fetch(RH_PROXY+encodeURIComponent(url),{method:'POST',headers:{'Content-Type':'application/json'},body:payload})]];
+ const fails=[];
+ for(const [label,go] of tries){
+  try{
+   const r=await go();
+   if(!r.ok){fails.push(label+': HTTP '+r.status);if(r.status<500&&r.status!==415&&r.status!==400)break;continue}
+   const j=await r.json();if(j.error)throw new Error(typeof j.error==='string'?j.error:'Rhythia returned an error');
+   return j;
+  }catch(e){if(!(e instanceof TypeError)&&!(e instanceof SyntaxError))throw e;fails.push(label+': '+(e.message||e))}
+ }
+ console.error('Rhythia lookup failed',url,fails);
+ throw new TypeError('lookup blocked ('+fails.join(' | ')+')');
+}
+// Find a map-file link anywhere in an API response (field names aren't documented, so look for the value, not the key).
+function rhPickFile(o){
+ const hits=[],walk=(v,k)=>{
+  if(typeof v==='string'){
+   if(/\.(png|jpe?g|webp|gif|svg|mp3|ogg|wav|flac)(\?|$)/i.test(v))return;
+   const named=/file|download|map|url|path/i.test(k||'');
+   if(/^(beatmapFile|fileUrl|downloadUrl)$/i.test(k||'')||/\.(sspm|rhm|ssmp)(\?|#|$)/i.test(v)||/static\.rhythia\.com/i.test(v)||(named&&/^https?:\/\//i.test(v)&&/rhythia/i.test(v)))hits.push([/beatmapFile|download/i.test(k||'')?0:1,v]);
+  }else if(Array.isArray(v))v.forEach(x=>walk(x,k));
+  else if(v&&typeof v==='object')for(const kk of Object.keys(v))walk(v[kk],kk);
+ };
+ walk(o,'');hits.sort((a,b)=>a[0]-b[0]);
+ let u=hits[0]&&hits[0][1];if(!u)return null;
+ if(!/^https?:\/\//i.test(u))u='https://static.rhythia.com/'+u.replace(/^\/+/,'');
+ return u;
+}
+async function rhFindMap(id){
+ if(rhSeen.has(id))return rhSeen.get(id);
+ const j=await rhApi('getBeatmapPage',{id}),b=j.beatmap||j.beatmapPage||j;
+ const file=rhPickFile(j);
+ if(!file){console.warn('Rhythia getBeatmapPage response',j);throw new Error('Rhythia has no download link for map '+id+' (the page returned: '+Object.keys(b||j).slice(0,12).join(', ')+')')}
+ const out={beatmapFile:file,title:b.title||j.title||('map '+id)};
+ rhSeen.set(id,out);return out;
+}
+async function getRhythiaMap(text){
+ const refs=parseRhythiaRefs(text);
+ if(!refs.length){say('Paste a rhythia.com map link or a map ID.');return false}
+ let okAll=true;
+ for(let i=0;i<refs.length;i++){
+  if(refs.length>1)say('Map '+(i+1)+' of '+refs.length+'…');
+  if(!await getOneRhythiaMap(refs[i]))okAll=false;
+ }
+ if(refs.length>1&&okAll)say('Downloaded '+refs.length+' maps.');
+ return okAll;
+}
+// Optional local helper (rhythia_helper.py): does the lookup outside the browser, so CORS can't block it.
+const RH_HELPER='http://127.0.0.1:8787/';
+async function rhHelperGet(id){
+ let r;
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);r=await fetch(RH_HELPER+'ping',{signal:c.signal});clearTimeout(t);if(!r.ok)return null}catch{return null} // helper not running
+ r=await fetch(RH_HELPER+'map?id='+id);
+ if(!r.ok){let m='helper error HTTP '+r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}
+ let title='';try{title=decodeURIComponent(r.headers.get('X-Title')||'')}catch{}
+ return{buf:await r.arrayBuffer(),title};
+}
+async function getOneRhythiaMap(ref){
+ try{
+  let buf,title,name;
+  if(ref.id!=null){say('Looking up Rhythia map '+ref.id+'…');const h=await rhHelperGet(ref.id);if(h){buf=h.buf;title=h.title;name='rhythia-'+ref.id}}
+  if(!buf){
+   let url;
+   if(ref.file)url=ref.file;else{const b=await rhFindMap(ref.id,say);url=b.beatmapFile;title=b.title}
+   say('Downloading '+(title||'map')+'…');
+   let r;try{r=await rhFetch(url)}catch(e){console.error('Rhythia file download failed',url,e);throw new TypeError('file download blocked ('+new URL(url).host+')')}
+   if(!r.ok)throw new Error('download failed (HTTP '+r.status+')');
+   buf=await r.arrayBuffer();
+   name=decodeURIComponent(url.split('?')[0].split('/').pop()||'rhythia-'+(ref.id||'map')).replace(/\.(sspm|rhm)$/i,'').replace(/[^\w.-]+/g,'_');
+  }
+  const h4=new Uint8Array(buf,0,Math.min(4,buf.byteLength)),ext=h4[0]===0x50&&h4[1]===0x4b?'rhm':'sspm';
+  await importFiles([new File([buf],name+'.'+ext)]);
+  return true;
+ }catch(e){console.error('Rhythia map download failed',ref,e);say('Could not get '+(ref.id!=null?'map '+ref.id:'that file')+': '+(e.message||e)+(e instanceof TypeError?' — browsers block this. Run rhythia_helper.py (see instructions) or download the file on rhythia.com and drop it on this page':''));return false}
+}
+
 const menuInfoCache=new Map(),coverUrlCache=new Map();
 let mapCardObserver=null;
 function coverUrl(m){
@@ -2163,27 +2267,29 @@ function activeMods(speed,nf,m=curMods()){
 const modImgs=new Map();
 function modImg(svg){let i=modImgs.get(svg);if(!i){i=new Image();i.src='data:image/svg+xml,'+encodeURIComponent(svg);modImgs.set(svg,i)}return i}
 // In-game modifiers: no tile behind them. Text goes straight onto the canvas because an SVG used as an image can't load Nunito.
+// Paints one mod tile (48x48 layout) with its top-left at x,y and size z. isSpeed marks the speed tile, which is drawn from the speed icon.
+function drawModTile(svg,isSpeed,speed,x,y,z){
+ const label=svg.match(/aria-label="([^"]*)"/)[1];
+ ctx.save();ctx.translate(x,y);ctx.scale(z/48,z/48);
+ if(isSpeed){
+  const icon=speedIcon(speed),w=+(icon.match(/width="([\d.]+)"/)||[])[1];
+  if(!w)tx(icon,24,29,13,'#fff','center',900);
+  else{
+   ctx.translate((48-w)/2,9);tx('S',0,24,25,'#fff','left',900);
+   ctx.lineCap='square';ctx.lineJoin='miter';
+   for(const[,d,col,width]of icon.matchAll(/<path d="([^"]+)" stroke="([^"]+)" stroke-width="([\d.]+)"/g)){ctx.strokeStyle=col;ctx.lineWidth=+width;ctx.stroke(new Path2D(d))}
+  }
+ }else if(label==='No Fail')tx('NF',24,31,18,NF_COL,'center',900);
+ else{
+  const img=modImg(svg.replace(/<rect x="1" y="1"[^>]*\/>/,'').replace(/<text[\s\S]*?<\/text>/g,''));
+  if(img.complete&&img.naturalWidth)ctx.drawImage(img,0,0,48,48);
+  if(label.startsWith('Mirror '))tx(label.slice(7),24,45,10,'#77cccc','center',900);
+ }
+ ctx.restore();
+}
 function drawHudMods(u){
  const mods=activeMods(G.speed,G.noFail,G.mods),z=34*u;
- mods.forEach((svg,i)=>{
-  const label=svg.match(/aria-label="([^"]*)"/)[1];
-  ctx.save();ctx.translate(W/2+(i-(mods.length-1)/2)*40*u-z/2,H*.94-z/2);ctx.scale(z/48,z/48); // same 48x48 layout as the tiles
-  if(!i){ // speed is always first
-   const icon=speedIcon(G.speed),w=+(icon.match(/width="([\d.]+)"/)||[])[1];
-   if(!w)tx(icon,24,29,13,'#fff','center',900);
-   else{
-    ctx.translate((48-w)/2,9);tx('S',0,24,25,'#fff','left',900);
-    ctx.lineCap='square';ctx.lineJoin='miter';
-    for(const[,d,col,width]of icon.matchAll(/<path d="([^"]+)" stroke="([^"]+)" stroke-width="([\d.]+)"/g)){ctx.strokeStyle=col;ctx.lineWidth=+width;ctx.stroke(new Path2D(d))}
-   }
-  }else if(label==='No Fail')tx('NF',24,31,18,NF_COL,'center',900);
-  else{
-   const img=modImg(svg.replace(/<rect x="1" y="1"[^>]*\/>/,'').replace(/<text[\s\S]*?<\/text>/g,''));
-   if(img.complete&&img.naturalWidth)ctx.drawImage(img,0,0,48,48);
-   if(label.startsWith('Mirror '))tx(label.slice(7),24,45,10,'#77cccc','center',900);
-  }
-  ctx.restore();
- });
+ mods.forEach((svg,i)=>drawModTile(svg,!i,G.speed,W/2+(i-(mods.length-1)/2)*40*u-z/2,H*.94-z/2,z)); // speed is always first
 }
 function drawNote(x,y,h,z){
  const shape=S.noteShape||'Rounded',c=ctx.strokeStyle,sq=[[x-h,y-h],[x+h,y-h],[x+h,y+h],[x-h,y+h]];
@@ -2298,7 +2404,7 @@ function hud(t){
  if(S.showGrade)L.push(gradeItem);
  if(S.showAcc)L.push(cell('ACCURACY',!judged?'--':(acc===100?'100':acc.toFixed(2))+'%'));
  if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':rpFor(G.stars??=rate(G.notes,1),acc,G.speed)*(G.hits?1:0)+''));
+ if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed)*(G.hits?1:0)+''));
  if(S.showMisses)R.push(cell('MISSES',G.miss+''));
  if(S.showScore)R.push(cell('SCORE',G.score.toLocaleString()));
  if(S.showNotes)R.push(cell('NOTES',G.hits+'/'+judged));
@@ -2336,6 +2442,9 @@ function hud(t){
  if(S.showHealth){ctx.globalAlpha=S.healthAlpha;const hw=hudW*.3;rr(center-hw/2,H-12*u,hw,4*u,2*u,'#ffffff24');rr(center-hw/2,H-12*u,Math.max(0,hw*G.health/100),4*u,2*u,S.healthColor);ctx.globalAlpha=1}
 }
 // In-game leaderboard (left of the stats column): live run ranked against your saved runs on this map.
+const boardTilesCache=new Map();
+// Mod tiles for a leaderboard row (speed tile only when the speed isn't 1x, like Rhythia's leaderboard).
+function boardTiles(sp,nf,m){const k=sp+'|'+nf+'|'+JSON.stringify(m||{});let t=boardTilesCache.get(k);if(!t){t=activeMods(sp,nf,m||{}).map((svg,i)=>({svg,speed:i===0}));if(Math.abs(sp-1)<.001)t.shift();if(boardTilesCache.size>200)boardTilesCache.clear();boardTilesCache.set(k,t)}return t}
 function drawHudBoard(u,lx){
  let ub=Math.min(u,(lx-10)/345),below=false,corner=false;
  if(ub<.45){ // no room beside the playfield: try underneath it, shrinking to fit the screen height
@@ -2347,10 +2456,12 @@ function drawHudBoard(u,lx){
  if(!below&&!corner)ub=Math.min(ub,H*.9/(6*Math.max(46,30*S.fontSize+10))); // six rows must fit the screen height
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
-  G.boardOld=(savedPlays()[G.m.id]||[]).map((p,i)=>({k:'o'+i,name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
+  G.boardOld=(savedPlays()[G.m.id]||[]).map((p,i)=>({k:'o'+i,speed:Number(p.speed)||1,tiles:boardTiles(Number(p.speed)||1,!!p.noFail,p.mods),name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
   G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
- const eligible=!G.noFail&&!G.pauses&&isRanked(G.m); // Auto and replays earn RP on the board too, from the play so far
- const live={k:'live',none:!judged,name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars??=rate(G.notes,1),acc,G.speed):0,acc,miss:G.miss,combo:G.combo,live:true};
+ const auto=G.from==='menu'; // the Auto viewer is a no-fail run, but it still earns RP like a normal play
+ const eligible=(auto||!G.noFail)&&!G.pauses&&(G.viewer||G.replay||isRanked(G.m));
+ if(!(G.stars>0))G.stars=rate(G.notes,1); // saved replays can carry 0 stars
+ const live={k:'live',none:!judged,name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
  const nr=below?3:6;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
@@ -2371,7 +2482,13 @@ function drawHudBoard(u,lx){
   ctx.globalAlpha=al;
   rr(x0,ay,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
   tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,ay+av*.7,av*.55,'#2a2a2a','center',900);
-  tx('#'+r.rank+' '+r.name,tx0,y,16*ub*fs,S.textColor,'left',900);
+  const tl=r.tiles||[],mz=20*ub*fs,mg=3*ub*fs;
+  let nm='#'+r.rank+' '+r.name;const maxW=x0+345*ub-tl.length*(mz+mg)-tx0-8*ub;ctx.font=`900 ${16*ub*fs}px Nunito,system-ui`;
+  if(ctx.measureText(nm).width>maxW){while(nm.length>4&&ctx.measureText(nm+'…').width>maxW)nm=nm.slice(0,-1);nm+='…'}
+  const nmW=ctx.measureText(nm).width;
+  tx(nm,tx0,y,16*ub*fs,S.textColor,'left',900);
+  // mods sit right after the name, vertically centred on its capital letters
+  tl.forEach((t,j)=>drawModTile(t.svg,t.speed,r.speed,tx0+nmW+8*ub*fs+j*(mz+mg),y-5.75*ub*fs-mz/2,mz));
   const d=r.rp+'rp  -  '+(r.acc===null||r.none?'--':fa(r.acc)+'%')+'  -  '+r.miss+' misses'+(r.live?'  -  '+r.combo+'x':'');
   ctx.globalAlpha=al*.85;tx(d,tx0,y+16*ub*fs,12*ub*fs,S.textColor,'left',800);
  }
@@ -2527,9 +2644,10 @@ function renderLocalPlays(){
   // RP sort: big value is "n RP" and the small line shows the plain letter grade. Accuracy sort: big value is the styled grade.
   detail.textContent=(byRP?[g,accS,speed]:[accS,rpS,speed]).join(' \u2022 ');
   mid.append(name,detail);
+  const mt=document.createElement('span');mt.className='lmods';{const sp=Number(p.speed)||1,tl=activeMods(sp,!!p.noFail,p.mods||{});if(Math.abs(sp-1)<.001)tl.shift();mt.innerHTML=tl.join('')}
   const grade=document.createElement('em');
   if(byRP){grade.textContent=rpS;grade.style.color='#fff'}else{grade.textContent=g;grade.style.color=GRADE_COL[g]||'#fff'}
-  row.append(rank,avatar,mid,grade);
+  row.append(rank,avatar,mid,mt,grade);
   row.title=p.notes?.length&&p.rec?.length?'View this play’s results and replay':'View this play’s results';row.onclick=()=>showSavedPlay({...p,mapId:p.mapId||selected.id,mapName:p.mapName||selected.name,mapper:p.mapper||selected.mapper,diff:p.diff||selected.diff,tier:p.tier||selected.tier});
   wrap.append(row);
  });
@@ -2780,7 +2898,19 @@ async function toggleFull(){
 for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>$('fs').textContent=document.fullscreenElement||document.webkitFullscreenElement?'Exit fullscreen':'Fullscreen');
 $('fs').onclick=e=>{e.currentTarget.blur();toggleFull()};
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();if(!G){stopPreview();importFiles([...e.dataTransfer.files])}});
+addEventListener('drop',e=>{e.preventDefault();if(G)return;stopPreview();
+ const files=[...e.dataTransfer.files];
+ if(files.length)importFiles(files);
+ else{const t=e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text/plain');if(parseRhythiaRefs(t).length)getRhythiaMap(t)}});
+addEventListener('paste',e=>{ // paste a rhythia.com link anywhere on the menu (or a link/ID into the link box) to download it
+ if(G)return;const el=document.activeElement,inBox=!!el&&el.id==='mapLink';
+ if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&!inBox)return;
+ const t=e.clipboardData?.getData('text')||'';
+ if(!parseRhythiaRefs(t).length)return;
+ if(!inBox&&!/rhythia\.com\//i.test(t))return; // bare numbers only count inside the link box
+ e.preventDefault();
+ if(inBox){const b=$('mapLink');b.value='';b.hidden=true}
+ getRhythiaMap(t)});
 $('imp').onclick=()=>$('file').click();
 {const pb=$('pauseBtn');pb.onmousedown=e=>e.preventDefault();pb.onclick=e=>{e.stopPropagation();pb.blur();if(G&&!G.paused&&!G.over)pause()}}
 $('profileBtn').onclick=openProfile;$('profileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile()}};$('pClose').onclick=closeProfile;$('profileModal').onclick=e=>{if(e.target===$('profileModal'))closeProfile()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profileModal').classList.contains('open'))closeProfile()});
@@ -2939,9 +3069,13 @@ const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',n
 const mk=(id,title,d,fn)=>{const b=$(id)||document.createElement('button');b.id=id;b.className='hic';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=ic(d);if(fn)b.onclick=fn;return b};
 const SORTS=['default','name','mapper','difficulty','stars'];
 const av=document.createElement('span');av.id='av';hd.prepend(av);
+const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.placeholder='Paste rhythia.com link(s) or map ID(s) — downloads automatically';ml.setAttribute('aria-label','Rhythia map link or ID');ml.autocomplete='off';
+ml.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=ml.value;ml.value='';ml.hidden=true;getRhythiaMap(v)}else if(e.key==='Escape'){ml.value='';ml.hidden=true}};
+$('search').after(ml);
 const icons=document.createElement('div');icons.id='hicons';
 icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5.3 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z',()=>$(onlyMarks?'allTab':'colTab').click()),
  mk('opt','Settings','M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
+ mk('hLink','Download a map from a rhythia.com link or ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
  mk('imp','Import maps','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
  mk('hSort','Sort maps','M4 4v16M1 17l3 3 3-3M12 5h9M12 12h6M12 19h3',()=>{S.sort=SORTS[(SORTS.indexOf(S.sort||'default')+1)%SORTS.length];save('rhythiaSettings',S);render();say('Sorted by '+S.sort)}),
  mk('hMark','Add to collection','M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6',()=>$('mark').click()),
