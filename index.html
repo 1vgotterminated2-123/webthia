@@ -770,12 +770,12 @@ header>#av{display:none!important}
 header #profileBtn #headerAvatar{
   display:grid!important;place-items:center!important;flex:0 0 40px!important;
   width:40px!important;height:40px!important;border-radius:50%!important;
-  overflow:hidden!important;background:#bdbdbd!important;color:#202020!important;
+  overflow:hidden!important;background:transparent!important;color:#202020!important;
   font-size:19px!important;font-weight:900!important;line-height:1!important;
 }
 header #profileBtn #headerAvatar img{
   display:block!important;width:100%!important;height:100%!important;
-  object-fit:cover!important;border-radius:50%!important;
+  object-fit:contain!important;border-radius:50%!important;background:transparent!important;
 }
 
 /* PFPs keep their transparency: once a picture is set, drop the grey/purple fill behind it */
@@ -1118,18 +1118,24 @@ header #profileBtn #headerAvatar{
   display:grid!important;place-items:center!important;
   width:40px!important;height:40px!important;min-width:40px!important;
   border-radius:50%!important;overflow:hidden!important;
-  background:#bdbdbd!important;color:#202020!important;
+  background:transparent!important;color:#202020!important;
   font-size:19px!important;font-weight:900!important;line-height:1!important;
 }
 #menu header #profileBtn #headerAvatar img,
 header #profileBtn #headerAvatar img{
   display:block!important;width:100%!important;height:100%!important;
-  object-fit:cover!important;border-radius:50%!important;
+  object-fit:contain!important;border-radius:50%!important;background:transparent!important;
 }
 #menu header #profileBtn #who,
 header #profileBtn #who{grid-column:2!important;grid-row:1!important;align-self:end!important}
 #menu header #profileBtn #total,
 header #profileBtn #total{grid-column:2!important;grid-row:2!important;align-self:start!important}
+</style>
+<style>
+header #profileBtn #headerAvatar,header #profileBtn #headerAvatar:has(>img){background:transparent!important}
+header #profileBtn #headerAvatar img{background:transparent!important;object-fit:contain!important}
+#profileModal .pavatar,#profileModal .pavatar:has(>img),#lbModal .pavatar,#lbModal .pavatar:has(>img){background:transparent!important}
+#profileModal .pavatar img,#lbModal .pavatar img{background:transparent!important;object-fit:contain!important}
 </style>
 </head>
 <body>
@@ -1739,9 +1745,35 @@ addEventListener('keydown',e=>{const a=$('admin');if(e.key==='Escape'&&a&&!a.hid
 
 const hue=r=>`hsl(${(150-clamp(r,1,9)*30+360)%360} 85% 62%)`;
 const cache=new Map(),sspmCache=new Map(),audioBufferCache=new WeakMap();
+// Large SSPM files can contain hundreds of thousands of markers. Parse them in a
+// dedicated worker so selecting a map never has to do the full binary scan on the UI thread.
+let sspmWorker=null,sspmWorkerURL=null,sspmWorkerSeq=0;const sspmWorkerWaiters=new Map();
+function getSSPMWorker(){
+ if(sspmWorker)return sspmWorker;
+ if(!('Worker'in window)||!('Blob'in window)||!URL.createObjectURL)return null;
+ try{
+  const workerCode='const parseSSPM='+parseSSPM.toString()+';\nself.onmessage=e=>{const{id,buffer}=e.data;try{const result=parseSSPM(buffer);self.postMessage({id,result})}catch(error){self.postMessage({id,error:String(error&&error.message||error)})}};';
+  sspmWorkerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
+  sspmWorker=new Worker(sspmWorkerURL);
+  sspmWorker.onmessage=e=>{const w=sspmWorkerWaiters.get(e.data.id);if(!w)return;sspmWorkerWaiters.delete(e.data.id);e.data.error?w.reject(Error(e.data.error)):w.resolve(e.data.result)};
+  sspmWorker.onerror=()=>{for(const w of sspmWorkerWaiters.values())w.reject(Error('Map parser worker failed'));sspmWorkerWaiters.clear();try{sspmWorker.terminate()}catch{}sspmWorker=null};
+  return sspmWorker;
+ }catch{return null}
+}
+async function parseSSPMOffThread(buffer){
+ const worker=getSSPMWorker();if(!worker)return parseSSPM(buffer);
+ const id=++sspmWorkerSeq;
+ return new Promise((resolve,reject)=>{
+  sspmWorkerWaiters.set(id,{resolve,reject});
+  try{worker.postMessage({id,buffer},[buffer])}catch(e){sspmWorkerWaiters.delete(id);reject(e)}
+ });
+}
 function parsedSSPM(m){
  let p=sspmCache.get(m.id);
- if(!p){p=m.file.arrayBuffer().then(parseMapBuf);sspmCache.set(m.id,p);p.catch(()=>sspmCache.delete(m.id))}
+ if(!p){p=m.file.arrayBuffer().then(async buffer=>{
+  const head=new Uint8Array(buffer,0,Math.min(2,buffer.byteLength));
+  return head[0]===0x50&&head[1]===0x4b?parseRHM(buffer):parseSSPMOffThread(buffer);
+ });sspmCache.set(m.id,p);p.catch(()=>sspmCache.delete(m.id))}
  return p;
 }
 // decodeAudioData, with a retry for files that carry junk in front of the audio stream (seen in hand-packed maps)
@@ -6130,7 +6162,7 @@ boot();
 }
 #menu header #profileBtn #headerAvatar,header #profileBtn #headerAvatar{
   grid-column:1!important;grid-row:1 / span 2!important;width:44px!important;height:44px!important;
-  min-width:44px!important;flex:none!important;background:#d9d9dc!important;color:#1b1b1f!important;
+  min-width:44px!important;flex:none!important;background:transparent!important;color:#1b1b1f!important;
 }
 #profileBtn #nameRow{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;min-width:0;align-self:end}
 #profileBtn #statRow{grid-column:2;grid-row:2;display:flex;align-items:baseline;gap:7px;align-self:start;white-space:nowrap}
@@ -6161,6 +6193,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
  const TIERS=[{n:'Novice',min:0,f:'novice'},{n:'Expert',min:500,f:'expert'},{n:'Candidate Master',min:1000,f:'candidate_master'},{n:'Master',min:2000,f:'master'},{n:'Candidate Grandmaster',min:3500,f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,f:'grandmaster',gm:true}];
  const GM_SVG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
  const IMG_BASE='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/';
+ const DEFAULT_PFP=IMG_BASE+'defaultpfp.jpg';
+ const validPfp=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('https://')||u.startsWith('http://'));
+ const pfpFor=(src)=>validPfp(src)?src:DEFAULT_PFP;
  function update(){
   try{
    const t=$('total'),icon=$('hRankIcon'),g=$('gRank');if(!t||!icon||!g)return;
@@ -6231,6 +6266,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
  const TIERS=[{n:'Novice',min:0,f:'novice'},{n:'Expert',min:500,f:'expert'},{n:'Candidate Master',min:1000,f:'candidate_master'},{n:'Master',min:2000,f:'master'},{n:'Candidate Grandmaster',min:3500,f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,f:'grandmaster',gm:true}];
  const GM_SVG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
  const IMG_BASE='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/';
+ const DEFAULT_PFP=IMG_BASE+'defaultpfp.jpg';
+ const validPfp=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('https://')||u.startsWith('http://'));
+ const pfpFor=(src)=>validPfp(src)?src:DEFAULT_PFP;
  const GCOL={SS:'#9a55dd',S:'#9a8cff',A:'#91ff92',B:'#e2ffa8',C:'#fff3a6',D:'#ffc58f',F:'#ff4d4d'};
  const gradeOf=a=>a>=100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D';
  const tierFor=(rp,pos)=>{let i=0;for(let k=0;k<TIERS.length;k++){const r=TIERS[k];if(rp>=r.min&&(!r.gm||(pos>0&&pos<=10)))i=k}return TIERS[i]};
@@ -6258,14 +6296,13 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function avatar(name,src,size){
   const a=el('div','lbav'+(size?' '+size:''));const initial=(Array.from(String(name||'?'))[0]||'?').toUpperCase();
-  const fallback=typeof pfpOf==='function'?pfpOf('',name):'';
-  const valid=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('https://')||u.startsWith('http://'));
+  const fallback=DEFAULT_PFP;
   const put=(u,allowFallback=true)=>{
-   const im=el('img');im.alt='';im.decoding='async';im.loading='lazy';im.referrerPolicy='no-referrer';
-   im.onerror=()=>{if(allowFallback&&valid(fallback)&&u!==fallback){a.replaceChildren();put(fallback,false)}else{a.replaceChildren();a.textContent=initial}};
+   const im=el('img');im.alt='';im.decoding='async';im.loading='lazy';im.referrerPolicy='no-referrer';im.style.cssText='width:100%;height:100%;object-fit:contain;background:transparent';
+   im.onerror=()=>{if(allowFallback&&u!==fallback){a.replaceChildren();put(fallback,false)}else{a.replaceChildren();a.textContent=initial}};
    im.src=u;a.replaceChildren(im);
   };
-  if(valid(src))put(src);else if(valid(fallback))put(fallback,false);else a.textContent=initial;
+  put(pfpFor(src));
   return a;
  }
  function rankIcon(tier){
@@ -6314,7 +6351,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   shell.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
   const headClone=shell.querySelector('.phead'),bodyClone=shell.querySelector('.pbody');
   const closeBtn=headClone?.querySelector('.pclose');if(closeBtn)closeBtn.remove();
-  const pic=headClone?.querySelector('.pavatar');if(pic){pic.style.display='grid';pic.style.background='transparent';pic.replaceChildren();const im=el('img');im.alt='';im.src=pfpOf(p.avatar,p.name);im.style.cssText='width:100%;height:100%;object-fit:contain;background:transparent';pic.append(im)}
+  const pic=headClone?.querySelector('.pavatar');if(pic){pic.style.display='grid';pic.style.background='transparent';pic.replaceChildren();const im=el('img');im.alt='';im.src=pfpFor(p.avatar);im.onerror=()=>{im.onerror=null;im.src=DEFAULT_PFP};im.style.cssText='width:100%;height:100%;object-fit:contain;background:transparent';pic.append(im)}
   const heading=headClone?.querySelector('h2');if(heading)heading.textContent=p.name;
   const total=headClone?.querySelector('small');if(total)total.textContent=Math.round(Number(p.rp)||0).toLocaleString()+' RP';
   const stats=bodyClone?.querySelector('.pstats');
@@ -6337,7 +6374,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   try{
    const data=await window.webthiaCloud.profile(p.uid);
    if(my!==loading||view!=='profile')return;
-   if(!p.avatar&&data.info){const picValue=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://')));if(picValue){p={...p,avatar:picValue};const im=headClone?.querySelector('.pavatar img');if(im)im.src=picValue}}
+   if(!p.avatar&&data.info){const picValue=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(validPfp);if(picValue){p={...p,avatar:picValue};const im=headClone?.querySelector('.pavatar img');if(im){im.onerror=()=>{im.onerror=null;im.src=DEFAULT_PFP};im.src=picValue}}}
    profCache.set(p.uid,{t:Date.now(),data});
    renderPlays(plays,p,data);updateViewedStats(bodyClone,p,pos,data);
   }catch(e){
