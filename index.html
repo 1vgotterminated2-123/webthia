@@ -6314,7 +6314,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function row(p,i){
   const pos=i+1,r=el('div','lbrow');r.tabIndex=0;r.setAttribute('role','button');r.setAttribute('aria-label','Open '+p.name+'\u2019s profile');
-  const me=typeof PLAYER_PROFILE==='object'&&PLAYER_PROFILE&&PLAYER_PROFILE.name&&PLAYER_PROFILE.name!=='Player'&&PLAYER_PROFILE.name.toLowerCase()===p.name.toLowerCase();
+  const ownUid=window.webthiaCloud?.uid?.();
+  const ownName=String((typeof PLAYER_PROFILE!=='undefined'&&PLAYER_PROFILE?.name)||'').trim().toLowerCase();
+  const me=!!((ownUid&&p.uid&&String(ownUid)===String(p.uid))||(ownName&&ownName!=='player'&&ownName===String(p.name||'').trim().toLowerCase()));
   if(me)r.classList.add('me');
   const info=el('div','lbinfo'),nm=el('div','lbname');nm.append(el('span',null,p.name),rankIcon(tierFor(p.rp,pos)));
   info.append(nm,el('div','lbmeta','RP: '+Math.round(p.rp)+(p.plays!=null?'  -  Plays: '+p.plays:'')));
@@ -6351,9 +6353,12 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const isOwnProfile=!!((ownUid&&clickedUid&&clickedUid===String(ownUid))||
     (ownName&&ownName!=='player'&&clickedName===ownName));
   if(isOwnProfile){
+   // Keep the normal profile opener separate from this leaderboard viewer.
+   // The local profile is the source of truth for the signed-in player.
+   const openOwn=window.openProfile;
    close(true);
-   if(typeof window.openProfile==='function')window.openProfile();
-   else if(typeof openProfile==='function')openProfile();
+   if(typeof openOwn==='function')openOwn();
+   else console.warn('[Webthia] The local profile opener is unavailable.');
    return;
   }
   view='profile';const my=++loading;
@@ -6424,37 +6429,67 @@ html body #menu header #profileBtn,html body header #profileBtn{
  function renderPlays(root,player,data,mode='top'){
   if(!root)return;
   const all=(data?.plays||[]).filter(it=>it&&it.meta);
+  const best=new Map();
+  // Match the local profile: one highest-RP ranked play per map contributes to RP.
+  for(const it of all){
+   const m=it.meta||{},rp=Number(m.rp)||0;
+   if(m.failed||m.diffMode==='custom'||rp<=0)continue;
+   const key=m.mapId||m.mapName||it.id,old=best.get(key);
+   if(!old||(Number(old.meta.rp)||0)<rp)best.set(key,it);
+  }
+  const ranked=[...best.values()].sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0));
+  const weighted=new Map();
+  ranked.slice(0,10).forEach((it,i)=>{
+   const rp=Number(it.meta.rp)||0,w=Math.pow(.97,i);
+   weighted.set(it,{wRP:rp*w,wW:w,wN:i+1});
+  });
   let items;
   if(mode==='recent'){
    items=all.slice().sort((a,b)=>new Date(b.meta.date||0)-new Date(a.meta.date||0)).slice(0,10);
    if(!items.length)return msg(root,'No recent plays yet','Recent plays appear after this player syncs their scores.');
   }else{
-   // Top Scores shows the highest-RP ranked play for each map, matching the local profile.
-   const best=new Map();
-   for(const it of all){const m=it.meta||{},rp=Number(m.rp)||0;if(m.failed||m.diffMode==='custom'||rp<=0)continue;const key=m.mapId||m.mapName||it.id,old=best.get(key);if(!old||(Number(old.meta.rp)||0)<rp)best.set(key,it)}
-   items=[...best.values()].sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0)).slice(0,10);
+   items=ranked.slice(0,10);
    if(!items.length)return msg(root,'No ranked scores yet','Ranked top scores appear after this player syncs their scores.');
   }
-  root.replaceChildren(...items.map(it=>playRow(it,player)));
+  root.replaceChildren(...items.map(it=>playRow(it,player,weighted.get(it),best)));
  }
- function playRow(it,player){
+ function playRow(it,player,weighted,best){
   const m=it.meta,acc=Number(m.acc)||0,grade=m.grade||gradeOf(acc),canWatch=it.rn>0;
   const b=el('button','pplay');b.type='button';b.style.setProperty('--grade',GCOL[grade]||'#777');
   const g=el('span','pg',grade);g.style.color=GCOL[grade]||'#fff';
   const d=el('span','pdetail'),title=el('b',null,String(m.mapName||'Unknown map'));
-  const bits=[acc.toFixed(2)+'%'];if(m.diff&&m.diff!=='N/A')bits.push(String(m.diff));if(m.speed&&m.speed!==1)bits.push(m.speed+'x');if(m.diffMode==='casual'||m.diffMode==='competitive')bits.push(m.diffMode[0].toUpperCase()+m.diffMode.slice(1));
+  const bits=[acc.toFixed(2)+'%'];
+  if(m.score!=null)bits.push(Number(m.score).toLocaleString()+' score');
+  if(m.diff&&m.diff!=='N/A')bits.push(String(m.diff));
+  if(m.speed&&m.speed!==1)bits.push(m.speed+'x');
+  if(m.diffMode==='casual'||m.diffMode==='competitive')bits.push(m.diffMode[0].toUpperCase()+m.diffMode.slice(1));
+  if(m.date)bits.push(new Date(m.date).toLocaleDateString());
   const sub=el('small',null,bits.join(' • '));d.append(title,sub);
-  const rp=el('span','prp'),n=el('b',null,Math.round(Number(m.rp)||0).toLocaleString()+' RP'),watch=el('small',null,canWatch?'Watch replay':'No replay');rp.append(n,watch);
+  const rp=el('span','prp rpchip');
+  const chip=(value,cls)=>{const x=el('span',cls),label=el('i',null,'RP'),number=el('b',null,Math.round(value).toLocaleString());x.append(label,number);return x};
+  const raw=Math.max(0,Number(m.rp)||0);
+  if(weighted){
+   rp.title='This play is worth '+Math.round(raw)+' RP. As the #'+weighted.wN+' best ranked map it is weighted '+(weighted.wW*100).toFixed(1)+'% (0.97^'+(weighted.wN-1)+'), so it adds '+weighted.wRP.toFixed(2)+' RP to the total.';
+   rp.append(chip(weighted.wRP,'rpw'),chip(raw,'rpr'));
+  }else{
+   const key=m.mapId||m.mapName||it.id,top=best?.get(key);
+   let note='';
+   if(m.diffMode==='custom'&&raw>0)note='custom difficulty';
+   else if(raw>0&&top&&top!==it)note='below your best';
+   rp.title='This play is worth '+Math.round(raw)+' RP'+(note?' ('+note+', so it does not count toward the weighted total)':'');
+   rp.append(chip(raw,'rpr'));
+   if(note)sub.textContent+=' • '+note;
+  }
   b.append(g,d,rp);
   if(!canWatch){b.disabled=true;b.title='This play has no replay saved'}
   else b.onclick=async()=>{
-   if(b.dataset.busy)return;b.dataset.busy='1';watch.textContent='Loading…';
+   if(b.dataset.busy)return;b.dataset.busy='1';
    try{
     const r=await window.webthiaCloud.replay(player.uid,it.id,it.rn,it.z);
     if(typeof window.webthiaViewPlay!=='function')throw new Error('The replay viewer is not available.');
     const play={...m,notes:r.notes,rec:r.rec,hasReplay:true,importedReplay:true,playerName:player.name,playerAvatar:player.avatar||''};
     close(true);window.webthiaViewPlay(play);
-   }catch(e){console.warn('[Webthia] replay',e);watch.textContent='Retry';sub.textContent=String(e&&e.message||e).slice(0,120)}
+   }catch(e){console.warn('[Webthia] replay',e);sub.textContent=String(e&&e.message||e).slice(0,120)}
    finally{delete b.dataset.busy}
   };
   return b;
