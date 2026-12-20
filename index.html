@@ -4845,17 +4845,19 @@ function closeSettings(){
 $('opt').onclick=openSettings;
 $('close').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsOpen)closeSettings()});
-const mc=$('mc'),mx=mc.getContext('2d'),M={x:0,y:0,in:false,drawn:false,trail:[]};
+const mc=$('mc'),mx=mc.getContext('2d',{desynchronized:true}),M={x:0,y:0,in:false,drawn:false,trail:[]};
 const menuUp=()=>document.body.classList.contains('edOpen')||!G||(G.over&&!G.dying)||(G.paused&&!G.viewer)||!!$('profileModal')?.classList.contains('open');
 function trackMouse(e){
  M.in=e.pointerType!=='touch';M.x=e.clientX;M.y=e.clientY;M.hide=!!e.target?.classList?.contains?.('edNoCur'); // the editor draws its own preview cursor on the grid
- if(M.in&&S.trail&&menuUp())M.trail.push([M.x,M.y,performance.now()]);
+ if(M.in&&S.trail&&menuUp()){M.trail.push([M.x,M.y,performance.now()]);if(M.trail.length>64)M.trail.shift()}
 }
 addEventListener('pointermove',trackMouse);addEventListener('pointerdown',trackMouse);
+if('onpointerrawupdate' in window)addEventListener('pointerrawupdate',trackMouse);
 document.documentElement.addEventListener('pointerleave',()=>M.in=false);
 function menuCursor(){
  requestAnimationFrame(menuCursor);
- const on=M.in&&menuUp();document.documentElement.classList.toggle('mcur',on);
+ const on=M.in&&menuUp()&&S.x?.UseCursorInMenus===true; // drawn cursor only when asked for: the OS cursor is composited by hardware, a drawn one is always at least a frame behind
+ document.documentElement.classList.toggle('mcur',on);
  if(!on&&!M.drawn)return;
  const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);
  if(mc.width!==w||mc.height!==h){mc.width=w;mc.height=h}
