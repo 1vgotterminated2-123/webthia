@@ -6125,7 +6125,7 @@ async function boot(){
 }
 {const sanitize=el=>el.addEventListener('input',()=>{const v=el.value.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==el.value)el.value=v});
  sanitize(q('profileNameInput'));sanitize(q('aName'))}
-window.webthiaCloud={ready:()=>!!fb,
+window.webthiaCloud={ready:()=>!!fb,uid:()=>user?.uid||null,
  async top(n){
   if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
   const lb=F().collection(fb.db,'leaderboard');
@@ -6339,21 +6339,37 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  /* ---- profile view ---- */
  async function openProfile(p,pos){
+  // A click on the signed-in player's own leaderboard row opens the real local profile.
+  const ownUid=window.webthiaCloud?.uid?.();
+  const ownName=String((typeof PLAYER_PROFILE!=='undefined'&&PLAYER_PROFILE?.name)||'').toLowerCase();
+  if((ownUid&&p.uid===ownUid)||(!ownUid&&ownName&&ownName!=='player'&&ownName===String(p.name||'').toLowerCase())){
+   close(true);if(typeof window.openProfile==='function')window.openProfile();return;
+  }
   view='profile';const my=++loading;
-  modal.querySelector('.lbtabs').hidden=true;modal.querySelector('.lbscope').hidden=true;list.hidden=true;prof.hidden=false;backBtn.hidden=false;
-  setTitle(p.name,'Player profile');prof.replaceChildren();
-  // Reuse the exact same header/body markup and CSS as the player's own profile.
+  modal.querySelector('.lbtabs').hidden=true;modal.querySelector('.lbscope').hidden=true;list.hidden=true;prof.hidden=false;backBtn.hidden=true;
+  head.hidden=true;prof.replaceChildren();
+  // Clone the actual profile UI. Only account controls and personal editing are removed.
   const source=$('profileModal'),template=source?.querySelector('.pmodal');
   if(!template){msg(prof,'Couldn’t open this profile','The profile layout is unavailable.');return}
   const shell=template.cloneNode(true);
-  const edit=[...shell.querySelectorAll('.psection')].find(n=>/Customize profile/i.test(n.textContent||''));if(edit)edit.remove();
-  const rankBefore=shell.querySelector('#pRank');if(rankBefore)rankBefore.remove();
-  shell.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+  shell.querySelector('#pAcct')?.remove();
+  shell.querySelector('#profileEdit')?.remove();
+  shell.querySelectorAll('.psection').forEach(n=>{if(/Customize profile/i.test(n.textContent||''))n.remove()});
+  const rankCard=shell.querySelector('#pRank');
   const headClone=shell.querySelector('.phead'),bodyClone=shell.querySelector('.pbody');
-  const closeBtn=headClone?.querySelector('.pclose');if(closeBtn)closeBtn.remove();
+  const closeBtn=headClone?.querySelector('.pclose');if(closeBtn){closeBtn.setAttribute('aria-label','Back to leaderboard');closeBtn.onclick=back;}
+  shell.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
   const pic=headClone?.querySelector('.pavatar');if(pic){pic.style.display='grid';pic.style.background='transparent';pic.replaceChildren();const im=el('img');im.alt='';im.src=pfpFor(p.avatar);im.onerror=()=>{im.onerror=null;im.src=DEFAULT_PFP};im.style.cssText='width:100%;height:100%;object-fit:contain;background:transparent';pic.append(im)}
   const heading=headClone?.querySelector('h2');if(heading)heading.textContent=p.name;
   const total=headClone?.querySelector('small');if(total)total.textContent=Math.round(Number(p.rp)||0).toLocaleString()+' RP';
+  if(rankCard){
+   const rp=Number(p.rp)||0,tiers=[{n:'Novice',min:0,c:'#7cd44c',f:'novice'},{n:'Expert',min:500,c:'#04a4b4',f:'expert'},{n:'Candidate Master',min:1000,c:'#c46c3c',f:'candidate_master'},{n:'Master',min:2000,c:'#b4443c',f:'master'},{n:'Candidate Grandmaster',min:3500,c:'#8c4ca4',f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,c:'#fff',f:'grandmaster',gm:true}];
+   let ti=0;for(let i=0;i<tiers.length;i++)if(rp>=tiers[i].min&&(!tiers[i].gm||pos<=10))ti=i;
+   const tier=tiers[ti],next=tiers[ti+1],ri=rankCard.querySelector('img'),rb=rankCard.querySelector('b'),bar=rankCard.querySelector('i'),label=rankCard.querySelector('span');
+   rankCard.style.setProperty('--tc',tier.c);if(ri){ri.src=IMG_BASE+tier.f+'.png';ri.alt=tier.n;ri.onerror=()=>{ri.style.visibility='hidden'}}if(rb)rb.textContent=tier.n;
+   if(bar)bar.style.width=(next?Math.max(0,Math.min(100,(rp-tier.min)/(next.min-tier.min)*100)):100)+'%';
+   if(label)label.textContent=tier.gm?rp.toLocaleString()+' RP • Global #'+pos:next?rp.toLocaleString()+' / '+next.min.toLocaleString()+' RP • '+next.n:rp.toLocaleString()+' RP • Top rank';
+  }
   const stats=bodyClone?.querySelector('.pstats');
   if(stats){const cells=[...stats.querySelectorAll('.pstat')];
    if(cells[0]){cells[0].querySelector('b').textContent=p.plays!=null?String(p.plays):'—';cells[0].querySelector('small').textContent='Plays recorded'}
@@ -6419,7 +6435,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
 
  function back(){
-  view='list';loading++;
+  view='list';loading++;head.hidden=false;
   prof.hidden=true;list.hidden=false;backBtn.hidden=true;
   modal.querySelector('.lbtabs').hidden=false;modal.querySelector('.lbscope').hidden=false;
   setTitle('Leaderboard','Global player rankings');
@@ -6434,7 +6450,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
  function open(){
   if(!modal)build();
   lastFocus=document.activeElement;
-  view='list';prof.hidden=true;list.hidden=false;backBtn.hidden=true;modal.querySelector('.lbtabs').hidden=false;setTitle('Leaderboard','Global player rankings');
+  head.hidden=false;view='list';prof.hidden=true;list.hidden=false;backBtn.hidden=true;modal.querySelector('.lbtabs').hidden=false;setTitle('Leaderboard','Global player rankings');
   modal.classList.add('open');modal.setAttribute('aria-hidden','false');
   show('players');modal.querySelector('.lbx').focus();
  }
@@ -6460,7 +6476,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbprof h3{margin:6px 0 0;font-size:18px;padding-bottom:6px;border-bottom:2px solid #ffffff22}
 /* Leaderboard profile uses the same compact header/body treatment as the
    player's own profile pop-out. */
-#lbModal .lbwrap:has(.lbprof:not([hidden])){width:min(760px,calc(100vw - 32px));max-width:760px;left:50%;transform:translateX(-50%);top:clamp(12px,3vh,32px);bottom:clamp(12px,3vh,32px)}
+/* Keep leaderboard profile in the same left-side panel position and size as the user's own profile pop-out. */
+#lbModal .lbwrap:has(.lbprof:not([hidden])){left:max(12px,15.5vw)!important;right:auto!important;top:4vh!important;bottom:4vh!important;width:max(360px,26vw)!important;max-width:calc(100vw - 24px)!important;transform:none!important}
 #lbModal .lbprof{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#101012;border:2px solid #ffffff18;border-radius:18px;padding:clamp(10px,2vw,18px);box-shadow:0 20px 80px #000}
 #lbModal .pcard{flex:none;display:flex;align-items:center;gap:12px;min-height:80px;padding:12px 16px;margin:0 0 12px;border:2px solid #ffffff18;border-radius:12px;background:#101012}
 #lbModal .lbav.big{width:58px;height:58px;flex:0 0 58px;font-size:25px}
@@ -6492,7 +6509,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
 
 <style>
 /* Leaderboard profile is the real profile pop-out structure, populated with the viewed player's data. */
-#lbModal .lbprof>.pmodal{display:flex!important;flex-direction:column;gap:10px;width:100%;max-width:none;min-height:100%;background:none!important;border:0!important;padding:0!important;position:static!important}
+#lbModal .lbprof>.pmodal{display:flex!important;flex:1 1 auto!important;flex-direction:column;gap:10px;width:100%!important;max-width:none!important;min-width:0!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;background:none!important;border:0!important;padding:0!important;position:static!important}
 #lbModal .lbprof .phead{display:flex!important;flex:0 0 auto;align-items:center;gap:12px;background:#0d0d0f!important;border:2px solid #ffffff1f!important;border-radius:14px!important;padding:12px 16px!important;margin:0!important}
 #lbModal .lbprof .phead .pavatar{display:grid!important;width:58px;height:58px;flex:0 0 58px;border-radius:50%;overflow:hidden;background:transparent!important}
 #lbModal .lbprof .phead .pidentity{flex:1;min-width:0}
@@ -6510,10 +6527,30 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbprof .pavatar img{background:transparent!important;object-fit:contain!important}
 #lbModal .lbav,#profileModal .pavatar,#headerAvatar,.lav{background:transparent!important}
 @media(max-width:600px){#lbModal .lbprof .pstats{grid-template-columns:1fr 1fr!important}#lbModal .lbprof .pstat{padding:8px 6px}}
+
+@media(max-width:900px){
+ #lbModal .lbwrap:has(.lbprof:not([hidden])){left:10px!important;right:10px!important;top:10px!important;bottom:10px!important;width:auto!important;max-width:none!important}
+}
 </style>
 
 <style>
 #profileModal .phead .pavatar,#profileModal .pavatar,#headerAvatar,.lav,#lbModal .lbav{background:transparent!important}
 #lbModal .lbprof .pplay{font-family:inherit;color:#f2f2f4;cursor:pointer}
 #lbModal .lbprof .pplay:disabled{cursor:default}
+/* In profile mode, present the shared profile component exactly like the normal profile popout. */
+#lbModal .lbwrap:has(.lbprof:not([hidden])){left:var(--wt-left)!important;right:auto!important;top:clamp(12px,3vh,28px)!important;bottom:14px!important;width:min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 28px))!important;max-width:520px!important;}
+#lbModal .lbhead:has(+ .lbbody .lbprof:not([hidden])){display:none!important}
+#lbModal .lbbody:has(.lbprof:not([hidden])){display:block!important;flex:1 1 auto!important;min-height:0!important;padding:0!important;background:transparent!important;border:0!important;overflow:visible!important}
+#lbModal .lbprof:has(.pmodal){display:block!important;overflow:visible!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+#lbModal .lbprof .pmodal{box-sizing:border-box!important;width:min(var(--wt-panel-w),calc(100vw - var(--wt-left) - 28px))!important;max-width:520px!important;min-width:0!important;max-height:calc(100dvh - clamp(24px,6vh,56px))!important;margin:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;gap:clamp(8px,1.5vh,14px)!important;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important}
+#lbModal .lbprof .phead{flex:0 0 auto!important;min-width:0!important;min-height:clamp(64px,10vh,88px)!important;padding:clamp(10px,2vw,18px)!important}
+#lbModal .lbprof .phead .pavatar{display:grid!important;place-items:center!important;width:58px!important;height:58px!important;flex:0 0 58px!important}
+#lbModal .lbprof .phead h2{font-size:clamp(17px,1.35vw,23px)!important;overflow-wrap:anywhere}
+#lbModal .lbprof .pbody{flex:1 1 auto!important;width:100%!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;padding:clamp(10px,2vw,18px)!important}
+#lbModal .lbprof .pstats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#lbModal .lbprof .pstat{min-width:0;overflow-wrap:anywhere}
+#lbModal .lbprof .pplay{min-width:0;max-width:100%;font-family:inherit;color:#f2f2f4;cursor:pointer}
+#lbModal .lbprof .pplay .pdetail{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#lbModal .lbprof .phead .pclose{display:block!important;flex:none!important}
+@media(max-width:600px){#lbModal .lbprof .pstats{grid-template-columns:1fr 1fr!important}}
 </style>
