@@ -272,7 +272,8 @@ header #profileBtn #headerAvatar img{width:100%;height:100%;object-fit:cover}
 #list:not(.rows) .map .stars{position:absolute;z-index:3;top:10px;right:10px;left:auto;bottom:auto;margin:0;padding:5px 9px;border:1px solid #ffffff25;border-radius:9px;background:#09090bd9;color:#fff;font-size:13px;font-weight:900;line-height:1.2}
 #list:not(.rows) .map[data-r]::before{z-index:3;top:10px;left:10px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.2;letter-spacing:.2px;box-shadow:0 2px 8px #0005}
 #list:not(.rows) .map[data-r="UNRANKED"]::before{background:#17171bde;color:#e6e6e8;border:1px solid #ffffff35}
-#list:not(.rows) .map[data-g]::after{display:none}
+#list:not(.rows) .map[data-g]::after{display:block;z-index:3;right:12px;bottom:10px;top:auto;font-size:44px;line-height:1;font-weight:900;-webkit-text-stroke:5px #0c0c10;paint-order:stroke fill;text-shadow:0 2px 8px #0006;pointer-events:none}
+#list:not(.rows) .map[data-g]>div{padding-right:70px}
 #list:not(.rows) .map>button{top:48px;right:10px;opacity:0}
 @media(hover:none){#list:not(.rows) .map>button{opacity:1}}
 @media(max-width:650px){#list:not(.rows){grid-template-columns:repeat(auto-fill,minmax( min(100%,220px),1fr));gap:12px}#list:not(.rows) .map .mapname{font-size:15px}}
@@ -1133,7 +1134,7 @@ header #profileBtn #total{grid-column:2!important;grid-row:2!important;align-sel
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="headerAvatar" aria-hidden="true">P</span><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.whm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="headerAvatar" aria-hidden="true">P</span><span id="nameRow"><span id="who">Player</span><img id="hRankIcon" alt="" hidden></span><span id="statRow"><small id="total"></small><small id="gRank" hidden></small></span></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.whm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -1289,14 +1290,14 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}
 /* ---------- settings ---------- */
 const DEFS=[['ar','Approach Rate (m/s)',32],['ad','Spawn Distance (m)',16],['window','Hit Window (ms)',55],['early','Early Hit (ms)',10],['hitbox','Hitbox width',1.1375],['note','Note size',.875],
 ['fade','Fade length (%)',50],['ghost','Half Ghost',false],['pushback','Note pushback',true],['para','Parallax',3],['spin','Spin Camera',false],['fov','Camera FOV',70],
-['lock','Lock mouse',false],['sens','Sensitivity',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
+['lock','Lock mouse',true],['sens','Sensitivity',1],['offset','Audio offset (ms)',0],['volume','Volume (0–1)',.6],['hits','Hit sounds',true],['trail','Cursor trail',true],['cursor','Cursor size',1],['showHealth','Show health bar',false],['showFps','Show FPS',true],['res','Resolution scale (lower = more FPS)',1],['colors','Note colors','#ff3d8b,#4fe3ff'],
 ['comboColor','Combo text color','#ffffff'],['textColor','HUD text color','#ffffff'],['trailColor','Trail color','#ffffff'],['healthColor','Health bar color','#00dc50'],['barColor','Progress bar color','#000000'],['gridColor','Grid color','#ffffff'],['comboSize','Combo text size',100],['comboY','Combo text height (%)',85],['fontSize','HUD value size',1],['hudOpacity','HUD opacity',1],['cursorRot','Cursor rotation speed',0],['trailInherit','Trail uses cursor color',true],['trailShrink','Trail shrinks',false],['healthAlpha','Health bar opacity',0.86],['barAlpha','Progress bar opacity',1],['grid','Playfield grid',false],['gridOpacity','Grid opacity',1],['gridWidth','Grid thickness',2],['deathSlow','Death slowdown',true],['noteOpacity','Note opacity',1],['cursorOpacity','Cursor opacity',1],['cursorColor','Cursor color','#ffffff'],['trailTime','Trail length (s)',.12],['trailOpacity','Trail opacity',.28],
 ['bg','Background color','#333333'],['borderColor','Border color','#ffffff'],['borderOpacity','Border opacity',.11],['comboOpacity','Combo text opacity',.08],
 ['showInfo','Show song title and time',true],['showProgress','Show progress bar',true],['showPauses','Show pauses',true],['showGrade','Show grade',true],['showAcc','Show accuracy',true],['showPoints','Show points',true],['showMisses','Show misses',true],['showNotes','Show notes',true]];
 const S=Object.fromEntries(DEFS.map(d=>[d[0],d[2]])),LIM={cursor:[.2,3],ar:[1,200],ad:[1,100],window:[10,200],early:[0,100],hitbox:[.5,2],note:[.2,1.2],fade:[0,100],para:[0,20],fov:[40,110],sens:[.1,5],speed:[.1,4],offset:[-500,500],volume:[0,1],res:[.25,1],noteOpacity:[0,1],cursorOpacity:[0,1],trailTime:[.01,1],trailOpacity:[0,1],borderOpacity:[0,1],comboOpacity:[0,1]};
 LIM.comboSize=[10, 400];LIM.comboY=[0, 100];LIM.fontSize=[0.5, 2];LIM.hudOpacity=[0, 1];LIM.cursorRot=[-360, 360];LIM.healthAlpha=[0, 1];LIM.barAlpha=[0, 1];LIM.gridOpacity=[0, 1];LIM.gridWidth=[1, 20];S.speed=1;Object.assign(S,load('rhythiaSettings'));
 const IN={};
-const NEW=[['rpMode','RP calculation','web'],['dodgeShape','Dodge note mesh','Rounded X'],['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',false],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
+const NEW=[['rpMode','RP calculation','web'],['dodgeShape','Dodge note mesh','Rounded X'],['pitchLock','Pitch lock (keep music pitch when speed is not 1x)',false],['rawInput','Raw mouse input',true],['showRP','RP counter',true],['ring','Combo meter',true,'LeftPanelComboRingEnabled'],['ringColor','Combo meter color','#00c8c8'],['ringOpacity','Combo meter opacity',1,'ComboRingOpacity'],
 ['hitEffect','Hit effect (none, splash, break)','none','HitEffect'],['hitColor','Hit effect color','#ffffff'],['splashRadius','Splash radius',1,'SplashEffectRadius'],['splashWidth','Splash thickness',.1,'SplashEffectThickness'],['splashAlpha','Splash opacity',1,'SplashEffectOpacity'],
 ['breakSpeed','Break speed',1,'BreakEffectSpeed'],['breakAlpha','Break opacity',1,'BreakEffectStartOpacity'],['breakFall','Break fall speed',1,'BreakEffectFallSpeed'],['breakCount','Break pieces',2,'BreakEffectPieceCount'],['breakRandom','Break randomness',0,'BreakEffectRandomization'],['breakPush','Break pushback',0,'BreakEffectPushbackAmount'],
 ['accentColor','Background accent color','#1effff'],['accentHit','Accent follows hit note',false,'BackgroundAccentFromHitNote'],
@@ -1313,6 +1314,8 @@ const NEW=[['rpMode','RP calculation','web'],['dodgeShape','Dodge note mesh','Ro
 ['cursorTouchMode','Touch & pen mode','Trackpad']];
 for(const[k,l,d,f]of NEW){DEFS.push([k,l,d]);S[k]??=load('rhythiaSettings')[k]??d}
 for(const[k,,d]of NEW)if(typeof d==='number')LIM[k]??=d<0?[-d*4,0]:[0,Math.max(1,d*4)];
+// One-time: switch existing saves to a locked, raw cursor (what Rhythia uses). Without it the cursor follows the OS pointer, so Windows pointer acceleration makes slow movement feel damped and flicks feel like they need speed first.
+try{if(!localStorage.getItem('webthiaInputDefaults1')){S.lock=true;S.rawInput=true;save('rhythiaSettings',S);localStorage.setItem('webthiaInputDefaults1','1')}}catch{}
 Object.assign(LIM,{para:[-10,25],gridParallax:[-10,25],fov:[30,180],cursorComboSize:[.25,8],cursorComboOpacity:[0,1],cursorHitTime:[.02,2],cursorMissTime:[.02,2]});
 for(const[k,label,def]of DEFS){
  const row=document.createElement('label');row.className='set';row.textContent=label;
@@ -1859,13 +1862,16 @@ const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
 // RP_STRICT scales the whole thing: 1 = the previous curve, lower = more forgiving everywhere, higher = harsher.
 const RP_STRICT=0.55;
 // Setting "RP calculation": 'web' = the tuned curve above (Webthia, default); 'rhythia' = the unmodified server curve e = max(5, 100 - 12*S), which is far harsher on missed accuracy.
-const rpE=s=>S.rpMode==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
+// Each play is scored with the calculator of the difficulty it was played on (Casual = Webthia curve, Competitive = Rhythia curve), so switching difficulty never changes saved RP.
+// Custom / untagged older plays fall back to the "RP calculation" setting.
+const calcOf=mode=>mode==='casual'?'web':mode==='competitive'?'rhythia':S.rpMode;
+const rpE=(s,mode)=>calcOf(mode)==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
 // Difficulty mode a play was made on: Casual earns 0.75x RP (so Competitive is rewarded more); Custom plays never count toward top plays / total RP.
 const DIFF_MULT={casual:.75},DIFF_LABEL={casual:'Casual',competitive:'Competitive',custom:'Custom'};
 const diffMult=m=>DIFF_MULT[m]||1;
 const curDiffMode=()=>{try{return window.webthiaDiffMode?.()||''}catch{return''}};
 const diffText=m=>(DIFF_LABEL[m]||'')+(DIFF_MULT[m]?' ('+DIFF_MULT[m]+'x RP)':m==='custom'?' (not counted)':'');
-function rpFor(stars,acc,speed=1,mode=''){if(!officialSpeed(speed))return 0;const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000*diffMult(mode))*2}
+function rpFor(stars,acc,speed=1,mode=''){if(!officialSpeed(speed))return 0;const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s,mode),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000*diffMult(mode))*2}
 // Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
 const RP_DECAY=.97;
@@ -1885,7 +1891,7 @@ function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.
 let rpRecalcSeq=0;
 async function recalcRP(){
  const seq=++rpRecalcSeq,hist=savedPlays(),best=load('rhythiaRP4b'),legacy=load('rhythiaScores'),starsOf=new Map(),byMap=new Map();
- const changed=[];
+ const changed=[];let moved=0;
  for(const [id,arr] of Object.entries(hist))for(const p of (Array.isArray(arr)?arr:[])){
   if(!p)continue;const mid=p.mapId||id;
   if(Number(p.stars)>0&&!starsOf.has(mid))starsOf.set(mid,Number(p.stars));
@@ -1900,16 +1906,16 @@ async function recalcRP(){
   if(!(stars>0)){const m=[...DEMOS,...library].find(x=>x.id===id);if(m)try{stars=(await diffInfo(m)).stars}catch{}}
   if(seq!==rpRecalcSeq)return; // mode changed again while working
   let top=byMap.get(id)||0;
-  if(stars>0&&Array.isArray(legacy[id]))for(const x of legacy[id]){x.rp=rpFor(stars,+x.acc,x.speed||1,x.dm);top=Math.max(top,x.rp)}
+  if(stars>0&&Array.isArray(legacy[id]))for(const x of legacy[id]){const nv=rpFor(stars,+x.acc,x.speed||1,x.dm);if(nv!==x.rp)moved++;x.rp=nv;top=Math.max(top,x.rp)}
   else if(Array.isArray(legacy[id]))for(const x of legacy[id])top=Math.max(top,Number(x.rp)||0);
-  if(stars>0||byMap.has(id))best[id]=top;
+  if(stars>0||byMap.has(id)){if(best[id]!==top)moved++;best[id]=top}
  }
  for(const [id,v] of byMap)if(!(id in best)&&v>0)best[id]=v;
  save('rhythiaRP4b',best);save('rhythiaScores',legacy);
  showRP();render();
  try{renderLocalPlays()}catch{}
  try{if($('profileModal').classList.contains('open'))renderProfile()}catch{}
- say('RP recalculated with the '+(S.rpMode==='rhythia'?'Rhythia (strict)':'Webthia')+' formula.');
+ if(changed.length||moved)say('RP recalculated for plays without a saved difficulty.');
 }
 // Speed icon: a white S, then overlapping + or - marks. The rightmost is white; towards the S they go green, yellow, red.
 const speedIcon=v=>{const name=modName(v);if(name[0]!=='S')return name;
@@ -3771,7 +3777,7 @@ addEventListener('pointermove',e=>{ptrType=e.pointerType},true);
 //  the cursor into a corner. Real movement is continuous and a glitch is a lone outlier, so a big sample is held back until the next one
 //  arrives and is dropped only if the samples around it are tiny (or an opposite sample cancels it straight away). Fast real flicks have
 //  big neighbours and always pass.
-const SPIKE=200,HOLD_MS=12,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
+const SPIKE=160,HOLD_MS=12,inDbg={rejected:0,last:null};window.cursorDebug=inDbg;
 let held=null,prevMag=0,prevAt=0,dbgAt=0;
 const inReset=()=>{held=null;prevMag=0;prevAt=0};
 document.addEventListener('pointerlockchange',()=>{inReset();if(document.pointerLockElement)lockAt=performance.now()});
@@ -3786,7 +3792,7 @@ function settle(nxt,out){
  const prevRecent=prevAt>0&&h.at-prevAt>=0&&h.at-prevAt<=40;
  const nextRecent=!!nxt&&nxt.at-h.at>=0&&nxt.at-h.at<=40;
  const prev=prevRecent?prevMag:0,next=nextRecent?nxt.m:0;
- if(Math.max(prev,next)<h.m*.25){
+ if(Math.max(prev,next)<h.m*.35){
   reject('relative spike',h,{prev,next});prevMag=0;prevAt=0;return false;
  }
  out.push(h);prevMag=h.m;prevAt=h.at;return false;
@@ -4234,6 +4240,7 @@ icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 
  mk('hTrash','Delete maps','M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6',()=>setDelMode(!delMode)),
  mk('hShare','Share maps','M12 16V4m0 0L7 9m5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',()=>setShareMode(!shareMode)),
  mk('hView','Switch between grid and list','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',()=>{S.listView=S.listView===false;save('rhythiaSettings',S);render()}),
+ mk('hBoard','Leaderboard','M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z',()=>window.openLeaderboard&&window.openLeaderboard()),
  mk('hAdmin','Admin panel (temporary)','M12 3l8 3v6c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V6zM9 12l2 2 4-4',()=>openAdmin()),
  mk('fs','Fullscreen (F)','M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5'));
 const mp=document.createElement('button');mp.textContent='Multiplayer';mp.disabled=true;mp.title='Not available in the web version';
@@ -5711,7 +5718,7 @@ async function ensureName(s){ // after a sync: make sure the account owns the us
  if(!r.ok){toast('“'+cand+'”: '+r.msg+' Change it in your profile.');return}
  if(cand!==raw){p.name=cand;const v=JSON.stringify(p);ls.set(PK,v);const n=await pushKey(PK,v,(s.kv[PK]&&s.kv[PK].n)||0);s.kv[PK]={h:h53(v),n};needReload=true}
 }
-let lastPub='';
+let lastPub='',lastPubPlays=-1;
 async function refreshBoard(){ // publish this player's RP, then work out their global place
  if(!user||!fb)return;
  const say=(m,c)=>{const cur=E.msg.textContent||'';if(m||/^(Global|Leaderboard)/.test(cur))msg(m,c||'')};
@@ -5722,7 +5729,8 @@ async function refreshBoard(){ // publish this player's RP, then work out their 
   let note='';
   if(rp>0&&goodName){
    const sig=user.uid+'|'+name+'|'+rp;
-   if(sig!==lastPub){await F().setDoc(F().doc(fb.db,'leaderboard',user.uid),{name,rp,t:Date.now()});lastPub=sig}
+   const plays=(()=>{try{return allSavedScores().length}catch{return 0}})();
+   if(sig!==lastPub||plays!==lastPubPlays){const ref=F().doc(fb.db,'leaderboard',user.uid);try{await F().setDoc(ref,{name,rp,plays,t:Date.now()})}catch(e){await F().setDoc(ref,{name,rp,t:Date.now()})}lastPub=sig;lastPubPlays=plays}
   }else note=!goodName?'Global: pick a username (Change profile) to appear on the leaderboard.':'Global: earn some RP to appear on the leaderboard.';
   let pos=0;const lb=F().collection(fb.db,'leaderboard');
   if(!note&&lastPub.startsWith(user.uid+'|')){ // place = number of players with more RP, plus one
@@ -6021,7 +6029,195 @@ async function boot(){
 }
 {const sanitize=el=>el.addEventListener('input',()=>{const v=el.value.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==el.value)el.value=v});
  sanitize(q('profileNameInput'));sanitize(q('aName'))}
+window.webthiaCloud={ready:()=>!!fb,async top(n){if(!fb)throw new Error('The online service is still loading. Try again in a moment.');const lb=F().collection(fb.db,'leaderboard');const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100)));return snap.docs.map(d=>{const v=d.data();return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null}})}};
 boot();
+})();
+</script>
+
+<style>
+/* Profile block, matching the Rhythia reference: avatar, name + rank icon, RP + global rank */
+#menu header #profileBtn,header #profileBtn{
+  display:grid!important;grid-template-columns:44px auto!important;grid-template-rows:auto auto!important;justify-content:start!important;justify-items:start!important;
+  column-gap:12px!important;row-gap:0!important;align-items:center!important;
+  flex:0 0 auto!important;min-width:210px!important;padding:2px 14px 2px 2px!important;
+  background:transparent!important;border:0!important;line-height:1.05!important;
+}
+#menu header #profileBtn #headerAvatar,header #profileBtn #headerAvatar{
+  grid-column:1!important;grid-row:1 / span 2!important;width:44px!important;height:44px!important;
+  min-width:44px!important;flex:none!important;background:#d9d9dc!important;color:#1b1b1f!important;
+}
+#profileBtn #nameRow{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;min-width:0;align-self:end}
+#profileBtn #statRow{grid-column:2;grid-row:2;display:flex;align-items:baseline;gap:7px;align-self:start;white-space:nowrap}
+header #profileBtn #who{font-size:22px!important;font-weight:800!important;color:#f2f2f4!important;letter-spacing:.1px;
+  overflow:hidden;text-overflow:ellipsis;max-width:190px}
+#profileBtn #hRankIcon{width:24px;height:24px;object-fit:contain;flex:none;display:block}
+#profileBtn #hRankIcon[hidden],#profileBtn #gRank[hidden]{display:none}
+header #profileBtn #total{font-size:16px!important;font-weight:700!important;color:#ececf0!important}
+header #profileBtn #gRank{font-size:16px!important;font-weight:700!important;color:#6f6f78!important}
+/* Pin the profile block to the far left edge of the top bar; everything else sits to its right */
+html body #menu header,html body header{justify-content:flex-start!important;padding-left:10px!important}
+html body #menu header #profileBtn,html body header #profileBtn{
+  margin:0 auto 0 0!important;justify-self:start!important;text-align:left!important;
+  order:-1!important;flex:0 0 auto!important;
+}
+#profileBtn:focus-visible{outline:2px solid #ffffff80;outline-offset:2px}
+@media(max-width:900px){
+  header #profileBtn{min-width:0!important}
+  header #profileBtn #who{font-size:18px!important;max-width:120px}
+  header #profileBtn #total,header #profileBtn #gRank{font-size:13px!important}
+}
+</style>
+
+<script>
+/* Keeps the header profile block (rank icon, RP, global rank) in sync. */
+(function(){
+ const $=id=>document.getElementById(id);
+ const TIERS=[{n:'Novice',min:0,f:'novice'},{n:'Expert',min:500,f:'expert'},{n:'Candidate Master',min:1000,f:'candidate_master'},{n:'Master',min:2000,f:'master'},{n:'Candidate Grandmaster',min:3500,f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,f:'grandmaster',gm:true}];
+ const GM_SVG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
+ const IMG_BASE='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/';
+ function update(){
+  try{
+   const t=$('total'),icon=$('hRankIcon'),g=$('gRank');if(!t||!icon||!g)return;
+   const rp=Number((t.textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));
+   const T=window.webthiaTop10,pos=T&&T.pos>0?T.pos:0;
+   let k=0;for(let i=0;i<TIERS.length;i++){if(rp>=TIERS[i].min&&(!TIERS[i].gm||(pos>0&&pos<=10)))k=i}
+   const rk=TIERS[k];
+   if(icon.dataset.f!==rk.f){
+    icon.dataset.f=rk.f;delete icon.dataset.fb;icon.hidden=false;
+    icon.onerror=()=>{if(rk.gm&&!icon.dataset.fb){icon.dataset.fb='1';icon.src=GM_SVG}else icon.hidden=true};
+    icon.src=IMG_BASE+rk.f+'.png';
+   }
+   icon.title=rk.n;
+   g.hidden=!pos;g.textContent=pos?'#'+pos:'';
+   g.title=pos?'Global rank':'';
+  }catch(e){console.warn('[Webthia] header rank',e)}
+ }
+ const t=$('total');
+ if(t)new MutationObserver(update).observe(t,{childList:true,characterData:true,subtree:true});
+ if(typeof renderProfile==='function'){const o=renderProfile;renderProfile=function(){const r=o.apply(this,arguments);update();return r}}
+ update();setInterval(update,3000);
+})();
+</script>
+
+<style>
+/* Leaderboard panel (left-anchored like the settings and profile panels) */
+#lbModal{position:fixed;inset:0;z-index:40;display:none;background:#000b;overflow:auto}
+#lbModal.open{display:block}
+#lbModal .lbwrap{position:fixed;left:max(12px,15.5vw);top:4vh;bottom:4vh;width:max(420px,28vw);max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:10px;color:#f2f2f4}
+#lbModal .lbhead,#lbModal .lbbody{background:#0d0d0f;border:2px solid #ffffff1f;border-radius:14px}
+#lbModal .lbhead{flex:none;display:flex;align-items:center;gap:12px;padding:12px 16px}
+#lbModal .lbhead div{flex:1;min-width:0}
+#lbModal .lbhead h2{margin:0;font-size:23px;line-height:1.15}
+#lbModal .lbhead small{display:block;color:#aaa;font-size:16px;font-weight:700}
+#lbModal .lbx{width:42px;height:42px;border:0;border-radius:8px;background:#1a1a1d;color:#fff;font-size:24px;cursor:pointer}
+#lbModal .lbx:hover{background:#2a2a2e}
+#lbModal .lbbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px;overflow:hidden}
+#lbModal .lbtabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#lbModal .lbtab{padding:12px;border:0;border-radius:8px;background:#151517;color:#a9a9b0;font:800 18px inherit;font-family:inherit;cursor:pointer}
+#lbModal .lbtab.on{background:#2a2a2d;color:#fff}
+#lbModal .lbtab:focus-visible,#lbModal .lbx:focus-visible{outline:2px solid #ffffffaa;outline-offset:2px}
+#lbModal .lbscope{flex:none;padding:12px 16px;border-radius:8px;background:#151517;font-weight:800;font-size:17px}
+#lbModal .lblist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+#lbModal .lblist::-webkit-scrollbar{display:none}
+#lbModal .lbrow{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#151517}
+#lbModal .lbrow.me{background:#1c1a2b;box-shadow:inset 0 0 0 1px #6f64d055}
+#lbModal .lbpos{width:40px;flex:none;text-align:center;font-weight:900;font-size:22px}
+#lbModal .lbsep{width:2px;align-self:stretch;background:#ffffff30;border-radius:2px;flex:none}
+#lbModal .lbav{width:54px;height:54px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font-weight:900;font-size:26px;color:#111;background:#cfcfd4}
+#lbModal .lbav img{width:100%;height:100%;object-fit:cover}
+#lbModal .lbinfo{min-width:0;flex:1}
+#lbModal .lbname{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;min-width:0}
+#lbModal .lbname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lbModal .lbname img{width:24px;height:24px;object-fit:contain;flex:none}
+#lbModal .lbmeta{color:#d6d6da;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lbModal .lbmsg{margin:auto;text-align:center;color:#b9b9c0;font-weight:800;font-size:20px;padding:24px;line-height:1.4}
+#lbModal .lbmsg small{display:block;margin-top:6px;font-size:14px;font-weight:600;color:#8e8e96}
+#lbModal .lbmsg button{margin-top:14px;padding:9px 18px;border:0;border-radius:8px;background:#2a2a2d;color:#fff;font:800 15px inherit;font-family:inherit;cursor:pointer}
+@media(max-width:900px){#lbModal .lbwrap{left:10px;right:10px;width:auto;max-width:none;top:10px;bottom:10px}#lbModal .lbav{width:48px;height:48px;font-size:20px}#lbModal .lbname{font-size:18px}#lbModal .lbpos{width:36px;font-size:18px}}
+</style>
+
+<script>
+/* Global leaderboard panel. Reads the same cloud leaderboard that provides your global rank. */
+(function(){
+ const $=id=>document.getElementById(id);
+ let modal,list,tabs,loading=0,lastFocus=null;
+ const TIERS=[{n:'Novice',min:0,f:'novice'},{n:'Expert',min:500,f:'expert'},{n:'Candidate Master',min:1000,f:'candidate_master'},{n:'Master',min:2000,f:'master'},{n:'Candidate Grandmaster',min:3500,f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,f:'grandmaster',gm:true}];
+ const GM_SVG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
+ const IMG_BASE='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/';
+ const tierFor=(rp,pos)=>{let i=0;for(let k=0;k<TIERS.length;k++){const r=TIERS[k];if(rp>=r.min&&(!r.gm||(pos>0&&pos<=10)))i=k}return TIERS[i]};
+ function build(){
+  modal=document.createElement('div');modal.id='lbModal';modal.setAttribute('aria-hidden','true');
+  modal.innerHTML='<div class="lbwrap" role="dialog" aria-modal="true" aria-label="Leaderboard">'
+   +'<div class="lbhead"><div><h2>Leaderboard</h2><small>Global player rankings</small></div><button class="lbx" type="button" aria-label="Close leaderboard">\u00d7</button></div>'
+   +'<div class="lbbody"><div class="lbtabs" role="tablist"><button class="lbtab on" type="button" role="tab" data-t="players" aria-selected="true">Players</button><button class="lbtab" type="button" role="tab" data-t="clans" aria-selected="false">Clans</button></div>'
+   +'<div class="lbscope">All players worldwide</div><div class="lblist" aria-live="polite"></div></div></div>';
+  document.body.append(modal);
+  list=modal.querySelector('.lblist');tabs=[...modal.querySelectorAll('.lbtab')];
+  modal.addEventListener('mousedown',e=>{if(e.target===modal)close()});
+  modal.querySelector('.lbx').onclick=close;
+  tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));
+  modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}},true);
+ }
+ function msg(text,sub,retry){
+  list.replaceChildren();const m=document.createElement('div');m.className='lbmsg';m.textContent=text;
+  if(sub){const s=document.createElement('small');s.textContent=sub;m.append(s)}
+  if(retry){const b=document.createElement('button');b.type='button';b.textContent='Try again';b.onclick=load;m.append(b)}
+  list.append(m);
+ }
+ function avatar(name){
+  const a=document.createElement('div');a.className='lbav';
+  const src=typeof pfpOf==='function'?pfpOf(''):'';
+  if(src){const im=document.createElement('img');im.alt='';im.src=src;im.onerror=()=>{a.replaceChildren();a.textContent=(Array.from(name)[0]||'?').toUpperCase()};a.append(im)}
+  else a.textContent=(Array.from(name)[0]||'?').toUpperCase();
+  return a;
+ }
+ function row(p,i){
+  const pos=i+1,r=document.createElement('div');r.className='lbrow';
+  const me=typeof PLAYER_PROFILE==='object'&&PLAYER_PROFILE&&PLAYER_PROFILE.name&&PLAYER_PROFILE.name!=='Player'&&PLAYER_PROFILE.name.toLowerCase()===p.name.toLowerCase();
+  if(me)r.classList.add('me');
+  const n=document.createElement('div');n.className='lbpos';n.textContent='#'+pos;
+  const sep=document.createElement('div');sep.className='lbsep';
+  const info=document.createElement('div');info.className='lbinfo';
+  const nm=document.createElement('div');nm.className='lbname';
+  const t=document.createElement('span');t.textContent=p.name;nm.append(t);
+  const tier=tierFor(p.rp,pos),ic=document.createElement('img');ic.alt=tier.n;ic.title=tier.n;
+  ic.onerror=()=>{if(tier.gm&&!ic.dataset.fb){ic.dataset.fb='1';ic.src=GM_SVG}else ic.remove()};
+  ic.src=IMG_BASE+tier.f+'.png';nm.append(ic);
+  const meta=document.createElement('div');meta.className='lbmeta';
+  meta.textContent='RP: '+Math.round(p.rp)+(p.plays!=null?'  -  Plays: '+p.plays:'');
+  info.append(nm,meta);r.append(n,sep,avatar(p.name),info);return r;
+ }
+ async function load(){
+  const my=++loading;msg('Loading rankings\u2026');
+  try{
+   if(!window.webthiaCloud)throw new Error('Online rankings are not available in this build.');
+   const rows=await window.webthiaCloud.top(100);
+   if(my!==loading)return;
+   if(!rows.length)return msg('No ranked players yet','Earn some RP and pick a username to appear here.');
+   list.replaceChildren(...rows.map(row));
+  }catch(e){
+   if(my!==loading)return;
+   console.warn('[Webthia] leaderboard',e);
+   msg('Couldn\u2019t load the leaderboard',String(e&&e.message||e).slice(0,160),true);
+  }
+ }
+ function show(which){
+  tabs.forEach(b=>{const on=b.dataset.t===which;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  modal.querySelector('.lbscope').hidden=which==='clans';
+  if(which==='clans'){loading++;msg('Coming Soon')}else load();
+ }
+ function open(){
+  if(!modal)build();
+  lastFocus=document.activeElement;
+  modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+  show('players');modal.querySelector('.lbx').focus();
+ }
+ function close(){
+  if(!modal)return;loading++;
+  modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+  if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
+ }
+ window.openLeaderboard=open;window.closeLeaderboard=close;
 })();
 </script>
 </body>
