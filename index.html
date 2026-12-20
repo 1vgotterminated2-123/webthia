@@ -1997,8 +1997,22 @@ function githubRepoFromPage(){
 }
 function normBuiltInMatch(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
 async function carryMapHistoryIntoBuiltIn(oldIds,rec){
- oldIds=[...new Set(oldIds)].filter(id=>id&&id!==rec.id);if(!oldIds.length)return;
  const hist=savedPlays(),scores=load('rhythiaScores')||{},rp=load('rhythiaRP4b')||{},best=load('rhythiaBest')||{};
+ // A map may have been played before its repository copy existed, then its local
+ // library entry may have been removed. Recover those orphaned play/stat keys by
+ // the embedded map metadata, not only by looking for a surviving library record.
+ const titleKey=normBuiltInMatch(rec.name),mapperKey=normBuiltInMatch(rec.mapper||'Unknown'),diffKey=normBuiltInMatch(rec.diff);
+ const metadataMatches=x=>{
+  if(!x||normBuiltInMatch(x.mapName||x.name)!==titleKey)return false;
+  const xm=normBuiltInMatch(x.mapper||'Unknown'),xd=normBuiltInMatch(x.diff);
+  return xm===mapperKey&&(!diffKey||!xd||xd===diffKey);
+ };
+ const orphanIds=new Set();
+ for(const [id,arr] of Object.entries(hist))if(id!==rec.id&&Array.isArray(arr)&&arr.some(metadataMatches))orphanIds.add(id);
+ for(const [id,arr] of Object.entries(scores))if(id!==rec.id&&Array.isArray(arr)&&arr.some(metadataMatches))orphanIds.add(id);
+ for(const [id,b] of Object.entries(best))if(id!==rec.id&&metadataMatches(b))orphanIds.add(id);
+ oldIds=[...new Set([...(oldIds||[]),...orphanIds])].filter(id=>id&&id!==rec.id);
+ if(!oldIds.length)return;
  let changed=false;
  for(const oldId of oldIds){
   const oldPlays=hist[oldId]||[];
