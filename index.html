@@ -2278,13 +2278,33 @@ const normTitle=s=>String(s??'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').t
 // Fallback for replays saved before they recorded a rhythia.com id: search the site by map name.
 // Only accepts an unambiguous match (same title and either the only hit or the same mapper).
 async function rhSearchByName(name,mapper){
- const want=normTitle(name);if(!want||want==='unknown map')return null;
- const j=await rhApi('getBeatmaps',{page:1,textFilter:String(name)}),cand=[];
- const walk=v=>{if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object'){if(Number.isFinite(+v.id)&&typeof v.title==='string')cand.push(v);else Object.values(v).forEach(walk)}};walk(j);
- const hits=cand.filter(c=>normTitle(c.title)===want);if(!hits.length)return null;
- const wm=normTitle(mapper),by=wm&&hits.find(c=>Object.values(c).some(x=>typeof x==='string'&&normTitle(x)===wm));
- if(by)return+by.id;
- return hits.length===1?+hits[0].id:null;
+ rhSearchByName.why='';
+ const want=normTitle(name);if(!want||want==='unknown map'){rhSearchByName.why='map has no usable name';return null}
+ // try the full name first, then a version without (…) / […] suffixes
+ const qs=[...new Set([String(name).trim(),String(name).replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g,' ').replace(/\s+/g,' ').trim()].filter(Boolean))];
+ const cand=new Map();let lastErr=null,answered=false;
+ for(const q of qs){
+  let j;try{j=await rhApi('getBeatmaps',{page:1,textFilter:q});answered=true}catch(e){lastErr=e;continue}
+  const walk=v=>{if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object'){
+   const t=v.title??v.name??v.songName??v.song;
+   if(Number.isFinite(+v.id)&&+v.id>0&&typeof t==='string')cand.set(+v.id,{...v,title:t});else Object.values(v).forEach(walk)}};
+  walk(j);
+  if(cand.size)break;
+ }
+ if(!cand.size){rhSearchByName.why=answered?'rhythia.com returned no maps for “'+name+'”':'lookup blocked ('+(lastErr?.message||lastErr)+')';if(lastErr&&!answered)throw lastErr;return null}
+ const wm=String(mapper||'').split(/[,&\/]| and /i).map(normTitle).filter(w=>w.length>=2);
+ const scored=[...cand.values()].map(c=>{
+  const t=normTitle(c.title);let sc=0;
+  if(t===want)sc=4;else if(t&&(t.includes(want)||want.includes(t)))sc=2;else return{c,sc:0};
+  const strs=Object.values(c).filter(x=>typeof x==='string').map(normTitle);
+  if(wm.some(w=>strs.some(x=>x===w||(w.length>=4&&x.includes(w)))))sc+=3;
+  return{c,sc};
+ }).filter(x=>x.sc>0);
+ console.log('Rhythia ID lookup',name,mapper,[...cand.values()].map(c=>c.id+': '+c.title),scored.map(x=>x.c.id+'='+x.sc));
+ if(!scored.length){rhSearchByName.why='no search result matched the title “'+name+'”';return null}
+ const top=Math.max(...scored.map(x=>x.sc)),tops=scored.filter(x=>x.sc===top);
+ if(tops.length>1){rhSearchByName.why='several maps on rhythia.com match “'+name+'”';return null}
+ return +tops[0].c.id;
 }
 const mapInLibrary=id=>[...DEMOS,...library].some(x=>x.id===id);
 const rhReplayJobs=new Map(),rhReplayFailed=new Map(),rhRemap=new Map();
@@ -2424,11 +2444,10 @@ function drawShareBar(){
  const btn=(t,fn,off)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!off;b.onclick=e=>{e.stopPropagation();fn()};return b};
  const vis=delVisible().filter(id=>library.some(m=>m.id===id&&canShareMap(m))),all=vis.length>0&&vis.every(id=>shareSel.has(id));
  const picked=[...shareSel].map(id=>library.find(m=>m.id===id)).filter(Boolean);
- const idCount=picked.filter(m=>rhythiaMapId(m)!=null).length;
- shareBar.textContent='';shareBar.append(info,
+  shareBar.textContent='';shareBar.append(info,
   btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),
   btn('Export map files ('+n+')',()=>exportSelectedMaps([...shareSel]),!n),
-  btn('Export Rhythia IDs ('+idCount+')',()=>exportSelectedRhythiaIds([...shareSel]),!idCount),
+  btn('Export Rhythia IDs ('+n+')',()=>exportSelectedRhythiaIds([...shareSel]),!n),
   btn('Cancel',()=>setShareMode(false)));
 }
 function setShareMode(on){
@@ -2446,12 +2465,32 @@ function rhythiaMapId(m){
  const id=raw!=null?Number(raw):rhmOnlineId(m.id);
  return Number.isSafeInteger(id)&&id>0?id:null;
 }
-function exportSelectedRhythiaIds(ids){
+// ID hidden in the map's own key or file name (e.g. 12345.sspm, rhythia-12345.sspm)
+function rhLocalId(m){
+ const num=x=>{const a=/^(?:rhythia[-_ ]?)?(\d{2,9})$/i.exec(String(x||'').replace(/\.[^.]+$/,'').trim());return a?+a[1]:null};
+ return num(String(m.id||'').replace(/^s:/,''))??num(m.file&&m.file.name);
+}
+async function exportSelectedRhythiaIds(ids){
  const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
+ const save1=async m=>{if(db)try{await req(store('readwrite').put(m))}catch{}};
+ const missing=found.filter(m=>rhythiaMapId(m)==null);
+ const reasons=[];let netErr=null;
+ for(let i=0;i<missing.length;i++){
+  const m=missing[i],loc=rhLocalId(m);
+  if(loc){m.rhId=loc;await save1(m);continue}
+  say('Looking up Rhythia IDs… '+(i+1)+'/'+missing.length);
+  try{
+   const rid=await rhSearchByName(m.name,m.mapper);
+   if(rid!=null&&Number.isSafeInteger(rid)&&rid>0){m.rhId=rid;await save1(m)} // remembered: no lookup next time
+   else reasons.push(m.name+': '+(rhSearchByName.why||'no match'));
+  }catch(e){console.error('Rhythia ID lookup failed',m.name,e);netErr=netErr||e;reasons.push(m.name+': '+(e.message||e))}
+ }
  const values=[...new Set(found.map(rhythiaMapId).filter(id=>id!=null))];
- if(!values.length){say('None of the selected maps have a Rhythia.com map ID.');return}
+ if(reasons.length)console.warn('Rhythia ID export, unmatched maps:\n'+reasons.join('\n'));
+ if(!values.length){say((netErr?'Could not reach rhythia.com’s search ('+(netErr.message||netErr)+'). Run rhythia_helper.py, or import the maps by ID/link so their IDs are remembered.':'No ID found. '+(reasons[0]||'The selected maps could not be matched on rhythia.com.'))+(reasons.length>1?' (+'+(reasons.length-1)+' more, see the browser console)':''));return}
  download(new Blob([values.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}),'Webthia_Rhythia_Map_IDs.txt');
- setShareMode(false);say('Exported '+values.length+' Rhythia map ID'+(values.length===1?'.':'s.'));
+ setShareMode(false);
+ say('Exported '+values.length+' Rhythia map ID'+(values.length===1?'':'s')+'.'+(reasons.length?' Skipped '+reasons.length+': '+reasons[0]+(reasons.length>1?' (+'+(reasons.length-1)+' more, see the browser console)':''):''));
 }
 async function exportSelectedMaps(ids){
  const maps=ids.map(id=>library.find(m=>m.id===id)).filter(m=>m&&m.kind==='sspm'&&m.file&&typeof m.file.arrayBuffer==='function');
@@ -3623,7 +3662,7 @@ function setPlayerAvatarFile(file){
 }
 function renderProfile(){
  const name=PLAYER_PROFILE.name||'Player',scores=allSavedScores();
- {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<b></b><div><i></i><span></span></div><button type="button">Refresh</button>';c.querySelector('button').onclick=renderProfile;document.querySelector('#profileModal .pbody').prepend(c)}
+ {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<b></b><div><i></i><span></span></div>';document.querySelector('#profileModal .pbody').prepend(c)}
  const rp=Number(($('total').textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));c.querySelector('b').textContent=rp>=5000?'Master':rp>=3000?'Candidate Master':'Road to Master';c.querySelector('i').style.width=Math.min(100,rp/50)+'%';c.querySelector('span').textContent=rp.toLocaleString()+' / 5,000 RP • Master'}
  $('pName').textContent=name;applyPlayerIdentity();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
  const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;$('pBestAcc').textContent=scores.length?bestAcc.toFixed(2)+'%':'—';
@@ -4170,7 +4209,6 @@ const icons=document.createElement('div');icons.id='hicons';
 icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5.3 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z',()=>$(onlyMarks?'allTab':'colTab').click()),
  mk('opt','Settings','M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
  mk('hLink','Download a map from a rhythia.com link or ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
- mk('hIds','Import Rhythia IDs','M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
  mk('imp','Import maps','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
  mk('hSort','Sort maps','M4 4v16M1 17l3 3 3-3M12 5h9M12 12h6M12 19h3',()=>{S.sort=SORTS[(SORTS.indexOf(S.sort||'default')+1)%SORTS.length];save('rhythiaSettings',S);render();say('Sorted by '+S.sort)}),
  mk('hMark','Add to collection','M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6',()=>$('mark').click()),
@@ -4194,6 +4232,130 @@ render=()=>{draw0();showRP();
  renderLocalPlays();
 };
 render();}
+
+/* ---------- first-launch Difficulty Selection (Casual / Competitive) ---------- */
+{
+const DKEY='webthiaDifficultyMode',def=k=>DEFS.find(d=>d[0]===k)[2];
+// Competitive = Rhythia's own timing/hitbox + no early-hit leniency + the unmodified server RP curve. Casual = wider timing + the tuned, forgiving Webthia RP curve.
+const MODE_SET={
+ casual:{window:75,early:15,rpMode:'web'},
+ competitive:{window:def('window'),early:0,hitbox:def('hitbox'),rpMode:'rhythia'}
+};
+const chosen=()=>load(DKEY).mode;
+// the mode the settings really match right now: touching any covered setting makes it "custom"
+const same=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<1e-9:a===b;
+const matches=mode=>Object.entries(MODE_SET[mode]).every(([k,v])=>same(S[k],v));
+const liveMode=()=>chosen()&&(matches('casual')?'casual':matches('competitive')?'competitive':'custom');
+const LABEL={casual:'Casual',competitive:'Competitive',custom:'Custom'};
+function applyMode(mode){
+ const set=MODE_SET[mode];if(!set)return;
+ const rpChanged=S.rpMode!==set.rpMode;
+ Object.assign(S,set);save('rhythiaSettings',S);save(DKEY,{mode,v:1});
+ for(const k of Object.keys(set)){const i=IN[k];if(i)i.type==='checkbox'?i.checked=S[k]:i.value=S[k]}
+ try{render()}catch{}
+ if(rpChanged)recalcRP();
+ say(LABEL[mode]+' difficulty selected.');
+ syncBtn();
+}
+const css=document.createElement('style');
+css.textContent=`#diffPop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;overflow:auto;font-family:Nunito,system-ui,sans-serif;background:radial-gradient(ellipse at 50% -10%,#3a2470aa,transparent 60%),#000d;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:dpFade .25s ease-out}
+#diffPop[hidden]{display:none}
+#diffPop .dbox{position:relative;width:min(780px,100%);border-radius:18px;padding:26px 24px 20px;color:#fff;background:#101012;border:2px solid #ffffff1f;box-shadow:0 30px 80px #000c,inset 0 1px 0 #ffffff12;animation:dpPop .3s cubic-bezier(.2,.9,.3,1.15)}
+#diffPop .dhero{margin:0 0 20px;text-align:center}
+#diffPop h2{display:flex;align-items:center;gap:14px;margin:0;font-size:26px;font-weight:900;letter-spacing:.02em;text-align:center;justify-content:center}
+#diffPop h2::before,#diffPop h2::after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#b45cff99)}
+#diffPop h2::after{transform:scaleX(-1)}
+#diffPop .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#diffPop .dcard{position:relative;display:flex;flex-direction:column;text-align:left;gap:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 16%,#0b0b0d),#0b0b0d 60%);border:2px solid #ffffff1f;border-radius:14px;padding:16px;color:#fff;cursor:pointer;font:inherit;overflow:hidden;transition:border-color .15s,transform .15s,box-shadow .15s}
+#diffPop .dcard:hover,#diffPop .dcard:focus-visible{border-color:var(--c);transform:translateY(-4px);box-shadow:0 14px 34px #0009;outline:0}
+#diffPop .dcard.cur{border-color:var(--c)}
+#diffPop .dcard.cur .dhead::after{content:"CURRENT";margin-left:auto;align-self:flex-start;font-size:10px;font-weight:900;letter-spacing:.12em;color:#c9c9ce;background:#ffffff14;border-radius:99px;padding:4px 10px}
+#diffPop .dtag{position:absolute;z-index:2;top:26px;left:26px;font-size:10px;font-weight:900;letter-spacing:.12em;color:#111;background:var(--c);border-radius:7px;padding:3px 9px}
+#diffPop .dpre{position:relative;height:130px;border-radius:10px;background:#09090b;border:1px solid #ffffff14;display:grid;place-items:center;background-image:radial-gradient(#ffffff14 1px,transparent 1px);background-size:14px 14px;overflow:hidden}
+#diffPop .dpre svg{height:92%;width:auto;display:block}
+#diffPop .dnote{animation:dpNote 2.4s ease-in-out infinite}
+#diffPop .dhead{display:flex;align-items:center;gap:12px}
+#diffPop .dico{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#ffffff0f;border:1px solid #ffffff22;color:var(--c)}
+#diffPop .dtitle{display:flex;flex-direction:column;min-width:0}
+#diffPop .dname{font-size:25px;line-height:1.1;font-weight:900;color:var(--c);letter-spacing:.01em}
+#diffPop .dsub{font-size:12px;font-weight:800;color:#85858c}
+#diffPop .dmeter{display:flex;align-items:center;gap:10px}
+#diffPop .dmeter small{font-size:10px;font-weight:900;letter-spacing:.1em;color:#85858c}
+#diffPop .dmeter .dpips{display:flex;gap:4px;flex:1}
+#diffPop .dmeter i{flex:1;height:6px;border-radius:3px;background:#ffffff14}
+#diffPop .dmeter i.on{background:var(--c)}
+#diffPop ul{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:15px;font-weight:800;color:#a8a8ae;line-height:1.3}
+#diffPop li{display:flex;gap:10px;align-items:flex-start}
+#diffPop li svg{flex:0 0 17px;margin-top:2px;color:var(--c)}
+#diffPop .dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#diffPop .dstat{background:#ffffff0a;border:1px solid #ffffff14;border-radius:9px;padding:7px 6px;text-align:center}
+#diffPop .dstat small{display:block;color:#85858c;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+#diffPop .dstat b{display:block;color:#fff;font-size:15px;font-weight:900;margin-top:1px}
+#diffPop .dpick{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;padding:12px 0;border-radius:11px;background:var(--c);color:#111;font-weight:900;text-align:center;font-size:16px;transition:filter .15s}
+#diffPop .dcard:hover .dpick{filter:brightness(1.1)}
+#diffPop .dcard:hover .dpick svg{transform:translateX(3px)}
+#diffPop .dpick svg{transition:transform .15s}
+#diffPop .dfoot{margin:20px 0 0;padding-top:14px;border-top:1px solid #ffffff1f;text-align:center;color:#85858c;font-size:13px;font-weight:800}
+#diffPop .dclose[hidden]{display:none}
+#diffPop .dclose{display:block;width:100%;margin:14px 0 0;padding:11px 0;background:#181818;border:2px solid #ffffff1f;border-radius:11px;color:#d8d8dc;font:inherit;font-weight:900;cursor:pointer;transition:border-color .15s,background .15s}
+#diffPop .dclose:hover,#diffPop .dclose:focus-visible{border-color:#b45cff;background:#1f1a2b;outline:0}
+#settings #diffBtn{width:100%;text-align:left;font-weight:900}
+@keyframes dpFade{from{opacity:0}to{opacity:1}}
+@keyframes dpPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes dpNote{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#diffPop,#diffPop .dbox,#diffPop .dnote{animation:none}}
+@media(max-width:620px){#diffPop .dgrid{grid-template-columns:1fr}#diffPop .dbox{padding:18px 14px 14px}#diffPop h2{font-size:22px}#diffPop .dpre{height:104px}}`;
+document.head.append(css);
+const pop=document.createElement('div');pop.id='diffPop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-modal','true');pop.setAttribute('aria-labelledby','diffTitle');
+const svg=(d,w=20)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON={
+ casual:svg('<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>',22),
+ competitive:svg('<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',22)
+},CHECK=svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',17),ARROW=svg('<path d="M5 12h14M13 6l6 6-6 6"/>',18);
+// a tiny 3x3 playfield, like the game's: accent-coloured grid, numbered notes with approach rings and a cursor gliding between them
+const field=(notes,dur)=>{let g='';for(let r=0;r<3;r++)for(let c=0;c<3;c++)g+=`<rect x="${6+c*30}" y="${6+r*30}" width="26" height="26" rx="5" fill="none" stroke="var(--c)" stroke-opacity=".3" stroke-width="1.5"/>`;
+ const ctr=([c,r])=>[19+c*30,19+r*30],n=notes.length;
+ const nt=notes.map(([c,r,o],i)=>{const [x,y]=ctr([c,r]),begin=(i*dur/n).toFixed(2);
+  return `<g><rect class="dnote" x="${x-9}" y="${y-9}" width="18" height="18" rx="4" fill="var(--c)" fill-opacity="${o}"/><text x="${x}" y="${y+.5}" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="900" fill="#0b0b0d" font-family="Nunito,system-ui,sans-serif">${i+1}</text>`+
+  `<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--c)" stroke-width="1.6" opacity="0"><animate attributeName="r" values="30;10" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;0" keyTimes="0;.7;1" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle></g>`}).join('');
+ const pts=notes.map(ctr),path=[...pts,pts[0]].map(p=>p.join(' ')).join(';'),spl=Array(n).fill('.45 0 .25 1').join(';');
+ const cur=`<g><animateTransform attributeName="transform" type="translate" values="${path}" dur="${dur}s" repeatCount="indefinite" calcMode="spline" keyTimes="${[...Array(n+1).keys()].map(i=>(i/n).toFixed(3)).join(';')}" keySplines="${spl}"/><circle r="7" fill="none" stroke="#fff" stroke-opacity=".5"/><path d="M0 -5v10M-5 0h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>`;
+ return `<svg viewBox="0 0 96 96" aria-hidden="true">${g}${nt}${cur}</svg>`};
+const stat=(l,v)=>`<div class="dstat"><small>${l}</small><b>${v}</b></div>`;
+const meter=lv=>`<div class="dmeter"><small>CHALLENGE</small><div class="dpips">${[1,2,3,4,5].map(i=>'<i'+(i<=lv?' class="on"':'')+'></i>').join('')}</div></div>`;
+const card=(mode,color,name,sub,tag,level,pts,stats,notes,dur,cta)=>`<button type="button" class="dcard" data-mode="${mode}" style="--c:${color}"><span class="dtag">${tag}</span><div class="dpre">${field(notes,dur)}</div><div class="dhead"><span class="dico">${ICON[mode]}</span><div class="dtitle"><span class="dname">${name}</span><span class="dsub">${sub}</span></div></div>${meter(level)}<ul>${pts.map(t=>'<li>'+CHECK+'<span>'+t+'</span></li>').join('')}</ul><div class="dstats">${stats.join('')}</div><span class="dpick">${cta}${ARROW}</span></button>`;
+pop.innerHTML=`<div class="dbox"><div class="dhero"><h2 id="diffTitle"><span>Difficulty Selection</span></h2></div><div class="dgrid">`+
+ card('casual','#82a0f9','Casual','Relaxed &amp; forgiving','BEGINNER FRIENDLY',2,['Forgiving note timings','Lenient RP calculation','Great for learning maps and new players'],
+  [stat('Hit window',MODE_SET.casual.window+' ms'),stat('Early hit',MODE_SET.casual.early+' ms'),stat('RP','Lenient')],[[0,0,.95],[2,1,.8],[1,2,.65]],3.6,'Play Casual')+
+ card('competitive','#ff2a6d','Competitive','Strict &amp; authentic','FOR PROS',5,['Rhythia’s note timings','Rhythia’s RP calculation','Made for competitive play'],
+  [stat('Hit window',MODE_SET.competitive.window+' ms'),stat('Early hit',MODE_SET.competitive.early+' ms'),stat('RP','Rhythia')],[[0,0,.95],[2,0,.85],[1,1,.75],[0,2,.65],[2,2,.55]],3.0,'Play Competitive')+
+ `</div><p class="dfoot">You can change this at any time in Settings.</p><button type="button" class="dclose" hidden>Keep my current settings</button></div>`;
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)setTimeout(()=>pop.querySelectorAll('svg').forEach(v=>v.pauseAnimations&&v.pauseAnimations()),0);
+document.body.append(pop);
+const closeBtn=pop.querySelector('.dclose');
+// a player from before this update already has saved scores, so they may keep their current settings
+const vet=()=>['rhythiaScores','rhythiaBest','rhythiaRanked'].some(k=>Object.keys(load(k)).length>0);
+function open(first){
+ const m=liveMode();
+ pop.querySelectorAll('.dcard').forEach(c=>c.classList.toggle('cur',c.dataset.mode===m));
+ closeBtn.hidden=!(chosen()||vet()); // brand-new players must choose; returning players (and anyone reopening from Settings) can keep what they have
+ pop.hidden=false;(pop.querySelector('.dcard.cur')||pop.querySelector('.dcard')).focus();
+}
+const close=()=>{pop.hidden=true};
+pop.onclick=e=>{const c=e.target.closest('.dcard');if(c){applyMode(c.dataset.mode);close()}};
+const keep=()=>{if(!chosen())save(DKEY,{mode:'kept',v:1});syncBtn();close()};
+closeBtn.onclick=keep;
+addEventListener('keydown',e=>{if(pop.hidden)return;e.stopPropagation();if(e.key==='Escape'&&!closeBtn.hidden){e.preventDefault();keep()}},true);
+// full-width row in Settings that reopens the popup and shows "Custom" once a covered setting is edited
+const sb=document.createElement('button');sb.id='diffBtn';sb.className='sfiles';
+function syncBtn(){const m=liveMode();sb.textContent='Difficulty: '+(m?LABEL[m]:'Not chosen')}
+sb.onclick=()=>open(false);syncBtn();
+$('settings').addEventListener('change',()=>setTimeout(syncBtn,0));
+$('settings').addEventListener('input',()=>setTimeout(syncBtn,0));
+(document.querySelector('#settings .sacts')||$('settings')).append(sb);
+// show once, to everyone who hasn't chosen yet (new players and existing players after this update)
+if(!chosen())setTimeout(()=>open(true),400);
+}
 
 })();
 </script>
@@ -5338,6 +5500,443 @@ new ResizeObserver(()=>{need=true}).observe(ED);
 addEventListener('resize',()=>{need=true});
 addEventListener('beforeunload',()=>{if(P&&P.dirty)saveNow()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&P&&P.dirty)saveNow()});
+})();
+</script>
+<script>
+/* =====================================================================
+   WEBTHIA ACCOUNTS  -  Firebase sign-in + cloud save
+   ---------------------------------------------------------------------
+   1. Create a Firebase project, add a Web app, and paste its config below.
+   2. Enable Authentication > Google and Email/Password, and create a Firestore database.
+   3. Publish the rules from firestore.rules.
+   Until the config is filled in, the Account UI still opens but sign-in is switched off.
+   ===================================================================== */
+(()=>{
+'use strict';
+const FIREBASE_CONFIG=window.WEBTHIA_FIREBASE||{
+ apiKey:'AIzaSyDFDQnj7IJ6rDKCLuYk1SytR5HAZviTBmQ',
+ authDomain:'webthia-80a53.firebaseapp.com',
+ projectId:'webthia-80a53',
+ storageBucket:'webthia-80a53.firebasestorage.app',
+ messagingSenderId:'1041155788507',
+ appId:'1:1041155788507:web:392069ed65a07b7f7f46fe'
+};
+const SDK='https://www.gstatic.com/firebasejs/10.14.1/';
+const configured=!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.projectId&&FIREBASE_CONFIG.appId);
+
+/* ---- what gets saved to the account ---- */
+const KEYS=['rhythiaSettings','rhythiaScores','rhythiaBest','rhythiaRanked','rhythiaRP4b','rhythiaMarks','rhythiaTiers7','rhythiaLocalPlaySort','webthiaPlayerProfile1','webthiaCustomColorSchemes','webthiaDifficultyMode'];
+const MERGE=new Set(['rhythiaScores','rhythiaBest','rhythiaRanked','rhythiaRP4b','rhythiaMarks','rhythiaTiers7','webthiaCustomColorSchemes']); // combined when both sides changed; the rest: your account wins on a new device
+const KV_CH=400000,RCH=700000,MAXR=12; // chunk sizes (chars) and max chunks per replay
+
+/* ---- small helpers ---- */
+const q=id=>document.getElementById(id);
+const rawSet=Storage.prototype.setItem,rawDel=Storage.prototype.removeItem;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{rawSet.call(localStorage,k,v);return true}catch{return false}},del:k=>{try{rawDel.call(localStorage,k)}catch{}}};
+const h53=(s,seed=0)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(let i=0,c;i<s.length;i++){c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const pid=u=>'p'+h53(u)+h53(u,9);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const toast=m=>{try{if(typeof say==='function')say(m)}catch{}};
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
+async function gz(str){
+ if(!('CompressionStream' in window))return{z:0,b:b64(new TextEncoder().encode(str))};
+ const buf=new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+ return{z:1,b:b64(buf)};
+}
+async function gunz(b,z){
+ const u=unb64(b);if(!z)return new TextDecoder().decode(u);
+ return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+const rq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const txDone=t=>new Promise((res,rej)=>{t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)});
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('rhythiaReplays',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('plays'))d.createObjectStore('plays',{keyPath:'uid'});if(!d.objectStoreNames.contains('replays'))d.createObjectStore('replays',{keyPath:'uid'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+
+/* ---- merge two saves that both changed (scores, best, RP ...) ---- */
+const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+function mergeVal(l,c){
+ if(l===c)return c;
+ if(Array.isArray(l)&&Array.isArray(c)){const seen=new Set(c.map(x=>JSON.stringify(x)));return c.concat(l.filter(x=>!seen.has(JSON.stringify(x))))}
+ if(typeof l==='number'&&typeof c==='number')return Math.max(l,c);
+ if(isObj(l)&&isObj(c)){
+  if(typeof l.score==='number'&&typeof c.score==='number')return l.score>c.score?l:c;
+  const o={...c};for(const k in l)o[k]=k in c?mergeVal(l[k],c[k]):l[k];return o;
+ }
+ return c;
+}
+const mergeStr=(L,C)=>{try{return JSON.stringify(mergeVal(JSON.parse(L),JSON.parse(C)))}catch{return C}};
+
+/* ---- state ---- */
+let fb=null,user=null,ready=false,busy=false,again=false,applying=false,needReload=false,pushT=0,status='off',statusMsg='',progress='';
+const stKey=()=>'webthiaCloud:'+user.uid;
+const loadSt=()=>{try{const s=JSON.parse(ls.get(stKey())||'');return{kv:s.kv||{},plays:s.plays||[],t:s.t||0}}catch{return{kv:{},plays:[],t:0}}};
+const saveSt=s=>ls.set(stKey(),JSON.stringify(s));
+const A=()=>fb.A,F=()=>fb.F;
+const col=(...p)=>F().collection(fb.db,'users',user.uid,...p);
+const dref=(...p)=>F().doc(fb.db,'users',user.uid,...p);
+
+/* ---- account/Firestore errors in plain words ---- */
+function errText(e){
+ const c=(e&&e.code)||'';
+ return({
+  'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.',
+  'auth/invalid-email':'That email address doesn’t look right.','auth/email-already-in-use':'An account with that email already exists. Try logging in.',
+  'auth/weak-password':'Pick a password with at least 6 characters.','auth/missing-password':'Enter your password.','auth/too-many-requests':'Too many attempts. Wait a moment and try again.',
+  'auth/network-request-failed':'Can’t reach the server. Check your connection.','auth/popup-blocked':'Your browser blocked the sign-in window.',
+  'auth/account-exists-with-different-credential':'That email is already registered with a different sign-in method.',
+  'auth/unauthorized-domain':'This site’s address isn’t authorized in Firebase yet (Authentication → Settings → Authorized domains).',
+  'auth/operation-not-allowed':'This sign-in method isn’t enabled in Firebase yet.','auth/requires-recent-login':'For security, log out and back in, then try again.',
+  'permission-denied':'The cloud rules rejected this. Check the Firestore rules are published.','unavailable':'Cloud is unreachable right now.'
+ })[c]||(e&&e.message?String(e.message).replace(/^Firebase: /,''):'Something went wrong.');
+}
+
+/* =====================  CLOUD SYNC  ===================== */
+const chunks=s=>Math.max(1,Math.ceil(s.length/KV_CH));
+async function pushKey(k,val,oldN){
+ const n=chunks(val);
+ for(let i=0;i<n;i++)await F().setDoc(dref('kv',k+'~'+i),{k,i,n,d:val.slice(i*KV_CH,(i+1)*KV_CH),t:F().serverTimestamp()});
+ for(let i=n;i<(oldN||0);i++)await F().deleteDoc(dref('kv',k+'~'+i));
+ return n;
+}
+async function pullKV(){
+ const out={},parts={};
+ (await F().getDocs(col('kv'))).forEach(d=>{const x=d.data();(parts[x.k]??={n:x.n,c:[]}).c[x.i]=x.d});
+ for(const k in parts){const{n,c}=parts[k];const arr=Array.from({length:n},(_,i)=>c[i]);if(arr.every(s=>typeof s==='string'))out[k]={v:arr.join(''),n}}
+ return out;
+}
+async function uploadPlay(p,d){
+ const id=pid(p.uid);let rn=0,z=1;
+ if(p.hasReplay){
+  const r=await rq(d.transaction('replays').objectStore('replays').get(p.uid));
+  if(r&&r.notes&&r.rec){
+   const g=await gz(JSON.stringify({notes:r.notes,rec:r.rec})),n=Math.ceil(g.b.length/RCH);z=g.z;
+   if(n<=MAXR){for(let i=0;i<n;i++)await F().setDoc(dref('replays',id+'_'+i),{i,n,z:g.z,d:g.b.slice(i*RCH,(i+1)*RCH)});rn=n}
+  }
+ }
+ await F().setDoc(dref('plays',id),{u:p.uid,m:JSON.stringify(p),rn,z,t:F().serverTimestamp()});
+}
+async function downloadPlay(c,d){
+ const meta=JSON.parse(c.v.m);let rep=null;
+ if(c.v.rn>0){
+  const parts=[];let z=1;
+  for(let i=0;i<c.v.rn;i++){const x=await F().getDoc(dref('replays',c.id+'_'+i));if(!x.exists())throw new Error('A replay is still uploading from another device.');const v=x.data();parts[i]=v.d;z=v.z}
+  rep=JSON.parse(await gunz(parts.join(''),z));
+ }else meta.hasReplay=false;
+ const tx=d.transaction(['plays','replays'],'readwrite');
+ tx.objectStore('plays').put(meta);
+ if(rep&&rep.notes&&rep.rec)tx.objectStore('replays').put({uid:meta.uid,notes:rep.notes,rec:rep.rec});
+ await txDone(tx);
+}
+async function deleteCloudPlay(id){
+ let rn=0;try{const x=await F().getDoc(dref('plays',id));if(x.exists())rn=x.data().rn||0}catch{}
+ for(let i=0;i<rn;i++)await F().deleteDoc(dref('replays',id+'_'+i));
+ await F().deleteDoc(dref('plays',id));
+}
+/* full=true: compare with the cloud list (login / Sync now). full=false: only push what changed on this device. */
+async function syncPlays(s,full){
+ let d;try{d=await idb()}catch{return{down:0,del:0}}
+ const local=await rq(d.transaction('plays').objectStore('plays').getAll());
+ const lmap=new Map(local.map(p=>[p.uid,p])),base=new Set(s.plays);
+ let cmap=null;
+ if(full){cmap=new Map();(await F().getDocs(col('plays'))).forEach(x=>{const v=x.data();cmap.set(v.u,{id:x.id,v})})}
+ const up=[],delCloud=[],down=[],delLocal=[];
+ if(full){
+  for(const[u,p]of lmap){if(cmap.has(u))base.add(u);else if(base.has(u))delLocal.push(u);else up.push(p)}
+  for(const[u,c]of cmap){if(!lmap.has(u)){if(base.has(u))delCloud.push(c.id);else down.push(c)}}
+ }else{
+  for(const[u,p]of lmap)if(!base.has(u))up.push(p);
+  for(const u of base)if(!lmap.has(u))delCloud.push(pid(u));
+ }
+ const total=up.length+down.length+delCloud.length+delLocal.length;let n=0;
+ const tick=()=>{progress='Plays & replays '+(++n)+'/'+total;render()};
+ try{
+  for(const id of delCloud){await deleteCloudPlay(id);tick()}
+  for(const p of up){await uploadPlay(p,d);base.add(p.uid);tick()}
+  for(const c of down){await downloadPlay(c,d);base.add(c.v.u);tick()}
+  for(const u of delLocal){const tx=d.transaction(['plays','replays'],'readwrite');tx.objectStore('plays').delete(u);tx.objectStore('replays').delete(u);await txDone(tx);base.delete(u);tick()}
+  if(!full)for(const u of [...base])if(!lmap.has(u))base.delete(u);
+  if(full)for(const c of delCloud)for(const u of [...base])if(pid(u)===c)base.delete(u);
+ }finally{s.plays=[...base];progress=''}
+ return{down:down.length,del:delLocal.length};
+}
+
+async function fullSync(){
+ if(!user||busy)return;
+ busy=true;ready=false;applying=true;setStatus('syncing');
+ const s=loadSt();let changed=false;
+ try{
+  try{if(typeof playsFlush!=='undefined')await playsFlush}catch{}
+  const cloud=await pullKV();
+  for(const k of KEYS){
+   const L=ls.get(k),C=cloud[k]?cloud[k].v:null,sh=s.kv[k]&&s.kv[k].h;
+   if(L==null&&C==null)continue;
+   const lh=L==null?null:h53(L),ch=C==null?null:h53(C);
+   let res;
+   if(lh===ch)res=L;
+   else if(L==null)res=C;
+   else if(C==null)res=L;
+   else if(sh&&lh===sh)res=C;          // only the cloud changed
+   else if(sh&&ch===sh)res=L;          // only this device changed
+   else if(MERGE.has(k))res=mergeStr(L,C);
+   else res=sh?L:C;                    // settings etc: this device wins once linked, the account wins on a fresh device
+   if(res!==L){ls.set(k,res);changed=true}
+   let n=cloud[k]?cloud[k].n:0;
+   if(res!==C)n=await pushKey(k,res,n);
+   s.kv[k]={h:h53(res),n};
+  }
+  const r=await syncPlays(s,true);
+  if(r.down||r.del)changed=true;
+  s.t=Date.now();
+  setStatus('ok');
+ }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
+ finally{saveSt(s);busy=false;applying=false;ready=status==='ok'||status==='syncing'}
+ if(status==='ok')ready=true;
+ if(changed||needReload){
+  const last=+sessionStorage.getItem('webthiaCloudReload')||0;
+  if(Date.now()-last>20000){
+   sessionStorage.setItem('webthiaCloudReload',String(Date.now()));
+   statusMsg='Account data loaded. Reloading…';render();toast('Account data loaded. Reloading…');
+   setTimeout(()=>location.reload(),700);return;
+  }
+ }
+ if(again){again=false;schedulePush(1000)}
+}
+async function pushAll(){
+ if(!user||!ready)return;
+ if(busy){again=true;return}
+ busy=true;setStatus('syncing');
+ const s=loadSt();
+ try{
+  for(const k of KEYS){const L=ls.get(k);if(L==null)continue;const hh=h53(L);if(s.kv[k]&&s.kv[k].h===hh)continue;const n=await pushKey(k,L,s.kv[k]&&s.kv[k].n);s.kv[k]={h:hh,n}}
+  await syncPlays(s,false);
+  s.t=Date.now();setStatus('ok');
+ }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
+ finally{saveSt(s);busy=false}
+ if(again){again=false;schedulePush(1500)}
+}
+function schedulePush(ms=4000){if(!user||!ready||applying)return;clearTimeout(pushT);pushT=setTimeout(pushAll,ms)}
+
+/* anything the game saves to the synced keys triggers a debounced upload */
+Storage.prototype.setItem=function(k){const r=rawSet.apply(this,arguments);if(this===localStorage&&KEYS.includes(k))schedulePush();return r};
+Storage.prototype.removeItem=function(k){const r=rawDel.apply(this,arguments);if(this===localStorage&&KEYS.includes(k))schedulePush();return r};
+setInterval(async()=>{ // plays live in IndexedDB, so look for new/deleted ones now and then
+ if(!user||!ready||busy)return;
+ try{const d=await idb(),keys=await rq(d.transaction('plays').objectStore('plays').getAllKeys()),b=loadSt().plays;
+  if(keys.length!==b.length||keys.some(k=>!b.includes(k)))schedulePush(500)}catch{}
+},20000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&user&&ready){clearTimeout(pushT);pushAll()}});
+addEventListener('pagehide',()=>{if(user&&ready){clearTimeout(pushT);pushAll()}});
+
+async function wipeLocal(){
+ for(const k of KEYS)ls.del(k);ls.del('rhythiaLocalPlays1');
+ try{const d=await idb(),tx=d.transaction(['plays','replays'],'readwrite');tx.objectStore('plays').clear();tx.objectStore('replays').clear();await txDone(tx)}catch{}
+}
+
+/* =====================  UI  ===================== */
+const css=document.createElement('style');
+css.textContent=`#profileBtn{position:relative}
+#profileBtn::after{content:"";display:none;position:absolute;left:32px;top:32px;width:12px;height:12px;box-sizing:border-box;border-radius:50%;background:#6b6b73;border:2px solid #0d0d0f}
+#profileBtn[data-s=ok]::after,#profileBtn[data-s=syncing]::after,#profileBtn[data-s=err]::after{display:block}
+#profileBtn[data-s=ok]::after{background:#4fd37a}#profileBtn[data-s=syncing]::after{background:#f2b84b;animation:acPulse 1s ease-in-out infinite}#profileBtn[data-s=err]::after{background:#ff4d6a}
+@keyframes acPulse{50%{opacity:.35}}
+#pAcct{display:grid;gap:12px;margin:0 0 14px;font-family:inherit}
+#pAcct [hidden]{display:none!important}
+#pAcct .pabtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pAcct .pabtns button{padding:15px 10px;border:0;border-radius:10px;background:#18181b;color:#a8a8ae;font-size:19px;font-weight:900}
+#pAcct .pabtns button:hover:not(:disabled){background:#222226;color:#fff}
+#pAcct .pabtns #pChange{color:#fff}
+#pAcct .pabtns #pRefresh{grid-column:1/-1}
+#pAcct button:disabled,#pAcct #aForm input:disabled{opacity:.45;cursor:not-allowed}
+#pAcct .anote{padding:10px 12px;border-radius:10px;background:#f2b84b14;border:1px solid #f2b84b55;color:#f2d28a;font-size:13px;font-weight:800;line-height:1.35}
+#pAcct .astat{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:#0b0b0d;border:2px solid #ffffff14}
+#pAcct .astat .row{display:flex;align-items:center;gap:10px;font-weight:900}
+#pAcct .astat .adot{width:10px;height:10px;border-radius:50%;background:#6b6b73;flex:none}
+#pAcct .astat[data-s=ok] .adot{background:#4fd37a}#pAcct .astat[data-s=syncing] .adot{background:#f2b84b;animation:acPulse 1s ease-in-out infinite}#pAcct .astat[data-s=err] .adot{background:#ff4d6a}
+#pAcct .astat small{color:#85858c;font-weight:800;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pAcct .alink{background:none;border:0;padding:0;color:#aaa;font-weight:800;font-size:13px;text-decoration:underline;cursor:pointer;border-radius:0}
+#pAcct .alink:hover{color:#fff}
+#pAcct .adanger{justify-self:start;margin-top:4px;color:#c98a97}
+#pAcct .aconf{padding:12px 14px;border-radius:12px;background:#ff2a6d12;border:1px solid #ff2a6d55;font-size:13px;font-weight:800;color:#ffb3c6;line-height:1.35}
+#pAcct .aconf .abtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#pAcct .aconf .abtns button{padding:11px 0;border-radius:10px;font-weight:900;font-size:15px;border:2px solid #ffffff1f;background:#181818;color:#d8d8dc}
+#pAcct .aconf .abtns .aprimary{background:#ff2a6d;border-color:#ff2a6d;color:#fff}
+#pAcct .pauth{padding:16px;border-radius:12px;background:#0b0b0d;border:2px solid #ffffff14}
+#pAcct .pauth h4{margin:0 0 4px;font-size:20px;font-weight:900;text-align:center}
+#pAcct .asub{margin:0 0 14px;text-align:center;color:#85858c;font-size:13px;font-weight:800;line-height:1.35}
+#pAcct .agoogle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 0;border-radius:10px;background:#fff;border:2px solid #fff;color:#1f1f1f;font-weight:900;font-size:15px}
+#pAcct .agoogle:hover:not(:disabled){background:#f1f1f4;border-color:#f1f1f4}
+#pAcct .agoogle svg{width:19px;height:19px}
+#pAcct .aor{display:flex;align-items:center;gap:12px;margin:14px 0;color:#85858c;font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+#pAcct .aor::before,#pAcct .aor::after{content:"";flex:1;height:1px;background:#ffffff1f}
+#pAcct #aForm{display:grid;gap:10px}
+#pAcct #aForm label{display:grid;gap:5px;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#85858c}
+#pAcct #aForm input{width:100%;box-sizing:border-box;background:#1c1c20;color:#fff;border:2px solid #ffffff1f;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:700;text-transform:none;letter-spacing:0}
+#pAcct #aForm input:focus{outline:0;border-color:#b45cff}
+#pAcct .aprimary{margin-top:4px;padding:12px 0;border-radius:11px;border:0;background:#b45cff;color:#fff;font-weight:900;font-size:16px}
+#pAcct .aprimary:hover:not(:disabled){filter:brightness(1.1)}
+#pAcct .alinks{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+#pAcct .amsg{min-height:0;text-align:center;font-size:13px;font-weight:800;color:#a8a8ae}
+#pAcct .amsg:empty{display:none}
+#pAcct .amsg.err{color:#ff6b86}#pAcct .amsg.ok{color:#6fe39a}
+@media(prefers-reduced-motion:reduce){#profileBtn::after,#pAcct .astat .adot{animation:none}}`;
+document.head.append(css);
+
+const GOOGLE='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+const pbody=document.querySelector('#profileModal .pbody'),pb=q('profileBtn'),pEdit=q('profileEdit');
+const pa=document.createElement('div');pa.id='pAcct';
+pa.innerHTML=`<div class="pabtns"><button type="button" id="pChange" aria-expanded="false">Change profile</button><button type="button" id="pAuthBtn">Sign in</button><button type="button" id="pRefresh">Refresh</button></div>
+<div class="astat" id="aStat" data-s="off" hidden><div class="row"><span class="adot"></span><span id="aStatT">Not synced</span></div><small id="aStatS"></small><small id="aWho"></small>
+<button type="button" class="alink adanger" id="aDelete">Delete account &amp; cloud data</button></div>
+<div id="aVerify" class="anote" hidden>Your email isn’t verified yet. <button type="button" class="alink" id="aResend">Resend verification email</button></div>
+<div class="aconf" id="aLogConf" hidden><span id="aLogTxt"></span><div class="abtns"><button type="button" id="aLogNo">Cancel</button><button type="button" class="aprimary" id="aLogYes">Log out</button></div></div>
+<div class="pauth" id="aOut" hidden><h4 id="acctTitle">Log in</h4><p class="asub" id="aSub"></p>
+<div class="anote" id="aNote" hidden>Cloud accounts aren’t switched on yet. Paste your Firebase config into <b>FIREBASE_CONFIG</b> at the top of the Account script to enable sign-in.</div>
+<button type="button" class="agoogle" id="aGoogle">${GOOGLE}<span>Continue with Google</span></button>
+<div class="aor" id="aOr"><span>or</span></div>
+<form id="aForm" novalidate>
+<label id="aNameL">Display name<input id="aName" type="text" maxlength="24" autocomplete="nickname" placeholder="Player"></label>
+<label>Email<input id="aEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+<label id="aPassL">Password<input id="aPass" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters"></label>
+<button type="submit" class="aprimary" id="aSubmit">Log in</button></form>
+<div class="alinks"><button type="button" class="alink" id="aForgot">Forgot password?</button><button type="button" class="alink" id="aSwitch">New here? Sign up</button></div></div>
+<div class="amsg" id="aMsg" role="status" aria-live="polite"></div>`;
+{const rk=q('pRank');rk?rk.after(pa):pbody.prepend(pa)}
+pEdit.hidden=true;pa.append(pEdit); // "Change profile" reveals the name / picture editor
+
+let mode='login';
+const E={title:q('acctTitle'),sub:q('aSub'),note:q('aNote'),google:q('aGoogle'),or:q('aOr'),form:q('aForm'),nameL:q('aNameL'),name:q('aName'),email:q('aEmail'),passL:q('aPassL'),pass:q('aPass'),submit:q('aSubmit'),forgot:q('aForgot'),sw:q('aSwitch'),msg:q('aMsg'),out:q('aOut')};
+function msg(t,c=''){E.msg.textContent=t||'';E.msg.className='amsg '+c}
+function setMode(m){
+ mode=m;msg('');
+ const login=m==='login',signup=m==='signup',reset=m==='reset';
+ E.title.textContent=login?'Log in':signup?'Create account':'Reset password';
+ E.sub.textContent=login?'Log in to load your settings, RP, plays and replays on any device.':signup?'Free. Saves your settings, RP, plays and replays to your account.':'Enter your email and we’ll send you a reset link.';
+ E.nameL.hidden=!signup;E.passL.hidden=reset;E.google.hidden=reset;E.or.hidden=reset;E.forgot.hidden=!login;
+ E.pass.autocomplete=signup?'new-password':'current-password';
+ E.submit.textContent=login?'Log in':signup?'Create account':'Send reset link';
+ E.sw.textContent=login?'New here? Sign up':'Back to log in';
+ E.note.hidden=configured;
+ for(const el of [E.google,E.name,E.email,E.pass,E.submit])el.disabled=!configured;
+}
+function setStatus(s,m=''){status=s;statusMsg=m;render()}
+function fmtTime(t){return t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):''}
+let authOpen=false;
+function render(){
+ const signed=!!user;
+ pb.dataset.s=signed?status:'';
+ q('pAuthBtn').textContent=signed?'Sign out':'Sign in';
+ E.out.hidden=signed||!authOpen;
+ q('aStat').hidden=!signed;
+ q('pRefresh').disabled=busy;
+ if(!signed){q('aVerify').hidden=true;q('aLogConf').hidden=true;return}
+ const name=user.displayName||(user.email||'Player').split('@')[0];
+ const prov=(user.providerData||[]).map(p=>p.providerId==='google.com'?'GOOGLE':p.providerId==='password'?'EMAIL':p.providerId.split('.')[0].toUpperCase());
+ q('aWho').textContent='Signed in as '+(user.email||name)+(prov.length?' · '+prov.join(' · '):'');
+ q('aVerify').hidden=!((user.providerData||[]).some(p=>p.providerId==='password')&&!user.emailVerified);
+ const st=q('aStat');st.dataset.s=status;
+ const last=loadSt().t;
+ q('aStatT').textContent=status==='syncing'?'Syncing…':status==='ok'?'All saved to your account':status==='err'?'Couldn’t sync':'Not synced';
+ q('aStatS').textContent=status==='err'?statusMsg:status==='syncing'?(progress||statusMsg):last?'Last synced at '+fmtTime(last):'';
+}
+function showAuth(on){
+ authOpen=on;if(on&&!user)setMode(mode==='reset'?'login':mode);render();
+ if(on&&!user)try{(configured?E.email:E.google).focus({preventScroll:true})}catch{}
+}
+function resetAcctUI(){q('aLogConf').hidden=true;resetDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
+pb.addEventListener('click',render);
+new MutationObserver(()=>{if(!q('profileModal').classList.contains('open'))resetAcctUI()}).observe(q('profileModal'),{attributes:true,attributeFilter:['class']});
+q('pChange').onclick=()=>{
+ pEdit.hidden=!pEdit.hidden;q('pChange').setAttribute('aria-expanded',String(!pEdit.hidden));
+ if(!pEdit.hidden)try{q('profileNameInput').focus({preventScroll:true})}catch{}
+};
+q('pAuthBtn').onclick=()=>user?askLogout():showAuth(!authOpen);
+q('pRefresh').onclick=async()=>{msg('');try{if(typeof renderProfile==='function')renderProfile()}catch{}if(user&&fb)await fullSync()};
+addEventListener('keydown',e=>{ // game shortcuts must not fire while typing in the account / profile fields
+ if(e.key==='Escape'||!q('profileModal').classList.contains('open'))return;
+ if(e.target&&e.target.closest&&e.target.closest('#pAcct input'))e.stopPropagation();
+},true);
+E.sw.onclick=()=>setMode(mode==='login'?'signup':'login');
+E.forgot.onclick=()=>setMode('reset');
+
+function busyUI(b){for(const el of [E.google,E.submit,E.sw,E.forgot])el.disabled=b||!configured&&el!==E.sw&&el!==E.forgot}
+E.form.onsubmit=async e=>{
+ e.preventDefault();if(!fb)return msg('Still loading… try again in a second.','err');
+ const email=E.email.value.trim(),pw=E.pass.value,name=E.name.value.trim();
+ if(!email)return msg('Enter your email address.','err');
+ if(mode!=='reset'&&!pw)return msg('Enter your password.','err');
+ busyUI(true);msg(mode==='login'?'Logging in…':mode==='signup'?'Creating your account…':'Sending…');
+ try{
+  if(mode==='login')await A().signInWithEmailAndPassword(fb.auth,email,pw);
+  else if(mode==='signup'){
+   const cr=await A().createUserWithEmailAndPassword(fb.auth,email,pw);
+   if(name){try{await A().updateProfile(cr.user,{displayName:name})}catch{}seedName(name)}
+   try{A().sendEmailVerification(cr.user)}catch{}
+  }else{await A().sendPasswordResetEmail(fb.auth,email);msg('If that email has an account, a reset link is on its way.','ok')}
+  if(mode!=='reset')msg('');
+ }catch(err){msg(errText(err),'err')}
+ busyUI(false);
+};
+E.google.onclick=async()=>{
+ if(!fb)return msg('Still loading… try again in a second.','err');
+ busyUI(true);msg('Opening Google…');
+ try{await A().signInWithPopup(fb.auth,new (A().GoogleAuthProvider)());msg('')}
+ catch(err){
+  if(err.code==='auth/popup-blocked'){try{await A().signInWithRedirect(fb.auth,new (A().GoogleAuthProvider)());return}catch(e2){err=e2}}
+  msg(['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(err.code)?'':errText(err),'err');
+ }
+ busyUI(false);
+};
+function seedName(name){ // a new account's display name becomes the player name if none was set
+ let p={};try{p=JSON.parse(ls.get('webthiaPlayerProfile1')||'{}')||{}}catch{}
+ if(!p.name||p.name==='Player'){p.name=name.slice(0,24);ls.set('webthiaPlayerProfile1',JSON.stringify(p));needReload=true}
+}
+q('aResend').onclick=async()=>{try{await A().sendEmailVerification(user);msg('Verification email sent.','ok')}catch(e){msg(errText(e),'err')}};
+
+/* log out: push the latest, then clear this device so the next person starts clean */
+let forceOut=false;
+const askLogout=()=>{forceOut=false;q('aLogTxt').textContent='Your progress is saved to your account. Logging out clears it from this device (your map library stays).';q('aLogYes').textContent='Log out';q('aLogConf').hidden=false};
+q('aLogNo').onclick=()=>{q('aLogConf').hidden=true};
+q('aLogYes').onclick=async()=>{
+ q('aLogYes').disabled=true;msg('Saving your latest changes…');
+ if(!forceOut){clearTimeout(pushT);ready=true;await pushAll();while(busy)await sleep(150);
+  if(status==='err'){msg('');q('aLogTxt').textContent='Your latest changes couldn’t be saved ('+statusMsg+'). If you log out now, they’ll be lost from this device.';q('aLogYes').textContent='Log out anyway';forceOut=true;q('aLogYes').disabled=false;return}}
+ ready=false;
+ try{const uid=user.uid;await wipeLocal();ls.del('webthiaCloud:'+uid);await A().signOut(fb.auth)}catch(e){msg(errText(e),'err');q('aLogYes').disabled=false;return}
+ location.reload();
+};
+let delTimer=0;
+function resetDel(){clearTimeout(delTimer);delTimer=0;q('aDelete').textContent='Delete account & cloud data'}
+q('aDelete').onclick=async()=>{
+ if(!delTimer){q('aDelete').textContent='Click again to permanently delete';delTimer=setTimeout(resetDel,4000);return}
+ resetDel();msg('Deleting…');ready=false;clearTimeout(pushT);
+ try{
+  for(const c of ['kv','plays','replays'])for(const d of (await F().getDocs(col(c))).docs)await F().deleteDoc(d.ref);
+  const uid=user.uid;await A().deleteUser(user);ls.del('webthiaCloud:'+uid);
+  resetAcctUI();toast('Account deleted. Your data stays on this device.');
+ }catch(e){msg(errText(e),'err');ready=true}
+};
+
+/* =====================  BOOT  ===================== */
+async function boot(){
+ render();setMode('login');
+ if(!configured)return;
+ try{
+  const[app,auth,fs]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+  const a=app.initializeApp(FIREBASE_CONFIG);
+  fb={auth:auth.getAuth(a),db:fs.getFirestore(a),A:auth,F:fs};
+  auth.onAuthStateChanged(fb.auth,async u=>{
+   const was=user;user=u;ready=false;clearTimeout(pushT);
+   if(u){
+    render();
+    if(!was){authOpen=false;msg('')}
+    await sleep(was?0:1200); // let the game finish loading its own saves first
+    await fullSync();
+   }else{setStatus('off');render()}
+  });
+ }catch(e){console.warn('[Webthia cloud] could not load Firebase',e);E.note.hidden=false;E.note.textContent='Couldn’t load the sign-in service ('+errText(e)+'). Check your connection and reload.'}
+}
+boot();
 })();
 </script>
 </body>
