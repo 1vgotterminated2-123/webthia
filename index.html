@@ -3856,6 +3856,12 @@ function renderProfile(){
   return bestPlay.get(p.mapId)===p?{...p,rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}:{...p,rpNote:'below your best'}}),'Play a map to start building your recent scores.');
 }
 window.renderProfile=renderProfile; // lets the account script refresh the card (Refresh button, leaderboard result)
+// Read-only snapshot for the account script, which lives outside this scope: what counts toward RP, and how many plays exist.
+window.webthiaPublic=()=>{
+ const mapOf=id=>[...DEMOS,...library].find(m=>m.id===id)||{},legacy=load('rhythiaScores')||{};
+ return{plays:allSavedScores().length,board:rpBoard().map(e=>{
+  const m=mapOf(e.id),L=(Array.isArray(legacy[e.id])?legacy[e.id]:[]).filter(x=>x&&!x.failed&&Number(x.rp)>0).sort((a,b)=>Number(b.rp)-Number(a.rp))[0];
+  return{id:e.id,rp:Number(e.rp)||0,name:m.name||'',mapper:m.mapper||'',diff:m.diff||'',legacy:L?{acc:L.acc,score:L.score,speed:L.speed,date:L.date,dm:L.dm,grade:L.grade,mapName:L.mapName}:null}})}};
 function openProfile(){$('profileNameInput').value=PLAYER_PROFILE.name||'Player';renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
 // Expose the local profile opener: this script is wrapped in an IIFE, and the leaderboard calls window.openProfile() when a player clicks their own row.
@@ -5887,6 +5893,19 @@ async function publishPlays(){
  try{
   const d=await idb(),all=await rq(d.transaction('plays').objectStore('plays').getAll()),best=new Map();
   for(const p of all){if(!p||p.failed||Number(p.from)>0||p.diffMode==='custom'||!(Number(p.rp)>0)||!p.uid)continue;const o=best.get(p.mapId);if(!o||p.rp>o.rp)best.set(p.mapId,p)}
+  // The RP total counts each map's best RP, but older plays (saved before RP was stored on each play, kept only in the per-map score
+  // tables, or made before the account existed) have no usable play record above. Publish those as summaries too, so the public
+  // profile adds up to the RP total instead of looking like RP appeared from nowhere.
+  let snap=null;try{snap=window.webthiaPublic()}catch{}
+  for(const e of (snap&&snap.board)||[]){
+   const have=best.get(e.id),rp=Number(e.rp)||0;
+   if(rp<=0||(have&&Number(have.rp)>=rp-.5))continue;
+   const L=e.legacy,acc=L==null?NaN:Number(L.acc);
+   const meta={mapId:e.id,mapName:e.name||(L&&L.mapName)||(have&&have.mapName)||'Unknown map',mapper:e.mapper||'',diff:e.diff||'',rp,hasReplay:false,uid:'rp|'+e.id+'|'+Math.round(rp)};
+   if(Number.isFinite(acc)){meta.acc=acc;meta.legacy=true;if(L.score!=null)meta.score=L.score;if(L.speed)meta.speed=L.speed;if(L.date)meta.date=L.date;if(L.dm)meta.diffMode=L.dm;if(L.grade)meta.grade=L.grade}
+   else{meta.synthetic=true;meta.grade='?'}
+   best.set(e.id,meta);
+  }
   const top=[...best.values()].sort((a,b)=>b.rp-a.rp).slice(0,PUB_N);
   const recent=all.filter(p=>p&&!p.failed&&Number(p.from||0)===0&&p.uid).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)).slice(0,10);
   const selected=new Map();for(const p of [...top,...recent])selected.set(p.uid,p);
@@ -5927,7 +5946,7 @@ async function refreshBoard(){ // publish this player's RP, then work out their 
   let note='';
   if(rp>0&&goodName){
    const sig=user.uid+'|'+name+'|'+rp;
-   const plays=(()=>{try{return allSavedScores().length}catch{return 0}})(),av=await pubAvatar();
+   const plays=(()=>{try{return window.webthiaPublic().plays}catch{return 0}})(),av=await pubAvatar();
    if(sig!==lastPub||plays!==lastPubPlays||av.h!==lastPubAv){
     const ref=F().doc(fb.db,'leaderboard',user.uid),base={name,rp,t:Date.now()};
     const tries=[{...base,plays,...(av.d?{avatar:av.d}:{})},{...base,plays},base];let ok=false,err=null;
@@ -6655,7 +6674,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   });
   let items;
   if(mode==='recent'){
-   items=all.slice().sort((a,b)=>new Date(b.meta.date||0)-new Date(a.meta.date||0)).slice(0,10);
+   items=all.filter(it=>!it.meta.synthetic&&!it.meta.legacy).sort((a,b)=>new Date(b.meta.date||0)-new Date(a.meta.date||0)).slice(0,10);
    if(!items.length)return msg(root,'No recent plays yet','Recent plays appear after this player syncs their scores.');
   }else{
    items=ranked.slice(0,10);
@@ -6668,7 +6687,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const b=el('button','pplay');b.type='button';b.style.setProperty('--grade',GCOL[grade]||'#777');
   const g=el('span','pg',grade);g.style.color=GCOL[grade]||'#fff';
   const d=el('span','pdetail'),title=el('b',null,String(m.mapName||'Unknown map'));
-  const bits=[acc.toFixed(2)+'%'];
+  const bits=m.synthetic?['Best play on this map']:[acc.toFixed(2)+'%'];
   if(m.score!=null)bits.push(Number(m.score).toLocaleString()+' score');
   if(m.diff&&m.diff!=='N/A')bits.push(String(m.diff));
   if(m.speed&&m.speed!==1)bits.push(m.speed+'x');
