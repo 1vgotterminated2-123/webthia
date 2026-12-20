@@ -5780,10 +5780,12 @@ async function publishPlays(){
   const d=await idb(),all=await rq(d.transaction('plays').objectStore('plays').getAll()),best=new Map();
   for(const p of all){if(!p||p.failed||Number(p.from)>0||p.diffMode==='custom'||!(Number(p.rp)>0)||!p.uid)continue;const o=best.get(p.mapId);if(!o||p.rp>o.rp)best.set(p.mapId,p)}
   const top=[...best.values()].sort((a,b)=>b.rp-a.rp).slice(0,PUB_N);
+  const recent=all.filter(p=>p&&!p.failed&&Number(p.from||0)===0&&p.uid).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0)).slice(0,10);
+  const selected=new Map();for(const p of [...top,...recent])selected.set(p.uid,p);
   let st={};try{st=JSON.parse(ls.get(pubKey())||'{}')||{}}catch{}
-  const want=new Set(top.map(p=>p.uid)),save=()=>ls.set(pubKey(),JSON.stringify(st));
+  const want=new Set(selected.keys()),save=()=>ls.set(pubKey(),JSON.stringify(st));
   for(const u of Object.keys(st)){if(want.has(u))continue;const{id,rn}=st[u];for(let i=0;i<rn;i++)await F().deleteDoc(pubDoc('replays',id+'_'+i));await F().deleteDoc(pubDoc('plays',id));delete st[u];save()}
-  for(const p of top){
+  for(const p of selected.values()){
    if(st[p.uid])continue;
    const id=pid(p.uid);let rn=0,z=1;
    if(p.hasReplay){
@@ -6380,19 +6382,19 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const sections=[...bodyClone.querySelectorAll('.psection')];
   const topSection=sections.find(x=>/Top Scores/i.test(x.querySelector('h3')?.textContent||''))||sections[0];
   const recentSection=sections.find(x=>/Recent Scores/i.test(x.querySelector('h3')?.textContent||''));
-  if(recentSection)recentSection.remove();
   if(topSection){const h=topSection.querySelector('h3');if(h)h.textContent='Top Scores';}
+  if(recentSection){const h=recentSection.querySelector('h3');if(h)h.textContent='Recent Plays';}
   prof.append(shell);
-  const plays=topSection?.querySelector('.pplays');
-  if(plays)msg(plays,'Loading plays…');
+  const plays=topSection?.querySelector('.pplays'),recent=recentSection?.querySelector('.pplays');
+  if(plays)msg(plays,'Loading plays…');if(recent)msg(recent,'Loading recent plays…');
   const cached=profCache.get(p.uid);
-  if(cached&&Date.now()-cached.t<TTL_PROF){renderPlays(plays,p,cached.data);updateViewedStats(bodyClone,p,pos,cached.data);return}
+  if(cached&&Date.now()-cached.t<TTL_PROF){renderPlays(plays,p,cached.data,'top');renderPlays(recent,p,cached.data,'recent');updateViewedStats(bodyClone,p,pos,cached.data);return}
   try{
    const data=await window.webthiaCloud.profile(p.uid);
    if(my!==loading||view!=='profile')return;
    if(!p.avatar&&data.info){const picValue=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(validPfp);if(picValue){p={...p,avatar:picValue};const im=headClone?.querySelector('.pavatar img');if(im){im.onerror=()=>{im.onerror=null;im.src=DEFAULT_PFP};im.src=picValue}}}
    profCache.set(p.uid,{t:Date.now(),data});
-   renderPlays(plays,p,data);updateViewedStats(bodyClone,p,pos,data);
+   renderPlays(plays,p,data,'top');renderPlays(recent,p,data,'recent');updateViewedStats(bodyClone,p,pos,data);
   }catch(e){
    if(my!==loading)return;
    console.warn('[Webthia] profile',e);
@@ -6406,9 +6408,20 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(cells[1])cells[1].querySelector('b').textContent='#'+pos.toLocaleString();
   if(cells[2])cells[2].querySelector('b').textContent=best?Math.round(best).toLocaleString():'—';
  }
- function renderPlays(root,player,data){
-  const items=data.plays.slice().sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0));
-  if(!items.length)return msg(root,'No public plays yet','Plays show up here after this player syncs ranked scores.');
+ function renderPlays(root,player,data,mode='top'){
+  if(!root)return;
+  const all=(data?.plays||[]).filter(it=>it&&it.meta);
+  let items;
+  if(mode==='recent'){
+   items=all.slice().sort((a,b)=>new Date(b.meta.date||0)-new Date(a.meta.date||0)).slice(0,10);
+   if(!items.length)return msg(root,'No recent plays yet','Recent plays appear after this player syncs their scores.');
+  }else{
+   // Top Scores shows the highest-RP ranked play for each map, matching the local profile.
+   const best=new Map();
+   for(const it of all){const m=it.meta||{},rp=Number(m.rp)||0;if(m.failed||m.diffMode==='custom'||rp<=0)continue;const key=m.mapId||m.mapName||it.id,old=best.get(key);if(!old||(Number(old.meta.rp)||0)<rp)best.set(key,it)}
+   items=[...best.values()].sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0)).slice(0,10);
+   if(!items.length)return msg(root,'No ranked scores yet','Ranked top scores appear after this player syncs their scores.');
+  }
   root.replaceChildren(...items.map(it=>playRow(it,player)));
  }
  function playRow(it,player){
@@ -6553,4 +6566,15 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbprof .pplay .pdetail{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #lbModal .lbprof .phead .pclose{display:block!important;flex:none!important}
 @media(max-width:600px){#lbModal .lbprof .pstats{grid-template-columns:1fr 1fr!important}}
+</style>
+<style>
+/* Keep the leaderboard list and profile view mutually exclusive. The profile
+   clone has a stronger display rule, so explicitly honor the hidden state. */
+#lbModal .lbhead[hidden],
+#lbModal .lblist[hidden],
+#lbModal .lbprof[hidden],
+#lbModal .lbtabs[hidden],
+#lbModal .lbscope[hidden]{display:none!important}
+#lbModal .lbprof:not([hidden]){display:block!important}
+#lbModal .lbprof .psection{display:block!important}
 </style>
