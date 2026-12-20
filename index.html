@@ -4097,11 +4097,12 @@ function testMods(rec,go){
  document.getElementById('tpm')?.remove();
  if(!document.getElementById('tpmCss')){const st=document.createElement('style');st.id='tpmCss';st.textContent=
   '#tpm{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0b0812cc;backdrop-filter:blur(6px);padding:16px;overflow:auto}'+
-  '#tpm .tpc{width:min(470px,100%);background:#181818;border:2px solid #ffffff1f;border-radius:20px;padding:22px 22px 18px;text-align:center;box-shadow:0 20px 60px #000a;color:#fff}'+
+  '#tpm .tpc{width:min(520px,100%);background:#181818;border:2px solid #ffffff1f;border-radius:20px;padding:22px 22px 18px;text-align:center;box-shadow:0 20px 60px #000a;color:#fff}'+
   '#tpm h3{margin:0;font-size:24px;font-weight:900;letter-spacing:1px}'+
   '#tpm small{display:block;opacity:.7;margin:4px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
   '#tpm h4{margin:14px 0 8px;font-size:12px;letter-spacing:2px;opacity:.6;text-transform:uppercase}'+
   '#tpm .tpg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}'+
+  '#tpm #tpSp{flex-wrap:nowrap;gap:5px}#tpm #tpSp .tpb2{flex:1 1 0;min-width:0;width:auto;height:50px}#tpm #tpSp .tpb2 .lu{width:100%;max-width:28px;height:28px}'+
   '#tpm .tpb2{width:54px;height:54px;padding:0;display:grid;place-items:center;font-size:19px;font-weight:900;color:var(--m);background:color-mix(in srgb,var(--m) 18%,#111);border:2px solid #0000;border-radius:8px;cursor:pointer}'+
   '#tpm .tpb2.on{border-color:var(--m)}#tpm .tpb2 .lu{width:28px;height:28px}'+
   '#tpm .tpcs{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-weight:800}#tpm .tpcs input{width:80px}'+
@@ -4268,9 +4269,9 @@ $('opt').onclick=openSettings;
 $('close').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsOpen)closeSettings()});
 const mc=$('mc'),mx=mc.getContext('2d'),M={x:0,y:0,in:false,drawn:false,trail:[]};
-const menuUp=()=>!G||(G.over&&!G.dying)||(G.paused&&!G.viewer)||!!$('profileModal')?.classList.contains('open');
+const menuUp=()=>document.body.classList.contains('edOpen')||!G||(G.over&&!G.dying)||(G.paused&&!G.viewer)||!!$('profileModal')?.classList.contains('open');
 function trackMouse(e){
- M.in=e.pointerType!=='touch';M.x=e.clientX;M.y=e.clientY;
+ M.in=e.pointerType!=='touch';M.x=e.clientX;M.y=e.clientY;M.hide=!!e.target?.classList?.contains?.('edNoCur'); // the editor draws its own preview cursor on the grid
  if(M.in&&S.trail&&menuUp())M.trail.push([M.x,M.y,performance.now()]);
 }
 addEventListener('pointermove',trackMouse);addEventListener('pointerdown',trackMouse);
@@ -4283,6 +4284,7 @@ function menuCursor(){
  if(mc.width!==w||mc.height!==h){mc.width=w;mc.height=h}
  mx.setTransform(d,0,0,d,0,0);mx.clearRect(0,0,innerWidth,innerHeight);M.drawn=on;
  if(!on){M.trail=[];return}
+ if(M.hide)return;
  mx.translate(M.x,M.y);mx.beginPath();mx.moveTo(0,0);mx.lineTo(17,11);mx.lineTo(3,19);mx.closePath();
  mx.lineJoin='round';mx.lineWidth=6;mx.strokeStyle='#111';mx.stroke();mx.lineWidth=3;mx.strokeStyle='#fff';mx.stroke();mx.fillStyle='#fff';mx.fill();
 }
@@ -4557,13 +4559,9 @@ const curve=()=>{cancelAnimationFrame(f);f=requestAnimationFrame(()=>{const rows
 })()</script>
 <style id="edStyle">
 /* ===== Map editor (wrench) — styled to match the game's menu ===== */
-body.edOpen #mc{display:none}
-html.mcur #ed,html.mcur #ed *{cursor:auto!important}
-html.mcur #ed button,html.mcur #ed select,html.mcur #ed label,html.mcur #ed .edcard,html.mcur #ed [data-a],html.mcur #ed input[type=range],html.mcur #ed input[type=checkbox]{cursor:pointer!important}
-html.mcur #ed canvas{cursor:crosshair!important}
+html.mcur #ed,html.mcur #ed *{cursor:none!important}
 #edDivN{width:100%;margin-top:6px;padding:4px 8px!important;font-size:13px}
 html.mcur #ed canvas.edNoCur,#ed canvas.edNoCur{cursor:none!important}
-html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed input:not([type]){cursor:text!important}
 #ed{position:fixed;inset:0;z-index:40;background:#151515;color:#f4eff8;font:600 14px Nunito,system-ui,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
 #ed[hidden]{display:none!important}
 #ed *{box-sizing:border-box}
@@ -4585,7 +4583,7 @@ html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed in
 #ed button.on{background:#b45cff;border-color:#b45cff}
 #ed input:not([type=range]):not([type=checkbox]):not([type=file]),#ed select{font:inherit;font-weight:700;background:#1c1c20;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:7px 10px;min-width:0;-webkit-user-select:text;user-select:text}
 #ed input:focus-visible,#ed select:focus-visible,#ed button:focus-visible,#ed canvas:focus-visible{outline:2px solid #b45cff;outline-offset:1px}
-#ed input[type=range]{accent-color:#b45cff;padding:0;background:none;border:0;height:18px}
+#ed input[type=range]{accent-color:#fff;padding:0;background:none;border:0;height:18px}
 #ed select{padding-right:6px}
 #ed .edname{width:min(340px,38vw);font-size:16px!important;font-weight:900!important;background:#ffffff0a!important;border-color:transparent!important}
 #ed .edname:hover,#ed .edname:focus{background:#1c1c20!important;border-color:#ffffff22!important}
@@ -4594,8 +4592,11 @@ html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed in
 
 /* project list */
 #edFilter{width:220px}
-.edcards{flex:1;min-height:0;overflow:auto;padding:24px 28px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;align-content:start;background:repeating-linear-gradient(60deg,#ffffff06 0 1px,#0000 1px 90px),repeating-linear-gradient(-60deg,#ffffff06 0 1px,#0000 1px 90px),#151515}
-.edproj,.ednew{position:relative;aspect-ratio:1/1;border:2px solid #292632;border-radius:17px;background:#08080b;overflow:hidden;box-shadow:0 5px 16px #0007;transition:border-color .15s,transform .15s;padding:0!important;display:block;text-align:left}
+.edcards{flex:1;min-height:0;overflow:auto;--edg:clamp(14px,1.7vw,30px);padding:var(--edg) var(--edg) calc(var(--edg)*2);display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(180px,14.5vw,250px),1fr));row-gap:var(--edg);column-gap:var(--edg);align-content:start;align-items:start;justify-items:stretch;grid-auto-rows:max-content;background:repeating-linear-gradient(60deg,#ffffff06 0 1px,#0000 1px 90px),repeating-linear-gradient(-60deg,#ffffff06 0 1px,#0000 1px 90px),#151515}
+.edproj,.ednew{position:relative;width:100%;height:auto;margin:0;border:2px solid #292632;border-radius:17px;background:#08080b;overflow:hidden;box-shadow:0 0 0 1px #0004;transition:border-color .15s,transform .15s;padding:0!important;display:block;text-align:left;min-width:0}
+/* explicit square: the box is exactly as tall as it is wide, so the row track (and its gap) always matches the card */
+.edproj::before,.ednew::before{content:'';display:block;padding-top:100%}
+.ednew::before{grid-area:1/1}.ednew>span{grid-area:1/1}
 .edproj:hover,.edproj:focus-within{border-color:#9a78d4;transform:translateY(-2px)}
 .edproj .edart{position:absolute;inset:0;background:linear-gradient(135deg,#272330,#111) center/cover;display:grid;place-items:center;color:#ffffff22;font-size:64px;font-weight:900}
 .edproj .edinfo{position:absolute;inset:auto 0 0;display:flex;flex-direction:column;gap:2px;padding:34px 13px 11px;background:linear-gradient(0deg,#000f 0%,#000d 58%,#0000 100%);pointer-events:none}
@@ -4703,6 +4704,7 @@ html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed in
  #edTL{height:150px}
 }
 @media(prefers-reduced-motion:reduce){.edproj{transition:none}}
+@media(max-width:560px){.edcards{grid-template-columns:repeat(2,minmax(0,1fr))}.edproj .edinfo{padding:28px 10px 9px}.edproj .edinfo b{font-size:15px}}
 /* ===== v2 layout: controls panel, sliders, bug fixes ===== */
 #ed{color-scheme:dark}
 #ed .edtabs button,#ed .edseg button{border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:none}
@@ -4712,9 +4714,9 @@ html.mcur #ed input[type=text],html.mcur #ed input[type=number],html.mcur #ed in
 .eddrop{display:block}.eddrop input{display:none}
 .eddrop span{display:block}
 #ed input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;border:0;padding:0;margin:0}
-#ed input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#b45cff var(--p,0%),#ffffff26 var(--p,0%))}
+#ed input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#fff var(--p,0%),#ffffff26 var(--p,0%))}
 #ed input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#ffffff26}
-#ed input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:#b45cff}
+#ed input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:#fff}
 #ed input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px #000a}
 #ed input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px #000a}
 .edmain{grid-template-columns:240px minmax(0,1fr) 300px}
@@ -4798,7 +4800,7 @@ document.body.insertAdjacentHTML('beforeend',`
   </div>
   <div class="edp edtl">
    <div class="edtrans">
-    <button id="edToStart" title="Go to start (Home)" aria-label="Go to start">⏮</button>
+    <button id="edToStart" title="Go to start (Home)" aria-label="Go to start"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
     <button id="edPlay" title="Play / pause (Space)" aria-label="Play or pause">▶</button>
     <div id="edTime">0:00.000 <small>/ 0:00</small></div>
     <span class="edgrow"></span>
@@ -4806,6 +4808,7 @@ document.body.insertAdjacentHTML('beforeend',`
     <button id="edMet" title="Metronome click on every beat">Metronome</button>
     <button id="edSnapT" title="On: notes and the playhead snap to the beat divisor. Off: place notes at any millisecond, off the beat">Snap to beat</button>
     <button id="edCur" title="Show a preview cursor on the grid. It follows your mouse, and glides between notes during playback when the mouse is elsewhere">Preview cursor</button>
+    <span class="edgrp" id="edZoomGrp"><button id="edZoomOut" class="edic" title="Zoom timeline out (Ctrl + scroll down, or −)" aria-label="Zoom timeline out"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></svg></button><button id="edZoomIn" class="edic" title="Zoom timeline in (Ctrl + scroll up, or +)" aria-label="Zoom timeline in"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></svg></button></span>
     <button id="edView" title="Switch how the grid looks: the editor's own view, or the game view using your own settings (approach rate, note size, colors, fade, cursor, parallax...)">View: Editor</button>
    </div>
    <canvas id="edTL" tabindex="0" aria-label="Timeline"></canvas>
@@ -5176,7 +5179,7 @@ function newDialog(){
  const lib=(window.__ssqe?.lib?.()||[]).filter(r=>r.kind==='sspm'||r.kind==='auto');
  const b=modal('<h3>New project</h3><div class="edseg" role="tablist"><button data-m="audio" aria-selected="true">From a song</button><button data-m="lib" aria-selected="false">From my maps</button></div>'+
   '<div id="nAudio"><label class="eddrop" id="nDrop" tabindex="0"><b>Choose a song</b><span id="nFile">Drop an audio file here or click to browse (mp3, ogg, wav…)</span><input type="file" id="nPick" accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus" hidden></label></div>'+
-  '<div id="nLib" hidden><div class="edlib" id="nList">'+(lib.length?lib.map((r,i)=>'<button data-i="'+i+'"><span>'+esc(r.name)+'</span><small>'+esc(r.mapper||'')+(r.count?' · '+r.count+' notes':'')+'</small></button>').join(''):'<p>No maps in your library yet.</p>')+'</div><p><small>Opens a copy, so the original map stays untouched.</small></p></div>'+
+  '<div id="nLib" hidden><input id="nSearch" type="search" placeholder="Search my maps" aria-label="Search my maps" autocomplete="off" style="width:100%;margin-bottom:8px"><div class="edlib" id="nList">'+(lib.length?lib.map((r,i)=>'<button data-i="'+i+'"><span>'+esc(r.name)+'</span><small>'+esc(r.mapper||'')+(r.count?' · '+r.count+' notes':'')+'</small></button>').join(''):'<p>No maps in your library yet.</p>')+'<p id="nNone" hidden>No maps match your search.</p></div><p><small>Opens a copy, so the original map stays untouched.</small></p></div>'+
   '<div class="edf"><label>Project format</label><div class="edseg" id="nFmt"><button type="button" data-f="sspm" aria-selected="true">Rhythia (.sspm)</button><button type="button" data-f="whm" aria-selected="false" title="Webthia projects support dodge notes">Webthia (.whm)</button></div></div><div class="edf"><label for="nName">Title</label><input id="nName" maxlength="80" autocomplete="off"></div>'+
   '<div class="edline"><div class="edf" style="flex:1"><label for="nMapper">Mapper</label><input id="nMapper" maxlength="60" autocomplete="off"></div><div class="edf" style="width:110px"><label for="nBpm">BPM</label><input id="nBpm" type="number" min="20" max="999" step="any" value="120"></div></div>'+
   '<div class="ederr" id="nErr" role="alert"></div><div class="edbtns"><button data-r="0">Cancel</button><button data-r="1" class="edpri">Create</button></div>');
@@ -5190,7 +5193,7 @@ function newDialog(){
   const fb=e.target.closest('[data-f]');
   if(fb){fmt=fb.dataset.f;b.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-selected',x===fb));return}
   const m=e.target.closest('[data-m]');
-  if(m){mode=m.dataset.m;b.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-selected',x===m));$('nAudio').hidden=mode!=='audio';$('nLib').hidden=mode!=='lib';return}
+  if(m){mode=m.dataset.m;b.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-selected',x===m));$('nAudio').hidden=mode!=='audio';$('nLib').hidden=mode!=='lib';if(mode==='lib')$('nSearch').focus();return}
   const li=e.target.closest('[data-i]');
   if(li){libSel=lib[+li.dataset.i];b.querySelectorAll('[data-i]').forEach(x=>x.classList.toggle('on',x===li));$('nName').value=libSel.name||'';$('nMapper').value=libSel.mapper||$('nMapper').value;return}
   const r=e.target.closest('[data-r]');if(!r)return;
@@ -5208,6 +5211,11 @@ function newDialog(){
    }
    closeModal();openProject(rec);
   }catch(err){$('nErr').textContent=err.message||'Could not create the project.'}
+ };
+ $('nSearch').oninput=()=>{
+  const q=$('nSearch').value.trim().toLowerCase();let shown=0;
+  b.querySelectorAll('#nList [data-i]').forEach(x=>{const r=lib[+x.dataset.i],hit=!q||((r.name||'')+' '+(r.mapper||'')).toLowerCase().includes(q);x.hidden=!hit;x.style.display=hit?'':'none';if(hit)shown++});
+  $('nNone').hidden=!(lib.length&&!shown&&q);
  };
  $('nName').focus();
 }
@@ -5381,7 +5389,7 @@ function syncCtl(){
  $('edHs').onclick=()=>{P.prefs.hs=!P.prefs.hs;$('edHs').classList.toggle('on',P.prefs.hs);changed()};
  $('edMet').onclick=()=>{P.prefs.metro=!P.prefs.metro;$('edMet').classList.toggle('on',P.prefs.metro);changed()};
  $('edPlay').onclick=()=>playing?pause():play();
- $('edToStart').onclick=()=>seek(0);
+ $('edToStart').onclick=()=>seek(0);$('edZoomOut').onclick=()=>zoom(1/1.25);$('edZoomIn').onclick=()=>zoom(1.25);
  $('edUndo').onclick=undo;$('edRedo').onclick=redo;
  $('edExport').onclick=async()=>{if(!P.notes.length)return toast('Add some notes first.');await saveNow();exportRec(toRecord())};
  $('edAdd').onclick=()=>addToGame(false);$('edTest').onclick=()=>addToGame(true);
@@ -5628,6 +5636,8 @@ addEventListener('keydown',e=>{
  }
  if(!P||typing||!$('edModal').hidden)return;
  const mod=e.ctrlKey||e.metaKey,k=e.code;
+ if(!mod&&!e.altKey&&(k==='Equal'||k==='NumpadAdd')){e.preventDefault();zoom(1.25);return}
+ if(!mod&&!e.altKey&&(k==='Minus'||k==='NumpadSubtract')){e.preventDefault();zoom(1/1.25);return}
  if(mod){
   if(k==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo()}
   else if(k==='KeyY'){e.preventDefault();redo()}
