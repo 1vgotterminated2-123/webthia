@@ -1973,7 +1973,7 @@ function stopPreview(){P.token++;P.on=false;cancelAnimationFrame(P.raf);try{P.sr
 async function showMap(m){
  const key=m.id+(m.audio?.size||'');if(P.id===key)return;
  stopPreview();P.id=key;P.notes=[];P.g=null;P.buf=null;drawPreview();
- try{const n=await getNotes(m);if(P.id!==key)return;const info=await diffInfo(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:info.stars,speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:bot(n),perfect:true,label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
+ try{const n=await getNotes(m);if(P.id!==key)return;const info=await diffInfo(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:info.stars,speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:new Float64Array(0),perfect:true,label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;{const g0=P.g;botAsync(n).then(rec=>{if(P.g!==g0)return;g0.rec=rec;g0.simT=Infinity;drawPreview()}).catch(()=>{})}drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
 }
 async function playPreview(){
  stopPreview();if(!P.notes.length)return;
@@ -2509,7 +2509,64 @@ function rhLocalId(m){
  const num=x=>{const a=/^(?:rhythia[-_ ]?)?(\d{2,9})(?:[-_ ].*)?$/i.exec(String(x||'').replace(/\.[^.]+$/,'').trim());return a?+a[1]:null};
  return num(String(m.id||'').replace(/^s:/,''))??num(m.file&&m.file.name);
 }
-window.__rh={rhApi,getOneRhythiaMap,has:id=>library.some(m=>rhythiaMapId(m)===id)};
+window.__rh={rhApi,getOneRhythiaMap,has:id=>library.some(m=>rhythiaMapId(m)===id),preview:(...a)=>wsPreview(...a)};
+/* ---------- workshop preview: plays any rhythia.com map inside the Map workshop without adding it to your maps ---------- */
+const wsBufs=new Map();
+async function wsMapBuf(id){
+ const lib=library.find(m=>rhythiaMapId(m)===id);
+ if(lib&&lib.file)return lib.file.arrayBuffer(); // already in your maps: no download needed
+ if(wsBufs.has(id))return wsBufs.get(id).slice(0);
+ let buf;const h=await rhHelperGet(id).catch(()=>null);
+ if(h)buf=h.buf;
+ else{
+  const b=await rhFindMap(id);let r;
+  try{r=await rhFetch(b.beatmapFile)}catch{throw new Error('the browser blocked the map download')}
+  if(!r.ok)throw new Error('download failed (HTTP '+r.status+')');
+  buf=await r.arrayBuffer();
+ }
+ if(wsBufs.size>=3)wsBufs.delete(wsBufs.keys().next().value);
+ wsBufs.set(id,buf.slice(0));return buf;
+}
+// Returns a controller for a 640x360 canvas. It runs the same Auto-play preview engine as the main menu viewer.
+async function wsPreview(id,cv){
+ const buf=await wsMapBuf(id),pm=await parseMapBuf(buf),notes=mirrorNotes(pm.notes||[]);
+ if(!notes.length)throw new Error('this map has no notes');
+ const stars=await rateAsync(notes).catch(()=>0),end=notes.at(-1).t+1000;
+ const g=mkState({id:'ws:'+id,name:pm.name||''},notes,{stars,speed:S.speed,end,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:await botAsync(notes),perfect:true,label:pm.name||''});
+ let abuf=null;try{if(pm.audio)abuf=await decodeBytes(await pm.audio.arrayBuffer())}catch{}
+ const c={end,notes,pos:Math.max(0,notes[0].t-400),on:false,hasAudio:!!abuf,name:pm.name||'',mapper:pm.mapper||'',onUpdate:null,onState:null,
+  fmt:ms=>mmss(Math.max(0,ms)/1000/S.speed)};
+ let src=null,raf=0,token=0,at=0,from=0,dead=false;
+ const halt=()=>{token++;c.on=false;cancelAnimationFrame(raf);try{src&&src.stop()}catch{}src=null};
+ c.draw=()=>{
+  if(dead)return;
+  if(g.speed!==S.speed){g.speed=S.speed;g.simT=Infinity}
+  g.win=S.window;g.early=S.early;g.half=S.hitbox/2+CR;g.colors=S.colors.split(',');
+  if(c.pos<g.simT)reset(g);g.simT=c.pos;stepReplay(g,c.pos,false);if(!g.idx&&g.rec.length){cur.x=g.rec[1];cur.y=g.rec[2]}
+  withTarget(cv,640,360,g,()=>draw(c.pos));
+  c.onUpdate&&c.onUpdate(c);
+ };
+ c.pause=()=>{halt();c.onState&&c.onState(false)};
+ c.seekTo=ms=>{c.pos=clamp(ms,0,end);if(c.on)c.play();else c.draw()};
+ c.play=async()=>{
+  if(dead)return;halt();try{stopPreview()}catch{} // the menu's own preview must not play over this one
+  const my=token;audioCtx();
+  try{await ac.resume();if(c.pos>=end)c.pos=0;
+   master.gain.value=S.volume;
+   if(abuf&&c.pos/1000<abuf.duration){const pb=await prepAudio(abuf,S.speed);if(my!==token)return;
+    src=ac.createBufferSource();src.buffer=pb||abuf;src.playbackRate.value=pb?1:S.speed;src.connect(master);src.start(0,c.pos/1000/(pb?S.speed:1))}
+  }catch{}
+  if(my!==token||dead)return;
+  c.on=true;at=ac.currentTime;from=c.pos;c.onState&&c.onState(true);
+  const tick=()=>{
+   c.pos=from+(ac.currentTime-at)*1000*S.speed;
+   if(c.pos>=end){halt();c.pos=end;c.draw();c.onState&&c.onState(false);return}
+   raf=requestAnimationFrame(tick);c.draw();
+  };tick();
+ };
+ c.destroy=()=>{dead=true;halt()};
+ c.draw();return c;
+}
 async function exportSelectedRhythiaIds(ids){
  const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
  const save1=async m=>{if(db)try{await req(store('readwrite').put(m))}catch{}};
@@ -2776,7 +2833,7 @@ async function openPreview(){
  try{
   audioCtx();await ac.resume();say('Loading map…');
   const notes=await getNotes(m),[buf,info]=await Promise.all([loadAudio(m).catch(()=>null),diffInfo(m)]);
-  openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:info.stars,buffer:buf,noFail:true,perfect:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
+  openViewer({m,notes,rec:(notes.some(isDodgeNote)||!V.human)?await botAsync(notes):autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:info.stars,buffer:buf,noFail:true,perfect:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
  }catch(e){say('Could not open the map viewer.')}
 }
 // dry-run the replay once to find the time of every missed note, so the playbar can mark them
@@ -2903,6 +2960,35 @@ function planDP(notes,R){
  return{rec,viol};
 }
 function bot(notes){return notes.some(isDodgeNote)?botDP(notes):botGreedy(notes)}
+// The planner is heavy (harder / denser maps take much longer), so it runs in a worker and never freezes the page.
+let botWorker=null,botSeq=0;const botWaiters=new Map();
+function getBotWorker(){
+ if(botWorker)return botWorker;
+ if(!('Worker'in window)||!('Blob'in window)||!URL.createObjectURL)return null;
+ try{
+  const code=`const clamp=${clamp};const isDodgeNote=${isDodgeNote};const BOUND=${BOUND},CR=${CR},DODGE_HIT=${DODGE_HIT},DODGE_TIME=${DODGE_TIME};const S={};
+${sweep}
+${planDP}
+${botDP}
+${botGreedy}
+${bot}
+self.onmessage=e=>{const{id,buffer,set}=e.data;try{Object.assign(S,set);const a=new Float64Array(buffer),n=new Array(a.length/4);for(let i=0,j=0;i<a.length;i+=4,j++)n[j]={t:a[i],x:a[i+1],y:a[i+2],dodge:!!a[i+3]};const rec=bot(n);self.postMessage({id,rec},[rec.buffer])}catch(err){self.postMessage({id,error:String(err&&err.message||err)})}};`;
+  botWorker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+  botWorker.onmessage=e=>{const w=botWaiters.get(e.data.id);if(!w)return;botWaiters.delete(e.data.id);if(e.data.error)w.reject(Error(e.data.error));else w.resolve(e.data.rec)};
+  botWorker.onerror=()=>{for(const w of botWaiters.values())w.reject(Error('Cursor planner failed'));botWaiters.clear();try{botWorker.terminate()}catch{}botWorker=null};
+  return botWorker;
+ }catch{return null}
+}
+function botAsync(notes){
+ const sync=()=>new Promise((ok,no)=>setTimeout(()=>{try{ok(bot(notes))}catch(e){no(e)}},0)); // fallback: no worker available
+ const w=getBotWorker();if(!w)return sync();
+ return new Promise((resolve,reject)=>{
+  const id=++botSeq,a=new Float64Array(notes.length*4);
+  for(let i=0,j=0;i<notes.length;i++){const n=notes[i];a[j++]=n.t;a[j++]=n.x;a[j++]=n.y;a[j++]=isDodgeNote(n)?1:0}
+  botWaiters.set(id,{resolve,reject});
+  try{w.postMessage({id,buffer:a.buffer,set:{speed:S.speed,early:S.early,window:S.window,hitbox:S.hitbox}},[a.buffer])}catch(e){botWaiters.delete(id);reject(e)}
+ }).catch(()=>sync());
+}
 function botGreedy(notes){ // deterministic auto cursor (maps without dodge notes): steps through time, hits every normal note it can and keeps clear of every live dodge square
  const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,hb=(S.hitbox||.5)/2;
  const src=[...notes].sort((a,b)=>a.t-b.t),B=BOUND,margin=(hb+CR)*DODGE_HIT+.07; // same dodge reach the game judges with, plus a small safety gap
@@ -6678,6 +6764,24 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #wsModal .wdacts .dl{margin:0;padding:13px 26px;font-size:16px;border-radius:10px}
 #wsModal .wdacts a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #wsModal .wdcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+/* map preview viewer (sits under the map header) */
+#wsModal .wdprev{align-items:stretch}
+#wsModal .wdpvin{width:min(100%,880px);margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#wsModal .wdpvbox{position:relative;aspect-ratio:16/9;max-height:62vh;margin:0 auto;width:100%;border-radius:12px;overflow:hidden;background:#050506;border:1px solid #ffffff1f}
+#wsModal .wdpvbg{position:absolute;inset:-20px;background:center/cover #0b0812;filter:blur(16px) brightness(.4) saturate(1.2)}
+#wsModal .wdpvcv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;background:#050506}
+#wsModal .wdpvcv[hidden]{display:none}
+#wsModal .wdpvgo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:0;border-radius:99px;padding:14px 28px;background:#fff;color:#111;font:900 17px inherit;font-family:inherit;cursor:pointer;box-shadow:0 8px 24px #000a;white-space:nowrap}
+#wsModal .wdpvgo:hover{background:#e9e9ee}
+#wsModal .wdpvgo:disabled{cursor:default;background:#2c2c31;color:#ddd}
+#wsModal .wdpvgo[hidden]{display:none}
+#wsModal .wdpvbar{display:flex;align-items:center;gap:10px}
+#wsModal .wdpvbar[hidden]{display:none}
+#wsModal .wdpvbar .btn{padding:8px 14px;min-width:48px}
+#wsModal .wdpvbar small{color:#b9b9c0;font-weight:800;font-size:13px;min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+#wsModal .wdpvbar input[type=range]{flex:1;min-width:0;padding:0;accent-color:#3b6cf5;background:none;border:0}
+#wsModal .wdpvnote{color:#8e8e99;font-size:12px;font-weight:600;line-height:1.4;text-align:center;min-height:1.4em}
+#wsModal .wdpvnote.err{color:#ff9aa6}
 #wsModal .wdpanel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid #ffffff1c;border-radius:12px;background:#0f0f13}
 #wsModal .wdpanel h4{margin:0;font-size:16px}
 #wsModal .wdrow{display:flex;flex-direction:column;gap:6px}
@@ -7009,6 +7113,46 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const n=first(pg,['noteCount','notecount','notes','objectCount']);
   return{desc:strOf(first(pg,['description','desc','about','comment']))||'',bpm:pos(first(pg,['bpm','BPM','tempo'])),notes:Array.isArray(n)?n.length:pos(n),version:strOf(first(pg,['difficultyName','diffName','version']))||''};
  }
+ // ---- map preview viewer: lives under the map header; loads the map only when asked, then Auto-plays it ----
+ let pvEl=null,pvCtl=null;
+ function destroyPv(){if(pvEl)pvEl.dead=true;if(pvCtl){try{pvCtl.destroy()}catch{}pvCtl=null}pvEl=null}
+ function pvPanel(m){
+  const sec=el('section','wdpanel wdprev');sec.append(el('h4',null,'Map preview'));
+  const inn=el('div','wdpvin'),box=el('div','wdpvbox'),bg=el('div','wdpvbg');
+  const cv=document.createElement('canvas');cv.width=640;cv.height=360;cv.className='wdpvcv';cv.hidden=true;cv.setAttribute('aria-label','Map preview');
+  const go=el('button','wdpvgo','\u25B6  Load preview');go.type='button';
+  box.append(bg,cv,go);
+  const bar=el('div','wdpvbar');bar.hidden=true;
+  const pb=el('button','btn','\u25B6');pb.type='button';pb.setAttribute('aria-label','Play or pause preview');
+  const t0=el('small',null,'00:00'),t1=el('small',null,'00:00'),sk=document.createElement('input');sk.type='range';sk.min='0';sk.max='1';sk.value='0';sk.step='1';sk.setAttribute('aria-label','Preview position');
+  bar.append(pb,t0,sk,t1);
+  const note=el('div','wdpvnote','Watch the map play itself before you download it.');
+  inn.append(box,bar,note);sec.append(inn);
+  sec.setCover=url=>{bg.style.backgroundImage=url?'url("'+String(url).replace(/"/g,'%22')+'")':''};sec.setCover(m.cover);
+  let starting=false,was=false;
+  const toggle=()=>{if(!pvCtl)return;pvCtl.on?pvCtl.pause():pvCtl.play()};
+  async function start(){
+   if(starting||pvCtl)return;starting=true;go.disabled=true;go.textContent='Loading map\u2026';note.className='wdpvnote';note.textContent='Downloading the map from rhythia.com\u2026';
+   try{
+    const c=await RH().preview(m.id,cv);
+    if(sec.dead){c.destroy();return}
+    pvCtl=c;cv.hidden=false;go.hidden=true;bar.hidden=false;
+    c.onState=on=>{pb.textContent=on?'\u275A\u275A':'\u25B6'};
+    c.onUpdate=()=>{sk.max=String(c.end);if(document.activeElement!==sk||!was)sk.value=String(Math.round(c.pos));t0.textContent=c.fmt(c.pos);t1.textContent=c.fmt(c.end)};
+    c.onUpdate();
+    note.textContent=c.hasAudio?'Auto is playing this map. Click the picture or press play to pause.':'This map file has no audio, so the preview is silent.';
+    c.play();
+   }catch(e){
+    console.warn('[Webthia] workshop preview',e);
+    if(sec.dead)return;
+    go.disabled=false;go.textContent='\u21BB  Try again';note.className='wdpvnote err';note.textContent='Couldn\u2019t load a preview: '+String(e&&e.message||e).slice(0,160);
+   }finally{starting=false}
+  }
+  go.onclick=start;pb.onclick=toggle;cv.onclick=toggle;
+  sk.oninput=()=>{if(!pvCtl)return;if(pvCtl.on){was=true;pvCtl.pause()}pvCtl.seekTo(+sk.value)};
+  sk.onchange=()=>{if(pvCtl&&was){was=false;pvCtl.play()}};
+  return sec;
+ }
  function renderDet(m0,state,pg,keepDl){
   const m=withPage(m0,pg),ex=extras(pg),id=m.id;
   const back=el('button','btn wdback','\u2190 Back to maps');back.type='button';back.onclick=backToList;
@@ -7056,11 +7200,12 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(state==='loading')ip.append(el('div','wdnote','Loading more details from rhythia.com\u2026'));
   else if(state==='fail')ip.append(el('div','wdnote','Couldn\u2019t load extra details from rhythia.com \u2014 showing what the map list had.'));
   const cols=el('div','wdcols');cols.append(sp,ip);
-  detEl.replaceChildren(back,hero,cols);
+  if(pvEl)pvEl.setCover(m.cover);
+  detEl.replaceChildren(back,hero,...(pvEl?[pvEl]:[]),cols);
  }
  async function showDetail(m){
   if(!detM)listScroll=bodyEl.scrollTop;
-  const my=++detSeq;detM=m;bodyEl.classList.add('indet');detEl.hidden=false;
+  const my=++detSeq;detM=m;destroyPv();pvEl=pvPanel(m);bodyEl.classList.add('indet');detEl.hidden=false;
   let pg=pageCache.get(m.id);
   renderDet(m,pg?'ok':'loading',pg);bodyEl.scrollTop=0;
   try{history.replaceState(null,'','#workshop='+m.id)}catch{}
@@ -7072,7 +7217,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(my===detSeq&&detM)renderDet(m,st,pg,detEl.querySelector('.wdacts .dl'));
  }
  function leaveDetail(){
-  if(!detM)return;detM=null;detSeq++;bodyEl.classList.remove('indet');detEl.hidden=true;detEl.replaceChildren();clearHash();
+  if(!detM)return;detM=null;detSeq++;destroyPv();bodyEl.classList.remove('indet');detEl.hidden=true;detEl.replaceChildren();clearHash();
  }
  function backToList(){if(!detM)return;leaveDetail();render();bodyEl.scrollTop=listScroll}
  // opening a #workshop=ID link (on load, or pasted into this tab) jumps straight to that map
