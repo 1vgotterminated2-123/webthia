@@ -4845,27 +4845,29 @@ function closeSettings(){
 $('opt').onclick=openSettings;
 $('close').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&settingsOpen)closeSettings()});
-const mc=$('mc'),mx=mc.getContext('2d',{desynchronized:true}),M={x:0,y:0,in:false,drawn:false,trail:[]};
+const mc=$('mc'),M={x:0,y:0,in:false,shown:false,trail:[]};mc.style.display='none'; // the old full-screen canvas is no longer drawn on
+const mcEl=document.createElement('div');
+mcEl.setAttribute('aria-hidden','true');
+mcEl.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;will-change:transform;contain:layout style;display:none';
+mcEl.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" style="position:absolute;left:0;top:0;overflow:visible"><path d="M0 0L17 11L3 19Z" fill="none" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M0 0L17 11L3 19Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+document.body.append(mcEl);
 const menuUp=()=>document.body.classList.contains('edOpen')||!G||(G.over&&!G.dying)||(G.paused&&!G.viewer)||!!$('profileModal')?.classList.contains('open');
 function trackMouse(e){
  M.in=e.pointerType!=='touch';M.x=e.clientX;M.y=e.clientY;M.hide=!!e.target?.classList?.contains?.('edNoCur'); // the editor draws its own preview cursor on the grid
  if(M.in&&S.trail&&menuUp()){M.trail.push([M.x,M.y,performance.now()]);if(M.trail.length>64)M.trail.shift()}
+ let px=M.x,py=M.y;
+ if(e.type==='pointermove'){const pr=e.getPredictedEvents?.();if(pr&&pr.length){const qx=pr[0].clientX,qy=pr[0].clientY;if(Number.isFinite(qx)&&Number.isFinite(qy)&&Math.hypot(qx-px,qy-py)<=24){px=qx;py=qy}}} // the picture is shown a frame late, so aim slightly ahead (never on a click)
+ mcEl.style.transform='translate3d('+px+'px,'+py+'px,0)';
 }
 addEventListener('pointermove',trackMouse);addEventListener('pointerdown',trackMouse);
 if('onpointerrawupdate' in window)addEventListener('pointerrawupdate',trackMouse);
 document.documentElement.addEventListener('pointerleave',()=>M.in=false);
 function menuCursor(){
  requestAnimationFrame(menuCursor);
- const on=M.in&&menuUp()&&S.x?.UseCursorInMenus===true; // drawn cursor only when asked for: the OS cursor is composited by hardware, a drawn one is always at least a frame behind
- document.documentElement.classList.toggle('mcur',on);
- if(!on&&!M.drawn)return;
- const d=devicePixelRatio||1,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);
- if(mc.width!==w||mc.height!==h){mc.width=w;mc.height=h}
- mx.setTransform(d,0,0,d,0,0);mx.clearRect(0,0,innerWidth,innerHeight);M.drawn=on;
- if(!on){M.trail=[];return}
- if(M.hide)return;
- mx.translate(M.x,M.y);mx.beginPath();mx.moveTo(0,0);mx.lineTo(17,11);mx.lineTo(3,19);mx.closePath();
- mx.lineJoin='round';mx.lineWidth=6;mx.strokeStyle='#111';mx.stroke();mx.lineWidth=3;mx.strokeStyle='#fff';mx.stroke();mx.fillStyle='#fff';mx.fill();
+ const on=M.in&&menuUp();document.documentElement.classList.toggle('mcur',on);
+ const show=on&&!M.hide;
+ if(show!==M.shown){M.shown=show;mcEl.style.display=show?'':'none'}
+ if(!on&&M.trail.length)M.trail=[];
 }
 menuCursor();
 loadBg();
