@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Webthia</title>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <link rel="icon" href="https://rhythia.com/favicon.ico" sizes="any">
 <link rel="shortcut icon" href="https://rhythia.com/favicon.ico">
 <link rel="apple-touch-icon" href="https://rhythia.com/apple-touch-icon.png">
@@ -1733,14 +1737,22 @@ const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
 const DIP=new Map(),DI=new Map();
 // Stars and tier are computed once per map at 1x (never from the speed mod). A derived tier is saved so it can't drift.
+// Star ratings are saved on this device (keyed by map + a signature of its contents) so opening the site doesn't re-parse and re-rate every map.
+const SC_KEY='webthiaStars1',SC_SIG=m=>m.count+'|'+Math.round((m.len||0)*1000)+'|'+((m.file&&m.file.size)||0);
+let SC=null,SCT=0;
+const scLoad=()=>{if(SC)return SC;try{SC=JSON.parse(localStorage.getItem(SC_KEY)||'{}')||{}}catch{SC={}}return SC};
+const starCacheGet=m=>{if(!m||m.kind!=='sspm')return null;const e=scLoad()[m.id];return e&&e.g===SC_SIG(m)&&e.s>=0?e.s:null};
+const starCacheSet=(m,v)=>{if(!m||m.kind!=='sspm'||!(v>=0))return;scLoad()[m.id]={g:SC_SIG(m),s:v};clearTimeout(SCT);SCT=setTimeout(()=>{try{localStorage.setItem(SC_KEY,JSON.stringify(SC))}catch{}},800)};
 function diffInfo(m){
  let p=DIP.get(m.id);
+ if(!p){const sc=starCacheGet(m);if(sc!=null){const tier=TIERS.includes(m.diff)?m.diff:(load('rhythiaTiers7')[m.id]||tierFromStars(sc)),info={tier,stars:sc,fresh:true};DI.set(m.id,info);p=Promise.resolve(info);DIP.set(m.id,p);return p}}
  if(!p){p=Promise.resolve(rawNotes(m)).then(async n=>{
   const stars=n.length?await rateAsync(n):0,store=load('rhythiaTiers7');let tier=TIERS.includes(m.diff)?m.diff:store[m.id];
   if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers7',store)}}
   // Recalculate RP saved under earlier star ratings.
   const r=load('rhythiaRP4b'),h=load('rhythiaScores');
   if(n.length&&(m.id in r||m.id in load('rhythiaRP3b'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1,x.dm);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4b',r);showRP()}
+  if(n.length)starCacheSet(m,stars);
   const info={tier,stars,fresh:true};DI.set(m.id,info);return info});DIP.set(m.id,p)}
  return p;
 }
@@ -1759,6 +1771,7 @@ const isRanked=m=>{
  if(m.test||isBuiltIn(m))return true;
  const keys=rankKeysOf(m),C=window.webthiaCloud;
  if(keys.length){
+  if(!(C&&C.ranksLoaded&&C.ranksLoaded()))return false; // the shared ranked list is still loading: unranked until it arrives
   if(C&&C.isRankedKey&&keys.some(k=>C.isRankedKey(k)))return true; // approved by the ranked team
   if(C&&C.isUnrankedKey&&keys.some(k=>C.isUnrankedKey(k)))return false; // a ranked-team member unranked it
   return rhythiaAutoRanked(m); // otherwise it follows rhythia.com
@@ -2365,10 +2378,15 @@ async function loadRepositoryBuiltIns(){
  }
  try{
   // The recursive Git tree endpoint avoids missing entries from large/nested Contents listings.
-  const metaRes=await fetchRetry(api,{headers:{Accept:'application/vnd.github+json'}});
-  const meta=await metaRes.json();
-  if(!meta.default_branch)throw new Error('Could not determine the repository default branch');
-  const treeRes=await fetchRetry(api+'/git/trees/'+encodeURIComponent(meta.default_branch)+'?recursive=1',{headers:{Accept:'application/vnd.github+json'}});
+  // One request for the file list (the HEAD ref needs no separate "default branch" lookup); fall back to the two-step lookup if it fails.
+  let meta={default_branch:'HEAD'},treeRes;
+  try{treeRes=await fetchRetry(api+'/git/trees/HEAD?recursive=1',{headers:{Accept:'application/vnd.github+json'}},2)}
+  catch{
+   const metaRes=await fetchRetry(api,{headers:{Accept:'application/vnd.github+json'}});
+   meta=await metaRes.json();
+   if(!meta.default_branch)throw new Error('Could not determine the repository default branch');
+   treeRes=await fetchRetry(api+'/git/trees/'+encodeURIComponent(meta.default_branch)+'?recursive=1',{headers:{Accept:'application/vnd.github+json'}});
+  }
   const tree=await treeRes.json();
   if(!Array.isArray(tree.tree))throw new Error('GitHub returned an invalid repository tree');
   if(tree.truncated)throw new Error('GitHub truncated the repository file listing; split built-in maps into subfolders or reduce repository size');
@@ -2380,6 +2398,7 @@ async function loadRepositoryBuiltIns(){
   async function worker(){
    while(cursor<found.length){
     const item=found[cursor++],id='builtin:'+item.path;
+    {const have=library.find(x=>x.id===id);if(have&&item.sha&&have.repoSha===item.sha&&have.file&&have.count>0){keep.push(id);continue}} // unchanged since last visit: keep the saved copy, no download
     try{
      const raw='https://raw.githubusercontent.com/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo)+'/'+encodeURIComponent(meta.default_branch)+'/'+item.path.split('/').map(encodeURIComponent).join('/');
      const res=await fetchRetry(raw,{},4),buf=await res.arrayBuffer();
@@ -2387,7 +2406,7 @@ async function loadRepositoryBuiltIns(){
      const file=new File([buf],item.path.split('/').pop(),{type:'application/octet-stream'});
      const m=await parseMapBuf(buf);
      if(!Array.isArray(m.notes)||!m.notes.length)throw new Error('map contains no readable notes');
-     const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,name:m.name||file.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
+     const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,repoSha:item.sha,name:m.name||file.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
      const titleKey=normBuiltInMatch(rec.name),mapperKey=normBuiltInMatch(rec.mapper),diffKey=normBuiltInMatch(rec.diff);
      // Match the map's embedded identity, never its disk filename or repository path.
      // Difficulty is included when both files provide it; older imports may lack this field.
@@ -2412,7 +2431,7 @@ async function loadRepositoryBuiltIns(){
     }catch(e){failures.push(item.path+': '+(e?.message||'could not load'));console.warn('Could not load built-in map',item.path,e)}
    }
   }
-  await Promise.all(Array.from({length:Math.min(4,found.length)},()=>worker()));
+  await Promise.all(Array.from({length:Math.min(8,found.length)},()=>worker()));
   // Never delete cached built-ins after a partial sync: transient errors must not erase maps.
   if(scanComplete&&failures.length===0){
    const stale=library.filter(m=>isBuiltIn(m)&&!keep.includes(m.id)).map(m=>m.id);
@@ -7299,7 +7318,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   document.body.append(modal);
   list=modal.querySelector('.lblist');prof=modal.querySelector('.lbprof');head=modal.querySelector('.lbhead');backBtn=modal.querySelector('.lbback');
   tabs=[...modal.querySelectorAll('.lbtab')];
-  if(!document.getElementById('lbStaffCss')){const st=el('style');st.id='lbStaffCss';st.textContent='#lbModal .lbstaff{flex:0 0 auto;margin-left:auto;margin-right:8px;background:#3a1d66;border:1px solid #b45cff;color:#fff;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit}#lbModal .lbstaff:hover:not(:disabled){background:#4b2688}#lbModal .lbstaff.on{background:#17171b;border-color:#ffffff40;color:#e6e6e8}#lbModal .lbstaff:disabled{opacity:.6;cursor:default}#lbModal .lbstaff.err{border-color:#ff4d4d;color:#ffb0b0}';document.head.append(st)}
+  if(!document.getElementById('lbStaffCss')){const st=el('style');st.id='lbStaffCss';st.textContent='#lbModal .lbprof .phead{flex-wrap:wrap}#lbModal .lbprof .phead .pidentity{flex:1 1 140px}#lbModal .lbstaff{flex:1 1 100%;order:9;margin:2px 0 0;background:#3a1d66;border:1px solid #b45cff;color:#fff;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit}#lbModal .lbstaff:hover:not(:disabled){background:#4b2688}#lbModal .lbstaff.on{background:#17171b;border-color:#ffffff40;color:#e6e6e8}#lbModal .lbstaff:disabled{opacity:.6;cursor:default}#lbModal .lbstaff.err{border-color:#ff4d4d;color:#ffb0b0}';document.head.append(st)}
   addEventListener('webthia-staff',()=>{if(view==='profile'&&staffCtx)addStaffControl(staffCtx.h,staffCtx.p)});
   modal.addEventListener('mousedown',e=>{if(e.target===modal)close()});
   modal.querySelector('.lbx').onclick=close;backBtn.onclick=back;
@@ -7918,7 +7937,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const web=loaded?keys.some(k=>C.isRankedKey(k)):false;
   const off=loaded&&C.isUnrankedKey?keys.some(k=>C.isUnrankedKey(k)):false; // unranked by the ranked team
   const base=m.src==='webthia'?wRanked(m.id,m._r0):m._r0;
-  m.ranked=(web||isBuiltInMap(m))?true:off?false:base;
+  m.ranked=(web||isBuiltInMap(m))?true:!loaded?false:off?false:base; // unranked while the ranked list is still loading
   return m;
  }
  function normW(d,idx){
