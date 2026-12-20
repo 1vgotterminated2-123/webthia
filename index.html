@@ -6094,7 +6094,7 @@ window.webthiaCloud={ready:()=>!!fb,
   if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
   const lb=F().collection(fb.db,'leaderboard');
   const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100)));
-  return snap.docs.map(d=>{const v=d.data();return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null,avatar:typeof v.avatar==='string'&&v.avatar.startsWith('data:image/')?v.avatar:''}});
+  return snap.docs.map(d=>{const v=d.data(),pic=[v.avatar,v.pfp,v.photoURL,v.photoUrl,v.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://'))) || '';return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null,avatar:pic}});
  },
  // a player's public profile: summaries only. Replay data is never read here.
  async profile(uid){
@@ -6253,10 +6253,15 @@ html body #menu header #profileBtn,html body header #profileBtn{
   root.append(m);
  }
  function avatar(name,src,size){
-  const a=el('div','lbav'+(size?' '+size:''));const initial=(Array.from(name)[0]||'?').toUpperCase();
+  const a=el('div','lbav'+(size?' '+size:''));const initial=(Array.from(String(name||'?'))[0]||'?').toUpperCase();
   const fallback=typeof pfpOf==='function'?pfpOf(''):'';
-  const put=u=>{const im=el('img');im.alt='';im.decoding='async';im.src=u;im.onerror=()=>{if(u!==fallback&&fallback){a.replaceChildren();put(fallback)}else{a.replaceChildren();a.textContent=initial}};a.append(im)};
-  if(src)put(src);else if(fallback)put(fallback);else a.textContent=initial;
+  const valid=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('https://')||u.startsWith('http://'));
+  const put=(u,allowFallback=true)=>{
+   const im=el('img');im.alt='';im.decoding='async';im.loading='lazy';im.referrerPolicy='no-referrer';
+   im.onerror=()=>{if(allowFallback&&valid(fallback)&&u!==fallback){a.replaceChildren();put(fallback,false)}else{a.replaceChildren();a.textContent=initial}};
+   im.src=u;a.replaceChildren(im);
+  };
+  if(valid(src))put(src);else if(valid(fallback))put(fallback,false);else a.textContent=initial;
   return a;
  }
  function rankIcon(tier){
@@ -6311,6 +6316,10 @@ html body #menu header #profileBtn,html body header #profileBtn{
   try{
    const data=await window.webthiaCloud.profile(p.uid);
    if(my!==loading||view!=='profile')return;
+   if(!p.avatar&&data.info){
+    const pic=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://')));
+    if(pic){p={...p,avatar:pic};const old=card.querySelector('.lbav');if(old)old.replaceWith(avatar(p.name,p.avatar,'big'))}
+   }
    profCache.set(p.uid,{t:Date.now(),data});
    renderPlays(plays,p,data);
   }catch(e){
@@ -6388,15 +6397,20 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbprof{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
 #lbModal .lbprof::-webkit-scrollbar{display:none}
 #lbModal .lbprof h3{margin:6px 0 0;font-size:18px;padding-bottom:6px;border-bottom:2px solid #ffffff22}
-#lbModal .pcard{flex:none;display:flex;align-items:center;gap:16px;padding:14px;border-radius:10px;background:#151517}
-#lbModal .lbav.big{width:84px;height:84px;font-size:34px}
+/* Leaderboard profile uses the same compact header/body treatment as the
+   player's own profile pop-out. */
+#lbModal .lbwrap:has(.lbprof:not([hidden])){width:min(760px,calc(100vw - 32px));max-width:760px;left:50%;transform:translateX(-50%);top:clamp(12px,3vh,32px);bottom:clamp(12px,3vh,32px)}
+#lbModal .lbprof{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#101012;border:2px solid #ffffff18;border-radius:18px;padding:clamp(10px,2vw,18px);box-shadow:0 20px 80px #000}
+#lbModal .pcard{flex:none;display:flex;align-items:center;gap:12px;min-height:80px;padding:12px 16px;margin:0 0 12px;border:2px solid #ffffff18;border-radius:12px;background:#101012}
+#lbModal .lbav.big{width:58px;height:58px;flex:0 0 58px;font-size:25px}
 #lbModal .pwho{min-width:0}
 #lbModal .pname{font-size:26px}
 #lbModal .psub{color:#b9b9c0;font-weight:700;font-size:16px;margin-top:2px}
-#lbModal .pstats2{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#lbModal .pst{background:#151517;border-radius:8px;padding:10px 8px;text-align:center}
-#lbModal .pst b{display:block;font-size:22px}
-#lbModal .pst small{color:#a9a9b0;font-weight:700;font-size:13px}
+#lbModal .pstats2{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+#lbModal .pst{min-width:0;overflow-wrap:anywhere;background:#ffffff0b;border:1px solid #ffffff14;border-radius:9px;padding:10px;text-align:left}
+#lbModal .pst b{display:block;font-size:20px}
+#lbModal .pst small{color:#aaa;font-weight:700;font-size:13px}
+#lbModal .lbprof>h3{margin:16px 0 8px;padding-bottom:7px;border-bottom:2px solid #ffffff25;font-size:18px}
 #lbModal .pplays{display:flex;flex-direction:column;gap:8px;min-height:60px}
 #lbModal .pplay2{flex:none;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-left:4px solid var(--g,#777);border-radius:8px;background:#151517;color:#f2f2f4;font-family:inherit;text-align:left;cursor:pointer}
 #lbModal .pplay2:hover:not(:disabled){background:#1d1d21}
