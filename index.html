@@ -1171,7 +1171,7 @@ header #profileBtn #headerAvatar img{background:transparent!important;object-fit
 <input type="file" id="sfile" accept=".whs,.rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden><input type="file" id="bfile" accept="image/*" hidden></div>
 </div>
 <div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><section class="psection" id="profileEdit" style="padding:12px 16px;background:#101012;border:1px solid #ffffff20;border-radius:10px"><h3 style="margin:0 0 8px">Customize profile</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="profileNameInput" maxlength="16" placeholder="username" aria-label="Username" autocapitalize="none" autocomplete="off" spellcheck="false" style="flex:1;min-width:140px"><button type="button" id="profilePfpBtn">Change PFP</button><button type="button" id="profileSaveBtn">Save profile</button><button type="button" id="profilePfpClear">Remove PFP</button><input type="file" id="profilePfpFile" accept="image/*" hidden></div><small id="profileEditMsg" style="display:block;margin-top:7px;color:#aaa">Usernames are unique: 3–16 characters, lowercase a–z, 0–9 and _ only. Your name and picture are included in newly saved replays.</small></section><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Global</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best play</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
-<div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Ranked team only. Ranked status is shared with every player.</small><button id="aClose">Close</button></div>
+<div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Ranked team only. Maps ranked on rhythia.com are ranked automatically; unranking one here overrides that for every player.</small><button id="aClose">Close</button></div>
 <div class="atabs" role="tablist"><button type="button" data-p="lib" class="on">Library maps</button><button type="button" data-p="ws">Workshop maps</button><button type="button" data-p="pend">Chart updates <span id="aPendN"></span></button></div>
 <div class="apane" id="aPaneLib"><div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div>
 <div class="abar"><input id="aRhId" inputmode="numeric" placeholder="Rank a rhythia.com map by its ID" aria-label="rhythia.com map ID"><button id="aRhRank">Rank</button><button id="aRhUnrank">Unrank</button></div>
@@ -1752,10 +1752,17 @@ const isStaffUser=()=>{try{return !!(window.webthiaCloud&&window.webthiaCloud.is
 const isBuiltIn=m=>!!m?.builtIn||String(m?.id||'').startsWith('builtin:');
 // shared ranked-list keys of a map: 'r<rhythia.com id>' and/or 'w<WebthiaID>'
 const rankKeysOf=m=>{const k=[];let rh=null;try{rh=rhythiaMapId(m)}catch{}if(rh!=null)k.push('r'+rh);if(m&&m.wid!=null)k.push('w'+m.wid);return k};
+// A map that is ranked on rhythia.com is ranked here automatically, unless a ranked-team member unranked it (see isUnrankedKey).
+// rhRanked is rhythia.com's own status saved at download time: false = rhythia says it isn't ranked; unknown (undefined/null) counts as ranked.
+const rhythiaAutoRanked=m=>{let rh=null;try{rh=rhythiaMapId(m)}catch{}return rh!=null&&m.rhRanked!==false};
 const isRanked=m=>{
  if(m.test||isBuiltIn(m))return true;
  const keys=rankKeysOf(m),C=window.webthiaCloud;
- if(keys.length)return !!(C&&C.isRankedKey&&keys.some(k=>C.isRankedKey(k))); // approved by the ranked team
+ if(keys.length){
+  if(C&&C.isRankedKey&&keys.some(k=>C.isRankedKey(k)))return true; // approved by the ranked team
+  if(C&&C.isUnrankedKey&&keys.some(k=>C.isUnrankedKey(k)))return false; // a ranked-team member unranked it
+  return rhythiaAutoRanked(m); // otherwise it follows rhythia.com
+ }
  if(isStaffUser()){const o=load('rhythiaRanked')[m.id];if(o!==undefined)return !!o} // a ranked-team member's own local-only maps
  return m.kind==='demo';
 };
@@ -2043,7 +2050,7 @@ let mergeBusy=false;
 async function mergeDuplicateMaps(){
  const moved=new Map();if(mergeBusy)return moved;mergeBusy=true;
  try{
-  const C=window.webthiaCloud,isR=m=>!!(C&&C.isRankedKey&&rankKeysOf(m).some(k=>C.isRankedKey(k))),isRw=m=>!!(C&&C.isRankedKey&&m.wid!=null&&C.isRankedKey('w'+m.wid));
+  const C=window.webthiaCloud,isR=m=>isRanked(m),isRw=m=>!!(C&&C.isRankedKey&&m.wid!=null&&C.isRankedKey('w'+m.wid));
   const groups=new Map();
   for(const m of library){if(!m||!m.file||!(m.count>0)||m.kind!=='sspm')continue;const k=mapSig(m);(groups.get(k)||groups.set(k,[]).get(k)).push(m)}
   for(const arr of groups.values()){
@@ -2059,6 +2066,7 @@ async function mergeDuplicateMaps(){
     for(const o of others){
      if(keep.wid==null&&o.wid!=null){keep.wid=o.wid;dirty=true}
      if(keep.rhId==null&&o.rhId!=null){keep.rhId=o.rhId;dirty=true}
+     if(keep.rhRanked==null&&o.rhRanked!=null){keep.rhRanked=o.rhRanked;dirty=true}
      if(!keep.audio&&!keep.embedded&&o.audio){keep.audio=o.audio;dirty=true}
     }
     if(dirty)await saveRec(keep);
@@ -2259,7 +2267,7 @@ async function importFiles(files,opts={}){
   let rec;
   if(/\.(sspm|rhm|whm)$/i.test(f.name)){
    const m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);if(m.warn)warn.push(f.name+': '+m.warn);
-   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId,wid:opts.wid??old?.wid};
+   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId,rhRanked:opts.rhRanked??old?.rhRanked,wid:opts.wid??old?.wid};
   }else{
    const b=await audioCtx().decodeAudioData(await f.arrayBuffer());
    const bpm=clamp(+prompt('BPM of '+f.name+'?',128)||128,40,300);
@@ -2482,7 +2490,8 @@ async function rhFindMap(id){
  const j=await rhApi('getBeatmapPage',{id}),b=j.beatmap||j.beatmapPage||j;
  const file=rhPickFile(j);
  if(!file){console.warn('Rhythia getBeatmapPage response',j);throw new Error('Rhythia has no download link for map '+id+' (the page returned: '+Object.keys(b||j).slice(0,12).join(', ')+')')}
- const out={beatmapFile:file,title:b.title||j.title||('map '+id)};
+ let rk=null;for(const o of[b,j]){if(!o||typeof o!=='object')continue;for(const k of['status','rankedStatus','state','ranked']){const v=o[k];if(typeof v==='boolean'){rk=v;break}if(typeof v==='string'&&v){rk=/^(ranked|approved|true|1)$/i.test(v);break}}if(rk!==null)break}
+ const out={beatmapFile:file,title:b.title||j.title||('map '+id),ranked:rk};
  rhSeen.set(id,out);return out;
 }
 async function getRhythiaMap(text){
@@ -2508,11 +2517,11 @@ async function rhHelperGet(id){
 }
 async function getOneRhythiaMap(ref){
  try{
-  let buf,title,name;
+  let buf,title,name,rhRk;
   if(ref.id!=null){say('Looking up Rhythia map '+ref.id+'…');const h=await rhHelperGet(ref.id);if(h){buf=h.buf;title=h.title;name='rhythia-'+ref.id}}
   if(!buf){
    let url;
-   if(ref.file)url=ref.file;else{const b=await rhFindMap(ref.id,say);url=b.beatmapFile;title=b.title}
+   if(ref.file)url=ref.file;else{const b=await rhFindMap(ref.id,say);url=b.beatmapFile;title=b.title;if(typeof b.ranked==='boolean')rhRk=b.ranked}
    say('Downloading '+(title||'map')+'…');
    let r;try{r=await rhFetch(url)}catch(e){console.error('Rhythia file download failed',url,e);throw new TypeError('file download blocked ('+new URL(url).host+')')}
    if(!r.ok)throw new Error('download failed (HTTP '+r.status+')');
@@ -2520,7 +2529,7 @@ async function getOneRhythiaMap(ref){
    name=decodeURIComponent(url.split('?')[0].split('/').pop()||'rhythia-'+(ref.id||'map')).replace(/\.(sspm|rhm)$/i,'').replace(/[^\w.-]+/g,'_');
   }
   const h4=new Uint8Array(buf,0,Math.min(4,buf.byteLength)),ext=h4[0]===0x50&&h4[1]===0x4b?'rhm':'sspm';
-  const got=await importFiles([new File([buf],name+'.'+ext)],{rhId:ref.id!=null?ref.id:undefined});
+  const got=await importFiles([new File([buf],name+'.'+ext)],{rhId:ref.id!=null?ref.id:undefined,rhRanked:rhRk});
   if(!got.length)throw new Error('the downloaded file could not be read as a map');
   ref.rec=got[0];return true;
  }catch(e){ref.err=e;console.error('Rhythia map download failed',ref,e);say('Could not get '+(ref.id!=null?'map '+ref.id:'that file')+': '+(e.message||e)+(e instanceof TypeError?' — browsers block this. Run rhythia_helper.py (see instructions) or download the file on rhythia.com and drop it on this page':''));return false}
@@ -6857,7 +6866,7 @@ const STAFF_NAMES=['bojilly']; // the admin: always on the ranked team, and the 
 let staff=false,staffUid='',owner=false,myNm='',myNmUid='';
 const isStaffNow=()=>staff&&!!user&&staffUid===user.uid; // staff status belongs to the account that earned it
 const isOwnerNow=()=>owner&&isStaffNow();
-const RK=new Set();let rkLoaded=false;
+const RK=new Set(),RKOFF=new Set();let rkLoaded=false; // RK = ranked by the team; RKOFF = explicitly unranked by the team (overrides rhythia.com's ranked status)
 const fire=n=>{try{window.dispatchEvent(new Event(n))}catch{}};
 // the username this account has really claimed (usernames/{name}.uid === this uid); never the editable local profile name
 async function myName(force){
@@ -6908,7 +6917,7 @@ async function loadRanks(){
  try{
   await whenFb();
   const s=await F().getDocs(F().collection(fb.db,'webthiaRanked'));
-  RK.clear();s.forEach(d=>{if(d.data().ranked!==false)RK.add(d.id)});rkLoaded=true;fire('webthia-ranks');
+  RK.clear();RKOFF.clear();s.forEach(d=>{if(d.data().ranked!==false)RK.add(d.id);else RKOFF.add(d.id)});rkLoaded=true;fire('webthia-ranks');
  }catch(e){console.warn('[Webthia cloud] ranked list',e)}
 }
 // a map can only be uploaded by its mapper: the mapper in the file has to include the uploader's username
@@ -7116,8 +7125,9 @@ const WT=(()=>{
    for(const k of keys){
     if(!/^[wr]\d{1,9}$/.test(k))continue;
     const r=ref('webthiaRanked',k);
-    if(on)await F().setDoc(r,{ranked:true,by:user.uid,date:F().serverTimestamp()});else await F().deleteDoc(r);
-    if(on)RK.add(k);else RK.delete(k);
+    // unranking keeps a {ranked:false} record (instead of deleting it) so a rhythia.com ranked map stays unranked here
+    await F().setDoc(r,{ranked:!!on,by:user.uid,date:F().serverTimestamp()});
+    if(on){RK.add(k);RKOFF.delete(k)}else{RK.delete(k);RKOFF.add(k)}
     if(k[0]==='w')await F().updateDoc(ref('webthiaMaps',k.slice(1)),{ranked:!!on}).catch(()=>{}); // mirrors onto the map so the workshop can show it
    }
   }catch(e){throw wtErr(e)}
@@ -7154,7 +7164,7 @@ const WT=(()=>{
  return{MAXB,uid:()=>user?user.uid:null,resolve,byRhythia,byHash,registerRhythia,publish,list,meta,file,remove,mine,myPending,pendingMeta,pendingList,pendingFile,update,updateFile,dismissPending,approveUpdate,rejectUpdate,setRank};
 })();
 window.webthiaCloud.wt=WT;
-Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>RK.has(k),ranksLoaded:()=>rkLoaded,setRank:WT.setRank});
+Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>RK.has(k),isUnrankedKey:k=>RKOFF.has(k),ranksLoaded:()=>rkLoaded,setRank:WT.setRank});
 boot();
 })();
 </script>
@@ -7906,8 +7916,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(m._r0===undefined)m._r0=m.ranked; // what the source originally said
   const keys=m.src==='webthia'?['w'+m.id]:['r'+m.id,...(m.wid!=null?['w'+m.wid]:[])];
   const web=loaded?keys.some(k=>C.isRankedKey(k)):false;
+  const off=loaded&&C.isUnrankedKey?keys.some(k=>C.isUnrankedKey(k)):false; // unranked by the ranked team
   const base=m.src==='webthia'?wRanked(m.id,m._r0):m._r0;
-  m.ranked=(web||isBuiltInMap(m))?true:base;
+  m.ranked=(web||isBuiltInMap(m))?true:off?false:base;
   return m;
  }
  function normW(d,idx){
