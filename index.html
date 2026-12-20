@@ -6590,156 +6590,423 @@ html body #menu header #profileBtn,html body header #profileBtn{
 /* ---- Map workshop: browse rhythia.com maps (opened from the top bar) ---- */
 #wsModal{position:fixed;inset:0;z-index:45;display:none;background:#000c;overflow:hidden;color:#f2f2f4;font-family:inherit}
 #wsModal.open{display:block}
+#wsModal *{box-sizing:border-box}
 #wsModal .wswrap{position:absolute;inset:3vh max(12px,6vw);display:flex;flex-direction:column;gap:10px;min-height:0}
 #wsModal .wshead,#wsModal .wsbody{background:#0d0d0f;border:2px solid #ffffff1f;border-radius:14px}
-#wsModal .wshead{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px}
-#wsModal .wshead h2{margin:0;font-size:22px;line-height:1.1;margin-right:6px}
+#wsModal .wshead{flex:none;display:flex;align-items:center;gap:12px;padding:12px 16px}
+#wsModal .wshead h2{margin:0;font-size:22px;line-height:1.1}
 #wsModal .wshead h2 small{display:block;color:#aaa;font-size:13px;font-weight:700;margin-top:2px}
-#wsModal .wshead input,#wsModal .wshead select{background:#151517;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:9px 11px;font:700 14px inherit;font-family:inherit;min-width:0}
-#wsModal .wshead input[type=search]{flex:1;min-width:160px}
-#wsModal .wshead input[type=number]{width:78px}
-#wsModal .wshead label{display:flex;align-items:center;gap:6px;color:#b9b9c0;font:700 13px inherit;font-family:inherit}
 #wsModal .wsx{width:42px;height:42px;border:0;border-radius:8px;background:#1a1a1d;color:#fff;font-size:22px;cursor:pointer;margin-left:auto}
 #wsModal .wsx:hover{background:#2a2a2e}
-#wsModal .wsbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px;gap:12px}
-#wsModal .wsgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:190px;gap:12px;scrollbar-width:thin;align-content:start}
-#wsModal .wscard{position:relative;border-radius:10px;overflow:hidden;background:#17171b;border:2px solid #ffffff1c;cursor:default}
-#wsModal .wscard:hover{border-color:#ffffff55}
-#wsModal .wscard>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#wsModal .wscard .shade{position:absolute;inset:0;background:linear-gradient(#0000 35%,#000d 100%)}
-#wsModal .wscard .bd{position:absolute;top:8px;left:8px;font:900 10px inherit;font-family:inherit;letter-spacing:.04em;padding:3px 7px;border-radius:5px;background:#1d4fd8;color:#fff}
-#wsModal .wscard .st{position:absolute;top:8px;right:8px;font:800 12px inherit;font-family:inherit;padding:2px 8px;border-radius:6px;background:#0009;color:#e9a6ff}
-#wsModal .wscard .tx{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:2px}
-#wsModal .wscard .tt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wsModal .wscard .mp,#wsModal .wscard .mt{font-size:11px;color:#d0d0d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wsModal .wscard .dl{margin-top:6px;border:0;border-radius:7px;padding:7px 10px;font:800 13px inherit;font-family:inherit;cursor:pointer;background:#fff;color:#111}
-#wsModal .wscard .dl:disabled{cursor:default;background:#2c2c31;color:#bbb}
-#wsModal .wscard .dl.ok{background:#1f6f3a;color:#fff}
-#wsModal .wsmsg{margin:auto;text-align:center;color:#b9b9c0;font-weight:800;font-size:18px;line-height:1.4;padding:20px;max-width:560px}
+#wsModal .wsbody{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
+#wsModal .wsrow{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+#wsModal .wsrow.sp{justify-content:space-between}
+#wsModal .tg{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+#wsModal .tg input{position:absolute;opacity:0;pointer-events:none}
+#wsModal .tg .sw{width:46px;height:26px;border-radius:13px;background:#2a2a30;position:relative;flex:none;transition:background .15s}
+#wsModal .tg .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+#wsModal .tg input:checked+.sw{background:#3b6cf5}
+#wsModal .tg input:checked+.sw:after{transform:translateX(20px)}
+#wsModal .tg input:focus-visible+.sw{outline:2px solid #ffffffaa;outline-offset:2px}
+#wsModal .tg b{display:block;font-size:15px}
+#wsModal .tg small{display:block;color:#9a9aa3;font-size:12px;font-weight:600}
+#wsModal .seg{display:flex;gap:4px;padding:4px;border:1px solid #ffffff1c;border-radius:10px;background:#111114}
+#wsModal .seg button{border:0;border-radius:8px;padding:9px 14px;background:transparent;color:#b9b9c0;font:800 14px inherit;font-family:inherit;cursor:pointer}
+#wsModal .seg button.on{background:#26262b;color:#fff}
+#wsModal .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+#wsModal .tile{text-align:left;border:1px solid #ffffff1c;border-radius:10px;background:#15151a;color:#fff;padding:14px 16px;cursor:pointer;font-family:inherit}
+#wsModal .tile b{display:block;font-size:16px}
+#wsModal .tile small{display:block;margin-top:6px;color:#8e8e99;font-size:14px;font-weight:700}
+#wsModal .tile.on{background:#101c3a;border-color:#3b6cf5}
+#wsModal .tile.on small{color:#9db6ff}
+#wsModal .srch{display:flex;gap:12px;flex-wrap:wrap}
+#wsModal .srch input[type=search]{flex:1;min-width:200px}
+#wsModal input[type=search],#wsModal input[type=number],#wsModal input[type=text],#wsModal select{background:#121216;color:#fff;border:1px solid #ffffff22;border-radius:10px;padding:12px 14px;font:700 15px inherit;font-family:inherit;min-width:0;width:100%}
+#wsModal .srch input[type=search]{width:auto}
+#wsModal .btn{border:1px solid #ffffff22;border-radius:10px;background:#15151a;color:#fff;padding:12px 18px;font:800 15px inherit;font-family:inherit;cursor:pointer}
+#wsModal .btn:hover{background:#1f1f26}
+#wsModal .adv{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px;border:1px solid #ffffff1c;border-radius:12px;background:#0f0f13}
+#wsModal .adv[hidden]{display:none}
+#wsModal .adv label{display:flex;flex-direction:column;gap:8px;font-weight:800;font-size:15px}
+#wsModal .sorts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#wsModal .sorts button{border:0;border-radius:9px;padding:10px 16px;background:transparent;color:#8e8e99;font:800 16px inherit;font-family:inherit;cursor:pointer}
+#wsModal .sorts button.on{background:#1c1c22;color:#fff}
+#wsModal .sorts select{width:auto;padding:10px 14px;background:#1c1c22;border:0;font-size:16px}
+#wsModal .count{margin-left:auto;color:#8e8e99;font-weight:700;font-size:13px}
+#wsModal .wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-content:start}
+#wsModal .wsgrid.det{grid-template-columns:1fr;gap:8px}
+/* grid cards mirror the library's map tiles: square artwork, tier-coloured border, title block over a bottom gradient */
+#wsModal .wscard{position:relative;display:block;width:100%;aspect-ratio:1/1;overflow:hidden;border:4px solid var(--d,#555);border-radius:8px;background:linear-gradient(135deg,#272330,#111);box-shadow:0 5px 16px #0007;transition:transform .15s,box-shadow .15s;contain:layout paint style;content-visibility:auto;contain-intrinsic-size:260px}
+#wsModal .wscard:hover{transform:translateY(-2px);box-shadow:0 8px 22px #0009}
+#wsModal .wscard .cover{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;border-radius:0;backface-visibility:hidden}
+#wsModal .bd{font:900 10px inherit;font-family:inherit;letter-spacing:.04em;padding:3px 7px;border-radius:5px;background:#1d4fd8;color:#fff}
+#wsModal .wscard .bd{position:absolute;z-index:3;top:10px;left:10px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.2;letter-spacing:.2px;background:#1d4fbb;box-shadow:0 2px 8px #0005}
+#wsModal .wscard .bd.unr{background:#17171bde;color:#e6e6e8;border:1px solid #ffffff35}
+#wsModal .wscard .st{position:absolute;z-index:3;top:10px;right:10px;padding:5px 9px;border:1px solid #ffffff25;border-radius:9px;background:#09090bd9;color:#fff;font:900 13px inherit;font-family:inherit;line-height:1.2}
+#wsModal .wscard .tx{position:absolute;z-index:1;inset:auto 0 0;display:flex;flex-direction:column;gap:3px;min-width:0;padding:30px 13px 11px;background:linear-gradient(0deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.83) 58%,rgba(0,0,0,0) 100%);text-align:left;pointer-events:none}
+#wsModal .wscard .tx>:empty{display:none}
+#wsModal .wscard .tt{font-size:17px;line-height:1.25;font-weight:900;color:#fff}
+#wsModal .wscard .mp{font-size:12px;line-height:1.3;color:#d0cdd5;font-weight:650}
+#wsModal .wscard .mt{font-size:13px;line-height:1.3;color:#e2dfe7;font-weight:750}
+#wsModal .wscard .dl{position:absolute;z-index:3;top:48px;right:10px;margin:0;padding:6px 11px;opacity:0;transition:opacity .15s}
+#wsModal .wscard:hover .dl,#wsModal .wscard .dl:focus-visible,#wsModal .wscard .dl:not([data-s=idle]){opacity:1}
+@media(hover:none){#wsModal .wscard .dl{opacity:1}}
+#wsModal .tt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsModal .mp,#wsModal .mt{font-size:11px;color:#d0d0d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsModal .dl{margin-top:6px;border:0;border-radius:7px;padding:7px 12px;font:800 13px inherit;font-family:inherit;cursor:pointer;background:#fff;color:#111;white-space:nowrap}
+#wsModal .dl:disabled{cursor:default;background:#2c2c31;color:#bbb}
+#wsModal .dl.ok{background:#1f6f3a;color:#fff}
+#wsModal .wsrowc{display:flex;align-items:center;gap:14px;padding:8px;border-radius:12px;background:#15151a;border:1px solid #ffffff1c}
+#wsModal .wsrowc:hover{border-color:#ffffff44}
+#wsModal .wsrowc img,#wsModal .wsrowc .ph{width:104px;height:64px;border-radius:8px;object-fit:cover;background:#222;flex:none}
+#wsModal .wsrowc .inf{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#wsModal .wsrowc .tt{font-size:16px}
+#wsModal .wsrowc .mp,#wsModal .wsrowc .mt{font-size:13px}
+#wsModal .wsrowc .tags{color:#7f8fb8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsModal .wsrowc .st{font:800 14px inherit;font-family:inherit;color:#e9a6ff;white-space:nowrap}
+#wsModal .wsrowc .dl{margin:0}
+#wsModal .wsmsg{grid-column:1/-1;margin:30px auto;text-align:center;color:#b9b9c0;font-weight:800;font-size:18px;line-height:1.4;padding:20px;max-width:560px}
 #wsModal .wsmsg small{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#8e8e96;word-break:break-word}
-#wsModal .wsmsg button{margin-top:12px;padding:9px 18px;border:0;border-radius:8px;background:#2a2a2d;color:#fff;font:800 14px inherit;font-family:inherit;cursor:pointer}
-#wsModal .wspage{flex:none;display:flex;align-items:center;justify-content:center;gap:12px}
-#wsModal .wspage button{padding:8px 16px;border:0;border-radius:8px;background:#2a2a2d;color:#fff;font:800 14px inherit;font-family:inherit;cursor:pointer}
-#wsModal .wspage button:disabled{opacity:.4;cursor:default}
-#wsModal .wspage span{font-weight:800;color:#b9b9c0;min-width:90px;text-align:center}
-@media(max-width:900px){#wsModal .wswrap{inset:8px}#wsModal .wsgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:170px}}
+#wsModal .wsmsg button{margin-top:12px}
+#wsModal .more{align-self:center}
+#wsModal .pre{position:absolute;z-index:3;min-width:260px;max-width:340px;background:#17171c;border:1px solid #ffffff33;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 30px #000a}
+#wsModal .pre .it{display:flex;gap:6px;align-items:center}
+#wsModal .pre .it button.ap{flex:1;text-align:left;border:0;border-radius:8px;background:#1f1f26;color:#fff;padding:9px 12px;font:800 14px inherit;font-family:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wsModal .pre .it button.rm{border:0;border-radius:8px;background:#3a1a1f;color:#ffb3bd;padding:9px 11px;cursor:pointer;font-weight:900}
+#wsModal .pre small{color:#8e8e99;font-weight:600;padding:4px 2px}
+@media(max-width:900px){#wsModal .wswrap{inset:8px}#wsModal .tiles{grid-template-columns:repeat(2,1fr)}#wsModal .adv{grid-template-columns:1fr}#wsModal .wsrowc img,#wsModal .wsrowc .ph{width:72px;height:52px}}
+@media(max-width:650px){#wsModal .wsgrid:not(.det){grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}#wsModal .wscard .tt{font-size:15px}}
+
+/* ---- Workshop source picker: same layout as the Difficulty Selection pop-up ---- */
+#wsPick{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;overflow:auto;font-family:Nunito,system-ui,sans-serif;color:#fff;background:radial-gradient(ellipse at 50% -10%,#3a2470aa,transparent 60%),#000d;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:wpFade .25s ease-out}
+#wsPick[hidden]{display:none}
+#wsPick *{box-sizing:border-box}
+#wsPick .dbox{position:relative;width:min(1040px,100%);border-radius:18px;padding:26px 24px 20px;color:#fff;background:#101012;border:2px solid #ffffff1f;box-shadow:0 30px 80px #000c,inset 0 1px 0 #ffffff12;animation:wpPop .3s cubic-bezier(.2,.9,.3,1.15)}
+#wsPick .dhero{margin:0 0 20px;text-align:center}
+#wsPick h2{display:flex;align-items:center;gap:14px;margin:0;font-size:26px;font-weight:900;letter-spacing:.02em;text-align:center;justify-content:center}
+#wsPick h2::before,#wsPick h2::after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#b45cff99)}
+#wsPick h2::after{transform:scaleX(-1)}
+#wsPick .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#wsPick .dcard{position:relative;display:flex;flex-direction:column;text-align:left;gap:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 16%,#0b0b0d),#0b0b0d 60%);border:2px solid #ffffff1f;border-radius:14px;padding:16px;color:#fff;cursor:pointer;font:inherit;overflow:hidden;transition:border-color .15s,transform .15s,box-shadow .15s}
+#wsPick .dcard:hover,#wsPick .dcard:focus-visible{border-color:var(--c);transform:translateY(-4px);box-shadow:0 14px 34px #0009;outline:0}
+#wsPick .dcard.soon{cursor:not-allowed;filter:saturate(.6)}
+#wsPick .dcard.soon:hover,#wsPick .dcard.soon:focus-visible{transform:none;box-shadow:none;border-color:#ffffff33}
+#wsPick .dtag{position:absolute;z-index:2;top:26px;left:26px;font-size:10px;font-weight:900;letter-spacing:.12em;color:#111;background:var(--c);border-radius:7px;padding:3px 9px}
+#wsPick .dcard.soon .dtag{background:#ffffffd0}
+#wsPick .dpre{position:relative;height:130px;border-radius:10px;background:#09090b;border:1px solid #ffffff14;display:grid;place-items:center;background-image:radial-gradient(#ffffff14 1px,transparent 1px);background-size:14px 14px;overflow:hidden}
+#wsPick .dpre svg{height:92%;width:auto;display:block}
+#wsPick .wpt{animation:wpNote 2.4s ease-in-out infinite}
+#wsPick .dhead{display:flex;align-items:center;gap:12px}
+#wsPick .dico{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#ffffff0f;border:1px solid #ffffff22;color:var(--c)}
+#wsPick .dtitle{display:flex;flex-direction:column;min-width:0}
+#wsPick .dname{font-size:25px;line-height:1.1;font-weight:900;color:var(--c);letter-spacing:.01em}
+#wsPick .dsub{font-size:12px;font-weight:800;color:#85858c}
+#wsPick ul{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:15px;font-weight:800;color:#a8a8ae;line-height:1.3}
+#wsPick li{display:flex;gap:10px;align-items:flex-start}
+#wsPick li svg{flex:0 0 17px;margin-top:2px;color:var(--c)}
+#wsPick .dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#wsPick .dstat{background:#ffffff0a;border:1px solid #ffffff14;border-radius:9px;padding:7px 6px;text-align:center}
+#wsPick .dstat small{display:block;color:#85858c;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+#wsPick .dstat b{display:block;color:#fff;font-size:15px;font-weight:900;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsPick .dpick{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:auto;padding:12px 0;border-radius:11px;background:var(--c);color:#111;font-weight:900;text-align:center;font-size:16px;transition:filter .15s}
+#wsPick .dcard:not(.soon):hover .dpick{filter:brightness(1.1)}
+#wsPick .dcard:not(.soon):hover .dpick svg{transform:translateX(3px)}
+#wsPick .dpick svg{transition:transform .15s}
+#wsPick .dcard.soon .dpick{background:#ffffff14;color:#a8a8ae}
+#wsPick .dfoot{margin:20px 0 0;padding-top:14px;border-top:1px solid #ffffff1f;text-align:center;color:#85858c;font-size:13px;font-weight:800}
+#wsPick .dclose{display:block;width:100%;margin:14px 0 0;padding:11px 0;background:#181818;border:2px solid #ffffff1f;border-radius:11px;color:#d8d8dc;font:inherit;font-weight:900;cursor:pointer;transition:border-color .15s,background .15s}
+#wsPick .dclose:hover,#wsPick .dclose:focus-visible{border-color:#b45cff;background:#1f1a2b;outline:0}
+@keyframes wpFade{from{opacity:0}to{opacity:1}}
+@keyframes wpPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes wpNote{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#wsPick,#wsPick .dbox,#wsPick .wpt{animation:none}}
+@media(max-width:900px){#wsPick .dgrid{grid-template-columns:1fr}#wsPick .dbox{padding:18px 14px 14px;width:min(520px,100%)}#wsPick h2{font-size:22px}#wsPick .dpre{height:104px}}
 </style>
 <script>
 (()=>{
- const RH=()=>window.__rh;
- let modal,grid,pageLbl,prevB,nextB,qIn,statusSel,sortSel,minIn,maxIn,page=1,seq=0,raw=[],lastQ='',timer=0,lastFocus=null;
+ const RH=()=>window.__rh,KEY='webthiaWorkshop1',PKEY='webthiaWorkshopPresets1',STATIC='https://static.rhythia.com/';
+ const DEF={gives:true,explicit:true,diff:'any',status:'ranked',min:'0',max:'20',maxLen:'',author:'',tag:'',q:'',sort:'newest',dir:'desc',view:'grid',adv:true};
+ const TIERS=[['any','Any','All difficulties',0,20],['beginner','Beginner','0\u20133',0,3],['intermediate','Intermediate','3\u20135',3,5],['hard','Hard','5\u20137',5,7],['expert','Expert','7\u201320',7,20]];
+ let F={...DEF};try{Object.assign(F,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+ const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(F))}catch{}};
+ let modal,gridEl,countEl,moreB,advEl,ui={},all=[],nextPage=1,done=false,seq=0,busy=false,failed='',timer=0,lastFocus=null,presetPop=null;
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
- const STATIC='https://static.rhythia.com/';
- // The Rhythia API's field names aren't documented, so read the common spellings.
  const first=(o,keys)=>{for(const k of keys){const v=o[k];if(v!=null&&v!=='')return v}return null};
  const strOf=v=>typeof v==='string'?v:(v&&typeof v==='object'?first(v,['username','name','displayName','nickname']):null);
- function norm(v){
+ // The Rhythia API's field names aren't documented, so read the common spellings; unknown values stay null and never hide a map.
+ function norm(v,idx){
   let cover=first(v,['image','imageUrl','cover','coverUrl','thumbnail','thumbnailUrl','artwork','bg']);
   if(typeof cover!=='string')cover='';else if(cover&&!/^(https?:|data:)/i.test(cover))cover=STATIC+cover.replace(/^\/+/,'');
   const st=first(v,['starRating','stars','star','difficulty','sr','rating']);
   let len=Number(first(v,['length','duration','songLength','time']));if(!Number.isFinite(len))len=0;if(len>3600)len/=1000;
-  const status=String(first(v,['status','ranked','rankedStatus','state'])??'');
-  return{id:+v.id,title:String(v.title??v.name??v.songName??v.song??'Map '+v.id),
+  const sv=first(v,['status','rankedStatus','state','ranked']);
+  let ranked=null;if(typeof sv==='boolean')ranked=sv;else if(sv!=null)ranked=/^(ranked|approved|true|1)$/i.test(String(sv));
+  const ex=first(v,['explicit','isExplicit','nsfw']);
+  let tags=first(v,['tags','tag','genres','genre']);tags=Array.isArray(tags)?tags.map(t=>strOf(t)||'').filter(Boolean):String(tags||'').split(/[,;]/).map(t=>t.trim()).filter(Boolean);
+  const dt=Date.parse(first(v,['created_at','createdAt','date','uploadedAt','uploaded','timestamp'])||'');
+  return{id:+v.id,idx,title:String(v.title??v.name??v.songName??v.song??'Map '+v.id),
    mapper:strOf(first(v,['ownerUsername','ownerName','mapper','mapperName','creator','owner','author','uploader']))||'',
-   stars:Number.isFinite(Number(st))?Number(st):null,len,cover,
-   ranked:/^(ranked|true|1|approved)$/i.test(status)||v.ranked===true,
-   plays:Number(first(v,['playcount','plays','playCount']))||null};
+   stars:Number.isFinite(Number(st))&&st!==null?Number(st):null,len,cover,ranked,explicit:typeof ex==='boolean'?ex:null,tags,
+   date:Number.isFinite(dt)?dt:null,plays:Number(first(v,['playcount','plays','playCount']))||0,likes:Number(first(v,['likes','likeCount','favorites','favourites','favoriteCount']))||0};
  }
- function collect(j){
+ function collect(j,base){
   const out=new Map(),walk=x=>{
    if(Array.isArray(x))return x.forEach(walk);
    if(x&&typeof x==='object'){
     const t=x.title??x.name??x.songName??x.song;
-    if(Number.isFinite(+x.id)&&+x.id>0&&typeof t==='string'){out.set(+x.id,norm(x));return}
+    if(Number.isFinite(+x.id)&&+x.id>0&&typeof t==='string'){out.set(+x.id,norm(x,base+out.size));return}
     Object.values(x).forEach(walk);
    }};
   walk(j);return[...out.values()];
  }
  const fmtLen=s=>s?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+ const num=(v,d)=>{const n=parseFloat(v);return Number.isFinite(n)?n:d};
+ function matches(m){
+  if(F.status==='ranked'&&m.ranked===false)return false;
+  if(F.status==='unranked'&&m.ranked===true)return false;
+  if(!F.explicit&&m.explicit===true)return false;
+  const mn=num(F.min,0),mx=num(F.max,20);
+  if(m.stars!=null){if(m.stars<mn||m.stars>mx)return false}else if(mn>0||mx<20)return false;
+  const ml=num(F.maxLen,0);if(ml>0&&m.len&&m.len>ml)return false;
+  const au=F.author.trim().toLowerCase();if(au&&m.mapper&&!m.mapper.toLowerCase().includes(au))return false;
+  const tg=F.tag.split(/[,;]/).map(t=>t.trim().toLowerCase()).filter(Boolean);
+  if(tg.length&&m.tags.length){const have=m.tags.join(' ').toLowerCase();if(!tg.every(t=>have.includes(t)))return false}
+  return true;
+ }
+ function sorted(rows){
+  const d=F.dir==='asc'?1:-1,by={
+   newest:(a,b)=>d*((a.date??-a.idx)-(b.date??-b.idx)),
+   played:(a,b)=>b.plays-a.plays,liked:(a,b)=>b.likes-a.likes,
+   difficulty:(a,b)=>d*((a.stars??0)-(b.stars??0)),length:(a,b)=>d*(a.len-b.len)}[F.sort];
+  return by?[...rows].sort((a,b)=>by(a,b)||a.idx-b.idx):rows;
+ }
+ const visible=()=>sorted(all.filter(matches));
  function msg(t,sub,retry){
-  grid.replaceChildren();const m=el('div','wsmsg',t);if(sub)m.append(el('small',null,sub));
-  if(retry){const b=el('button',null,'Try again');b.onclick=retry;m.append(b)}grid.append(m);
+  const m=el('div','wsmsg',t);if(sub)m.append(el('small',null,sub));
+  if(retry){const b=el('button','btn','Try again');b.onclick=retry;m.append(b)}gridEl.replaceChildren(m);
  }
- function card(m){
-  const c=el('div','wscard');
-  if(m.cover){const im=document.createElement('img');im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';im.src=m.cover;im.onerror=()=>im.remove();c.append(im)}
-  c.append(el('div','shade'));
-  if(m.ranked)c.append(el('div','bd','RANKED'));
-  if(m.stars!=null)c.append(el('div','st','\u2605 '+m.stars.toFixed(2)));
-  const tx=el('div','tx');tx.append(el('div','tt',m.title),el('div','mp',m.mapper?'Mapped by '+m.mapper:''),
-   el('div','mt',[m.stars!=null?m.stars.toFixed(2)+' stars':'',fmtLen(m.len),m.plays?m.plays+' plays':''].filter(Boolean).join(' - ')));
+ function dlBtn(m){
   const b=el('button','dl');b.type='button';
-  const mark=()=>{b.textContent='In your library';b.disabled=true;b.classList.add('ok')};
+  const mark=()=>{b.textContent='In your library';b.disabled=true;b.classList.add('ok');b.dataset.s='ok'};
   if(RH()?.has(m.id))mark();else{
-   b.textContent='Download';
-   b.onclick=async()=>{b.disabled=true;b.textContent='Downloading\u2026';
+   b.textContent='Download';b.dataset.s='idle';
+   b.onclick=async()=>{b.disabled=true;b.textContent='Downloading\u2026';b.dataset.s='busy';
     let ok=false;try{ok=await RH().getOneRhythiaMap({id:m.id})}catch(e){console.error(e)}
-    if(ok)mark();else{b.disabled=false;b.textContent='Failed \u2014 retry'}};
+    if(ok)mark();else{b.disabled=false;b.textContent='Failed \u2014 retry';b.dataset.s='bad'}};
   }
-  tx.append(b);c.append(tx);return c;
+  return b;
  }
- function show(){
-  // The site's own paging is kept; stars / status / sort are applied to the page that came back.
-  const mn=parseFloat(minIn.value),mx=parseFloat(maxIn.value);
-  let rows=raw.filter(m=>(statusSel.value!=='ranked'||m.ranked)&&(isNaN(mn)||(m.stars!=null&&m.stars>=mn))&&(isNaN(mx)||(m.stars!=null&&m.stars<=mx)));
-  const s=sortSel.value;
-  if(s==='stars-d')rows.sort((a,b)=>(b.stars??-1)-(a.stars??-1));
-  else if(s==='stars-a')rows.sort((a,b)=>(a.stars??99)-(b.stars??99));
-  else if(s==='title')rows.sort((a,b)=>a.title.localeCompare(b.title));
-  if(!rows.length)return msg(raw.length?'No maps on this page match your filters':'No maps found','Try another search or page.');
-  grid.replaceChildren(...rows.map(card));grid.scrollTop=0;
+ const meta=m=>[m.stars!=null?m.stars.toFixed(2)+' stars':'',fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' - ');
+ function img(m){const im=document.createElement('img');im.className='cover';im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';if(m.cover){im.src=m.cover;im.onerror=()=>im.remove()}else im.hidden=true;return im}
+ // same colours the library uses: border = difficulty tier, star pill = hue by rating
+ const TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
+ const tierCol=r=>r==null?'#555':TIER_COL[r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete'];
+ const hue=r=>'hsl('+((150-Math.min(9,Math.max(1,r))*30+360)%360)+' 85% 62%)';
+ const cardMeta=m=>[fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' \u2022 ');
+ function card(m){
+  const c=el('div','wscard');c.style.setProperty('--d',tierCol(m.stars));
+  c.append(m.cover?img(m):el('div','cover'));
+  if(m.ranked===true)c.append(el('div','bd','RANKED'));else if(m.ranked===false)c.append(el('div','bd unr','UNRANKED'));
+  if(m.stars!=null){const st=el('div','st','\u2605 '+m.stars.toFixed(2));st.style.color=hue(m.stars);c.append(st)}
+  const tx=el('div','tx');tx.append(el('div','tt',m.title),el('div','mp',m.mapper?'Mapped by '+m.mapper:''),el('div','mt',cardMeta(m)));
+  c.append(tx,dlBtn(m));return c;
  }
- async function load(p){
-  const my=++seq;page=Math.max(1,p||1);lastQ=qIn.value.trim();
-  pageLbl.textContent='Page '+page;prevB.disabled=true;nextB.disabled=true;
-  msg('Loading maps from rhythia.com\u2026');
+ function row(m){
+  const r=el('div','wsrowc');if(m.cover)r.append(img(m));else r.append(el('div','ph'));
+  const inf=el('div','inf'),top=el('div',null);top.style.cssText='display:flex;gap:8px;align-items:center;min-width:0';
+  top.append(el('div','tt',m.title));if(m.ranked)top.append(el('div','bd','RANKED'));
+  inf.append(top,el('div','mp',m.mapper?'Mapped by '+m.mapper:''),el('div','mt',meta(m)));
+  if(m.tags.length)inf.append(el('div','tags',m.tags.join(', ')));
+  r.append(inf);if(m.stars!=null)r.append(el('div','st','\u2605 '+m.stars.toFixed(2)));r.append(dlBtn(m));return r;
+ }
+ function render(){
+  const rows=visible();gridEl.classList.toggle('det',F.view==='detailed');
+  countEl.textContent=all.length?rows.length+' of '+all.length+' loaded maps':'';
+  moreB.hidden=done||!all.length;moreB.disabled=busy;moreB.textContent=busy?'Loading\u2026':'Load more maps';
+  if(!rows.length){
+   if(busy)return msg('Loading maps from rhythia.com\u2026');
+   if(failed&&!all.length)return msg('Couldn\u2019t load rhythia.com maps',failed+' \u2014 browsers can block this; run rhythia_helper.py or open the page from your site.',()=>reload());
+   return msg(all.length?'No loaded maps match these filters':'No maps found',all.length&&!done?'Press \u201cLoad more maps\u201d to search further.':'Try different filters or search.');
+  }
+  gridEl.replaceChildren(...rows.map(F.view==='detailed'?row:card));
+ }
+ // The site's own search (name/author/genre) runs server-side; every other filter is applied to what has been loaded,
+ // and more pages are fetched automatically until enough maps match.
+ async function fetchNext(){
+  const my=seq,p=nextPage;
+  let j;
   try{
-   if(!RH())throw new Error('The map downloader is not available in this build.');
-   let j;
-   try{j=await RH().rhApi('getBeatmaps',{page,textFilter:lastQ})}
-   catch(e){if(lastQ)throw e;j=await RH().rhApi('getBeatmaps',{page})} // some servers reject an empty filter
-   if(my!==seq)return;
-   raw=collect(j);
-   if(!raw.length&&j&&typeof j==='object'){console.warn('[Webthia] workshop: unreadable getBeatmaps response',j)}
-   prevB.disabled=page<=1;nextB.disabled=!raw.length;
-   if(!raw.length)return msg(lastQ?'No maps found for \u201c'+lastQ+'\u201d':'No maps found',page>1?'That is the end of the list.':'If you expected results, open the browser console: the raw response is logged there.');
-   show();
-  }catch(e){
-   if(my!==seq)return;console.warn('[Webthia] workshop',e);
-   prevB.disabled=page<=1;
-   msg('Couldn\u2019t load rhythia.com maps',String(e&&e.message||e).slice(0,220)+' \u2014 browsers can block this; run rhythia_helper.py or open the page from your site.',()=>load(page));
-  }
+   try{j=await RH().rhApi('getBeatmaps',{page:p,textFilter:F.q.trim()})}
+   catch(e){if(F.q.trim())throw e;j=await RH().rhApi('getBeatmaps',{page:p})} // some servers reject an empty filter
+  }catch(e){if(my===seq){failed=String(e&&e.message||e).slice(0,200);console.warn('[Webthia] workshop',e)}return false}
+  if(my!==seq)return false;
+  const got=collect(j,all.length),have=new Set(all.map(m=>m.id)),fresh=got.filter(m=>!have.has(m.id));
+  if(!got.length&&j&&typeof j==='object')console.warn('[Webthia] workshop: unreadable getBeatmaps response',j);
+  all.push(...fresh);nextPage=p+1;failed='';if(!fresh.length)done=true;return true;
+ }
+ async function fill(minRows=24,maxPages=6){
+  if(!modal||busy)return;busy=true;const my=seq;render();
+  try{for(let i=0;i<maxPages&&!done&&my===seq&&all.filter(matches).length<minRows;i++){if(!await fetchNext())break}}
+  finally{if(my===seq)busy=false}
+  if(my===seq)render();
+ }
+ function reload(){seq++;busy=false;all=[];nextPage=1;done=false;failed='';fill()}
+ function syncUI(){
+  ui.gives.checked=F.gives;ui.expl.checked=F.explicit;
+  for(const b of ui.tiles)b.classList.toggle('on',b.dataset.k===F.diff);
+  ui.status.value=F.status;ui.min.value=F.min;ui.max.value=F.max;ui.maxLen.value=F.maxLen;ui.author.value=F.author;ui.tag.value=F.tag;ui.q.value=F.q;
+  for(const b of ui.views)b.classList.toggle('on',b.dataset.k===F.view);
+  advEl.hidden=!F.adv;ui.advB.firstChild.textContent='Advanced Filters '+(F.adv?'\u25B4':'\u25BE');
+  ui.sortNewest.value=F.dir==='asc'?'oldest':'newest';
+  for(const b of ui.sorts){const on=b.dataset.k===F.sort;b.classList.toggle('on',on);
+   if(b.dataset.k==='difficulty'||b.dataset.k==='length')b.textContent=b.dataset.t+(on?(F.dir==='asc'?' \u2191':' \u2193'):'')}
+  ui.sortNewest.classList.toggle('on',F.sort==='newest');
+ }
+ const refilter=()=>{persist();syncUI();render();fill()};
+ function diffFromRange(){const mn=num(F.min,0),mx=num(F.max,20);const t=TIERS.find(t=>t[3]===mn&&t[4]===mx);F.diff=t?t[0]:'custom'}
+ function field(label,node){const l=el('label',null,label);l.append(node);return l}
+ function input(type,ph,key,onchg,live){const i=document.createElement('input');i.type=type;if(ph)i.placeholder=ph;if(type==='number'){i.min='0';i.step='any'}
+  i.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close()}};
+  i.oninput=()=>{F[key]=i.value;onchg()};return i}
+ function toggle(title,sub,key,onchg){
+  const l=el('label','tg'),i=document.createElement('input');i.type='checkbox';i.onchange=()=>{F[key]=i.checked;onchg()};
+  const t=el('span');t.append(el('b',null,title),el('small',null,sub));l.append(i,el('span','sw'),t);return[l,i];
+ }
+ // ---- presets ----
+ const readPresets=()=>{try{const p=JSON.parse(localStorage.getItem(PKEY)||'[]');return Array.isArray(p)?p:[]}catch{return[]}};
+ const writePresets=p=>{try{localStorage.setItem(PKEY,JSON.stringify(p))}catch{}};
+ function closePresets(){presetPop?.remove();presetPop=null}
+ function togglePresets(btn){
+  if(presetPop)return closePresets();
+  const pop=el('div','pre'),list=readPresets();
+  const draw=()=>{
+   pop.replaceChildren();const ps=readPresets();
+   if(!ps.length)pop.append(el('small',null,'No saved presets yet.'));
+   ps.forEach((p,i)=>{const it=el('div','it'),a=el('button','ap',p.name),r=el('button','rm','\u2715');a.type=r.type='button';r.setAttribute('aria-label','Delete preset '+p.name);
+    a.onclick=()=>{const q=F.q;F={...DEF,...p.f,view:F.view,adv:F.adv};closePresets();syncUI();persist();if(F.q!==q)reload();else{render();fill()}};
+    r.onclick=()=>{ps.splice(i,1);writePresets(ps);draw()};it.append(a,r);pop.append(it)});
+   const s=el('button','btn','Save current filters\u2026');s.type='button';
+   s.onclick=()=>{let n='';try{n=prompt('Preset name?','Preset '+(ps.length+1))}catch{}
+    n=String(n||'').trim().slice(0,40);if(!n)return;const{view,adv,...f}=F;ps.push({name:n,f});writePresets(ps);draw()};
+   pop.append(s);
+  };
+  draw();const r=btn.getBoundingClientRect(),w=modal.querySelector('.wsbody').getBoundingClientRect();
+  pop.style.top=(btn.offsetTop+btn.offsetHeight+6)+'px';pop.style.left=Math.max(0,btn.offsetLeft+btn.offsetWidth-300)+'px';
+  btn.parentNode.style.position='relative';btn.parentNode.append(pop);presetPop=pop;
  }
  function build(){
   modal=el('div');modal.id='wsModal';modal.setAttribute('aria-hidden','true');
-  const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2','','Map workshop');title.append(el('small',null,'Browse and download maps from rhythia.com'));
-  qIn=document.createElement('input');qIn.type='search';qIn.placeholder='Search maps';qIn.setAttribute('aria-label','Search rhythia.com maps');qIn.autocomplete='off';
-  qIn.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){clearTimeout(timer);load(1)}else if(e.key==='Escape'){e.preventDefault();close()}};
-  qIn.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load(1),450)};
-  statusSel=document.createElement('select');statusSel.setAttribute('aria-label','Status');for(const[v,t]of[['all','All maps'],['ranked','Ranked only']])statusSel.append(new Option(t,v));
-  sortSel=document.createElement('select');sortSel.setAttribute('aria-label','Sort');for(const[v,t]of[['site','Site order'],['stars-d','Stars: high to low'],['stars-a','Stars: low to high'],['title','Title A\u2013Z']])sortSel.append(new Option(t,v));
-  minIn=document.createElement('input');minIn.type='number';minIn.min='0';minIn.step='0.1';minIn.placeholder='min';minIn.setAttribute('aria-label','Minimum stars');
-  maxIn=document.createElement('input');maxIn.type='number';maxIn.min='0';maxIn.step='0.1';maxIn.placeholder='max';maxIn.setAttribute('aria-label','Maximum stars');
-  for(const i of[minIn,maxIn])i.onkeydown=e=>e.stopPropagation();
-  for(const i of[statusSel,sortSel,minIn,maxIn])i.onchange=()=>raw.length&&show();
-  const stars=el('label',null,'\u2605');stars.append(minIn,el('span',null,'\u2013'),maxIn);
-  const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();
-  head.append(title,qIn,statusSel,stars,sortSel,x);
-  const body=el('div','wsbody');grid=el('div','wsgrid');
-  const pg=el('div','wspage');prevB=el('button',null,'\u2039 Prev');nextB=el('button',null,'Next \u203A');pageLbl=el('span',null,'Page 1');
-  prevB.onclick=()=>load(page-1);nextB.onclick=()=>load(page+1);pg.append(prevB,pageLbl,nextB);
-  body.append(grid,pg);wrap.append(head,body);modal.append(wrap);document.body.append(modal);
-  modal.onclick=e=>{if(e.target===modal)close()};
+  const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2',null,'Map workshop');title.append(el('small',null,'Browse and install community maps from rhythia.com'));
+  const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();head.append(title,x);
+  const body=el('div','wsbody');
+  // toggles + view
+  const r1=el('div','wsrow sp'),tgs=el('div','wsrow');
+  const[gl,gi]=toggle('Gives RP','Show ranked maps only','gives',()=>{F.status=F.gives?'ranked':'all';refilter()});
+  const[el2,ei]=toggle('Show explicit','Include explicit maps','explicit',refilter);
+  ui.gives=gi;ui.expl=ei;tgs.append(gl,el2);
+  const seg=el('div','seg');ui.views=[['detailed','\u2630 Detailed'],['grid','\u25A6 Grid']].map(([k,t])=>{const b=el('button',null,t);b.type='button';b.dataset.k=k;b.onclick=()=>{F.view=k;persist();syncUI();render()};seg.append(b);return b});
+  r1.append(tgs,seg);
+  // difficulty tiles
+  const tiles=el('div','tiles');ui.tiles=TIERS.map(([k,n,s,mn,mx])=>{const b=el('button','tile');b.type='button';b.dataset.k=k;b.append(el('b',null,n),el('small',null,k==='any'?s:'\u2605 '+s));
+   b.onclick=()=>{F.diff=k;F.min=String(mn);F.max=String(mx);refilter()};tiles.append(b);return b});
+  // search row
+  const sr=el('div','srch');ui.q=document.createElement('input');ui.q.type='search';ui.q.placeholder='Search maps by name, author, or genre...';ui.q.setAttribute('aria-label','Search rhythia.com maps');ui.q.autocomplete='off';
+  ui.q.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){clearTimeout(timer);F.q=ui.q.value;persist();reload()}else if(e.key==='Escape'){e.preventDefault();close()}};
+  ui.q.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{F.q=ui.q.value;persist();reload()},450)};
+  const pb=el('button','btn','\u2606 Presets');pb.type='button';pb.onclick=e=>{e.stopPropagation();togglePresets(pb)};
+  ui.advB=el('button','btn');ui.advB.append(document.createTextNode(''));ui.advB.type='button';ui.advB.onclick=()=>{F.adv=!F.adv;persist();syncUI()};
+  sr.append(ui.q,pb,ui.advB);
+  // advanced
+  advEl=el('div','adv');
+  ui.status=document.createElement('select');for(const[v,t]of[['ranked','Ranked'],['unranked','Unranked'],['all','All']])ui.status.append(new Option(t,v));
+  ui.status.onchange=()=>{F.status=ui.status.value;F.gives=F.status==='ranked';refilter();ui.gives.checked=F.gives};
+  ui.min=input('number','0','min',()=>{diffFromRange();refilter()});ui.max=input('number','20','max',()=>{diffFromRange();refilter()});
+  ui.maxLen=input('number','Any length','maxLen',refilter);ui.author=input('text','Specific author','author',refilter);ui.tag=input('text','Specific tags','tag',refilter);
+  advEl.append(field('Ranked status',ui.status),field('Minimum stars',ui.min),field('Maximum stars',ui.max),field('Max length (sec)',ui.maxLen),field('Author',ui.author),field('Tag',ui.tag));
+  // sort tabs
+  const so=el('div','sorts');
+  ui.sortNewest=document.createElement('select');ui.sortNewest.setAttribute('aria-label','Newest or oldest');ui.sortNewest.append(new Option('Newest','newest'),new Option('Oldest','oldest'));
+  ui.sortNewest.onchange=()=>{F.sort='newest';F.dir=ui.sortNewest.value==='oldest'?'asc':'desc';refilter()};
+  ui.sorts=[['played','Most played'],['liked','Most liked'],['difficulty','Difficulty'],['length','Length']].map(([k,t])=>{const b=el('button',null,t);b.type='button';b.dataset.k=k;b.dataset.t=t;
+   b.onclick=()=>{if(F.sort===k&&(k==='difficulty'||k==='length'))F.dir=F.dir==='asc'?'desc':'asc';else{F.sort=k;F.dir=(k==='difficulty'||k==='length')?'asc':'desc'}refilter()};return b});
+  countEl=el('span','count');so.append(ui.sortNewest,...ui.sorts,countEl);
+  gridEl=el('div','wsgrid');
+  moreB=el('button','btn more','Load more maps');moreB.type='button';moreB.onclick=()=>fill(all.filter(matches).length+24,6);
+  body.append(r1,tiles,sr,advEl,so,gridEl,moreB);wrap.append(head,body);modal.append(wrap);document.body.append(modal);
+  modal.onclick=e=>{if(e.target===modal)close();else if(presetPop&&!presetPop.contains(e.target))closePresets()};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){e.stopPropagation();close()}},true);
+  diffFromRange();syncUI();
+ }
+ // ---- source picker (shown every time the workshop is opened) ----
+ let pick=null;
+ const sv=(d,w=20)=>'<svg viewBox="0 0 24 24" width="'+w+'" height="'+w+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+ const CHECK=sv('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',17),ARROW=sv('<path d="M5 12h14M13 6l6 6-6 6"/>',18),CLOCK=sv('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',18);
+ // a little 3x2 wall of map tiles; colours alternate for Hybrid
+ const tiles=cols=>{let g='';for(let r=0;r<2;r++)for(let c=0;c<3;c++){const i=r*3+c,k=cols[i%cols.length],x=3+c*50,y=7+r*44;
+  g+='<g class="wpt" style="animation-delay:'+(i*.25).toFixed(2)+'s"><rect x="'+x+'" y="'+y+'" width="44" height="38" rx="5" fill="'+k+'" fill-opacity=".1" stroke="'+k+'" stroke-opacity=".55" stroke-width="1.5"/><rect x="'+(x+5)+'" y="'+(y+5)+'" width="14" height="5" rx="2.5" fill="'+k+'" fill-opacity=".85"/><rect x="'+(x+5)+'" y="'+(y+25)+'" width="26" height="3.5" rx="1.75" fill="#fff" fill-opacity=".75"/><rect x="'+(x+5)+'" y="'+(y+31)+'" width="17" height="3" rx="1.5" fill="#fff" fill-opacity=".35"/></g>'}
+  return '<svg viewBox="0 0 150 96" aria-hidden="true">'+g+'</svg>'};
+ const stat=(l,v)=>'<div class="dstat"><small>'+l+'</small><b>'+v+'</b></div>';
+ const SOURCES=[
+  {k:'rhythia',c:'#4d8dff',live:1,tag:'AVAILABLE',name:'Rhythia\u2019s Maps',sub:'Community maps from rhythia.com',cols:['#4d8dff'],
+   icon:sv('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/>',22),
+   pts:['Browse and install community maps','Filter by stars, status, author and tags','Download straight into your library'],
+   stats:[['Source','rhythia.com'],['Maps','Community'],['Status','Live']],cta:'Browse Rhythia maps'},
+  {k:'webthia',c:'#b45cff',tag:'COMING SOON',name:'Webthia\u2019s Maps',sub:'Maps made on Webthia',cols:['#b45cff'],
+   icon:sv('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',22),
+   pts:['Maps shared by the Webthia community','Install them with one click'],
+   stats:[['Source','Webthia'],['Maps','Community'],['Status','Soon']],cta:'Coming soon'},
+  {k:'hybrid',c:'#3ddcc0',tag:'COMING SOON',name:'Hybrid',sub:'Both at the same time',cols:['#4d8dff','#b45cff'],
+   icon:sv('<path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',22),
+   pts:['Rhythia and Webthia maps in one list','Search both sources together'],
+   stats:[['Source','Both'],['Maps','Combined'],['Status','Soon']],cta:'Coming soon'}];
+ function buildPicker(){
+  pick=el('div');pick.id='wsPick';pick.hidden=true;pick.setAttribute('role','dialog');pick.setAttribute('aria-modal','true');pick.setAttribute('aria-labelledby','wsPickTitle');
+  pick.innerHTML='<div class="dbox"><div class="dhero"><h2 id="wsPickTitle"><span>Map Workshop</span></h2></div><div class="dgrid">'+
+   SOURCES.map(o=>'<button type="button" class="dcard'+(o.live?'':' soon')+'" data-k="'+o.k+'" style="--c:'+o.c+'"'+(o.live?'':' aria-disabled="true" title="Coming soon"')+'><span class="dtag">'+o.tag+'</span><div class="dpre">'+tiles(o.cols)+'</div>'+
+    '<div class="dhead"><span class="dico">'+o.icon+'</span><div class="dtitle"><span class="dname">'+o.name+'</span><span class="dsub">'+o.sub+'</span></div></div>'+
+    '<ul>'+o.pts.map(t=>'<li>'+CHECK+'<span>'+t+'</span></li>').join('')+'</ul>'+
+    '<div class="dstats">'+o.stats.map(a=>stat(a[0],a[1])).join('')+'</div>'+
+    '<span class="dpick">'+o.cta+(o.live?ARROW:CLOCK)+'</span></button>').join('')+
+   '</div><p class="dfoot">Choose where to browse maps from.</p><button type="button" class="dclose">Back to library</button></div>';
+  pick.onclick=e=>{
+   if(e.target===pick)return closePicker();
+   const c=e.target.closest('.dcard');if(c&&!c.classList.contains('soon'))choose(c.dataset.k);
+  };
+  pick.querySelector('.dclose').onclick=()=>closePicker();
+  document.body.append(pick);
+  addEventListener('keydown',e=>{
+   if(!pick||pick.hidden)return;e.stopPropagation();
+   if(e.key==='Escape'){e.preventDefault();closePicker()}
+   else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    const cs=[...pick.querySelectorAll('.dcard')],i=cs.indexOf(document.activeElement);
+    if(i>-1){e.preventDefault();cs[(i+(e.key==='ArrowRight'?1:cs.length-1))%cs.length].focus()}}
+  },true);
+ }
+ function showPicker(){
+  if(!pick)buildPicker();
+  lastFocus=document.activeElement;pick.hidden=false;pick.querySelector('.dcard:not(.soon)').focus();
+ }
+ function closePicker(restore=true){
+  if(!pick||pick.hidden)return;pick.hidden=true;
+  if(restore)try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
+ }
+ function choose(k){
+  if(k!=='rhythia')return; // Webthia and Hybrid are not available yet
+  closePicker(false);openModal();
+ }
+ function openModal(){
+  if(!modal)build();
+  modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+  if(!all.length&&!busy)reload();else render();
+  setTimeout(()=>ui.q.focus(),0);
  }
  function open(){
-  if(!modal)build();
-  lastFocus=document.activeElement;modal.classList.add('open');modal.setAttribute('aria-hidden','false');
-  if(!raw.length||grid.querySelector('.wsmsg'))load(page);
-  setTimeout(()=>qIn.focus(),0);
+  if(modal&&modal.classList.contains('open'))return;
+  showPicker();
  }
  function close(){
-  if(!modal)return;seq++;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+  closePicker(false);
+  if(!modal)return;closePresets();modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
   try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
  }
  window.openWorkshop=open;window.closeWorkshop=close;
