@@ -1525,7 +1525,7 @@ function generate(bpm,dur){
  for(let t=2000,i=0;t<dur*1000-500;i++){const c=pat[(i+Math.floor(i/18)*5)%18];notes.push({t,x:c%3,y:Math.floor(c/3)});t+=Math.floor(i/16)%3===2?beat/2:beat}
  return notes;
 }
-const DEMOS=[['demo1','NEON PULSE',128,68],['demo2','CHROMA DRIVE',160,62],['demo3','GLASS CATHEDRAL',184,58]].map(([id,name,bpm,dur])=>({id,name,bpm,dur,kind:'demo',mapper:'Built-in',diff:bpm+' BPM'}));
+const DEMOS=[]; // Repository maps in /built-in are the only built-in maps.
 
 /* ---------- star rating (estimate from note rate + cursor travel) ---------- */
 const rateCache=new WeakMap(),rateJobs=new WeakMap();
@@ -1858,7 +1858,7 @@ async function playPreview(){
 }
 let START=0,startFor='';
 function syncStart(){
- if(selected.id!==startFor){startFor=selected.id;START=0}
+ if(!selected?.id)return;if(selected.id!==startFor){startFor=selected.id;START=0}
  const last=P.notes.at(-1)?.t||0,b=$('startTag');if(last)START=Math.min(START,last);
  b.hidden=true;{const t=$('play').firstChild;if(t&&t.nodeType===3)t.textContent=START?'PRACTICE':'PLAY'}
 }
@@ -1875,7 +1875,7 @@ function drawPreview(){
  const n=P.notes.length;if(n)$('dNotes').textContent=n+' notes';$('pvTime').textContent=n?mmss(P.pos/1000/S.speed):'';$('pvEnd').textContent=$('dLen').textContent=n?mmss(P.end/1000/S.speed):'';
 }
 function showDetail(){
- const m=selected,b=load('rhythiaBest')[m.id];window.__swap&&window.__swap(m.id);
+ const m=selected;if(!m?.id){const nm=$('dName').firstChild;if(nm)nm.textContent='No maps loaded';$('dMeta').textContent='Add map files to the repository’s built-in folder.';$('mark').disabled=true;$('play').disabled=true;return}const b=load('rhythiaBest')[m.id];window.__swap&&window.__swap(m.id);$('mark').disabled=false;$('play').disabled=false;
  const nm=$('dName').firstChild;if(nm.dataset.t!==m.name){nm.textContent=m.name;nm.dataset.t=m.name;nm.className='';nm.style.animationDuration='';requestAnimationFrame(()=>{const w=nm.scrollWidth,gap=56;if(w>$('dName').clientWidth+1){nm.style.setProperty('--g',gap+'px');nm.style.setProperty('--d',-(w+gap)+'px');nm.style.animationDuration=Math.max(5,(w+gap)/45)+'s';nm.className='go'}})}
  const meta=tier=>{const dm=$('dMeta');dm.textContent='';const name=m.diff&&m.diff!=='N/A'?m.diff:tier;
   if(name){const s=document.createElement('span');s.textContent='< '+name+' >';if(tier)s.style.color=TIER_COL[tier]||'';dm.append(s)}
@@ -1890,11 +1890,11 @@ function showDetail(){
 }
 
 /* ---------- saved library (IndexedDB) ---------- */
-let db=null,library=[],selected=DEMOS[0];
+let db=null,library=[],selected={id:'',name:'No maps loaded',mapper:'',diff:'N/A',kind:'empty'};
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=mode=>db.transaction('maps',mode).objectStore('maps');
 async function initDB(){
- try{const r=indexedDB.open('rhythiaWeb',1);r.onupgradeneeded=()=>r.result.createObjectStore('maps',{keyPath:'id'});db=await req(r);library=await req(store('readonly').getAll())}
+ try{const r=indexedDB.open('rhythiaWeb',1);r.onupgradeneeded=()=>r.result.createObjectStore('maps',{keyPath:'id'});db=await req(r);library=await req(store('readonly').getAll());if(!selected?.id&&library.length)selected=library[0]}
  catch{db=null;say('Browser storage is unavailable here, so maps last only until you close the page.')}
  render();
 }
@@ -1933,6 +1933,30 @@ function githubRepoFromPage(){
  const owner=host.slice(0,-'.github.io'.length),repo=owner+'.github.io'===host?(parts[0]||owner+'.github.io'):parts[0];
  return {owner,repo};
 }
+function normBuiltInMatch(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+async function carryMapHistoryIntoBuiltIn(oldIds,rec){
+ oldIds=[...new Set(oldIds)].filter(id=>id&&id!==rec.id);if(!oldIds.length)return;
+ const hist=savedPlays(),scores=load('rhythiaScores')||{},rp=load('rhythiaRP4b')||{},best=load('rhythiaBest')||{};
+ let changed=false;
+ for(const oldId of oldIds){
+  const oldPlays=hist[oldId]||[];
+  if(oldPlays.length){
+   const dest=hist[rec.id]||(hist[rec.id]=[]);
+   for(const play of oldPlays){play.mapId=rec.id;play.mapName=rec.name;play.mapper=rec.mapper||'Unknown';play.diff=rec.diff||play.diff; if(!dest.some(x=>x.uid&&x.uid===play.uid))dest.push(play);if(play.uid)playsOnDisk.delete(play.uid)}
+   delete hist[oldId];changed=true;
+  }
+  if(Array.isArray(scores[oldId])&&scores[oldId].length){const dest=scores[rec.id]||(scores[rec.id]=[]);for(const play of scores[oldId]){const q={...play,mapId:rec.id,mapName:rec.name,mapper:rec.mapper||'Unknown',diff:rec.diff||play.diff};if(!dest.some(x=>Number(x.score||0)===Number(q.score||0)&&Number(x.acc||0)===Number(q.acc||0)))dest.push(q)}delete scores[oldId];changed=true}
+  if(Number(rp[oldId])>0){rp[rec.id]=Math.max(Number(rp[rec.id])||0,Number(rp[oldId]));delete rp[oldId];changed=true}
+  if(best[oldId]){const a=best[rec.id],b=best[oldId];if(!a||Number(b.score||0)>Number(a.score||0)||Number(b.acc||0)>Number(a.acc||0))best[rec.id]={...b,mapId:rec.id,mapName:rec.name,mapper:rec.mapper||'Unknown',diff:rec.diff||b.diff};delete best[oldId];changed=true}
+  const ranked=load('rhythiaRanked')||{};if(oldId in ranked){delete ranked[oldId];save('rhythiaRanked',ranked)}
+ }
+ if(changed){persistPlays(hist);save('rhythiaScores',scores);save('rhythiaRP4b',rp);save('rhythiaBest',best)}
+ // Remove superseded local copies so the repository version is the single source of truth.
+ const gone=new Set(oldIds);if(db)try{await new Promise((ok,no)=>{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');oldIds.forEach(id=>st.delete(id));tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(tx.error)})}catch(e){console.warn('Could not remove superseded local map copies',e)}
+ library=library.filter(m=>!gone.has(m.id));
+ for(const id of oldIds){cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id)}
+ if(gone.has(selected?.id))selected=rec;
+}
 async function loadRepositoryBuiltIns(){
  const repo=githubRepoFromPage();if(!repo)return;
  const base='https://api.github.com/repos/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo)+'/contents/';
@@ -1956,9 +1980,11 @@ async function loadRepositoryBuiltIns(){
     const file=new File([await res.arrayBuffer()],item.name,{type:'application/octet-stream'});
     const m=await parseMapBuf(await file.arrayBuffer());
     const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,name:m.name||item.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
-    // The map's embedded mapper metadata is retained exactly; never replace it with "built-in".
-    const old=library.find(x=>x.id===id);if(old?.audio&&!rec.audio)rec.audio=old.audio;
-    await put(rec);const r=load('rhythiaRanked');delete r[id];save('rhythiaRanked',r);keep.push(id);
+    // Match prior imports by their SSPM key first, then by exact title + mapper.
+    const titleKey=normBuiltInMatch(rec.name),mapperKey=normBuiltInMatch(rec.mapper),oldCopies=library.filter(x=>!isBuiltIn(x)&&x.kind==='sspm'&&((m.key&&String(x.id)==='s:'+String(m.key))||(normBuiltInMatch(x.name)===titleKey&&normBuiltInMatch(x.mapper)===mapperKey)));
+    const old=library.find(x=>x.id===id),audioCopy=oldCopies.find(x=>x.audio);if((old?.audio||audioCopy?.audio)&&!rec.audio)rec.audio=old?.audio||audioCopy.audio;
+    await carryMapHistoryIntoBuiltIn(oldCopies.map(x=>x.id),rec);
+    await put(rec);const r=load('rhythiaRanked');delete r[id];save('rhythiaRanked',r);keep.push(id);if(!selected?.id)selected=rec;
     cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id);
    }catch(e){console.warn('Could not load built-in map',item.path,e)}
   }
@@ -2209,7 +2235,7 @@ async function deleteMaps(ids){
  const gone=new Set(ids);library=library.filter(x=>!gone.has(x.id));
  for(const id of ids){menuInfoCache.delete(id);cache.delete(id);sspmCache.delete(id);const u=coverUrlCache.get(id);if(u)URL.revokeObjectURL(u);coverUrlCache.delete(id)}
  const mk=marks();if(mk.some(id=>gone.has(id)))save('rhythiaMarks',mk.filter(id=>!gone.has(id)));
- if(gone.has(selected.id))selected=DEMOS[0];
+ if(gone.has(selected?.id))selected=library[0]||{id:'',name:'No maps loaded',mapper:'',diff:'N/A',kind:'empty'};
  setDelMode(false);render();
  say('Deleted '+ids.length+(ids.length===1?' map.':' maps.'));
 }
@@ -2266,7 +2292,7 @@ function render(){
  const frag=document.createDocumentFragment();
  for(const m of [...DEMOS,...library]){
   if(!(m.name+m.mapper).toLowerCase().includes(q)||(markSet&&!markSet.has(m.id)))continue;
-  const row=document.createElement('div');row.className='map'+(m.id===selected.id?' on':'');row.dataset.r=isRanked(m)?'RANKED':'UNRANKED';row.dataset.id=m.id;
+  const row=document.createElement('div');row.className='map'+(m.id===selected?.id?' on':'');row.dataset.r=isRanked(m)?'RANKED':'UNRANKED';row.dataset.id=m.id;
   row.style.contentVisibility='auto';row.style.containIntrinsicSize='220px';
   const g=best[m.id]?.top??best[m.id]?.acc;if(g!==undefined)row.dataset.g=gradeOf(+g);
   const src=coverUrl(m);
@@ -2279,7 +2305,7 @@ function render(){
   info.append(title,sm,ln);row.append(info,st);
   if(m.kind==='demo'||isBuiltIn(m))row.classList.add('dlock');
   else{row.classList.toggle('dsel',delSel.has(m.id)||shareSel.has(m.id));const ck=document.createElement('span');ck.className='dchk';ck.textContent='\u2713';row.append(ck)}
-  row.onclick=()=>{if(delMode||shareMode){if(m.kind!=='demo'){if(delMode)toggleDelSel(m.id,row);else toggleShareSel(m.id,row)}return}selected=m;want=true;list.querySelector('.map.on')?.classList.remove('on');row.classList.add('on');showDetail()};
+  row.onclick=()=>{if(delMode||shareMode){if(m.kind!=='demo'&&!isBuiltIn(m)){if(delMode)toggleDelSel(m.id,row);else toggleShareSel(m.id,row)}return}selected=m;want=true;list.querySelector('.map.on')?.classList.remove('on');row.classList.add('on');showDetail()};
   const btn=(text,fn)=>{const x=document.createElement('button');x.textContent=text;x.onclick=e=>{e.stopPropagation();fn()};row.append(x)};
   if(m.kind==='sspm'&&!m.embedded)btn('♫',()=>{const i=document.createElement('input');i.type='file';i.accept='audio/*';i.onchange=async()=>{await put({...m,audio:i.files[0]});selected=library.find(x=>x.id===m.id);menuInfoCache.delete(m.id);render()};i.click()});
   frag.append(row);
@@ -2333,7 +2359,7 @@ async function begin(noFail,quick=false){
 }
 var pbOn=false;function setPB(v){if(v!==pbOn){pbOn=v;const b=document.getElementById('pauseBtn');if(b)b.style.display=v?'flex':'none'}}
 function stop(){setPB(false);stopFrame();try{source?.stop()}catch{}source=null;G=null}
-function quit(){stop();let edBack=null;if(selected?.test){edBack=testBack;testBack=null;selected=testPrev&&(DEMOS.includes(testPrev)||library.some(x=>x.id===testPrev.id))?testPrev:DEMOS[0];testPrev=null}$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render();if(edBack){try{stopPreview()}catch{}window.__ssqeEd?.reopen(edBack)}}
+function quit(){stop();let edBack=null;if(selected?.test){edBack=testBack;testBack=null;selected=testPrev&&library.some(x=>x.id===testPrev.id)?testPrev:(library[0]||{id:'',name:'No maps loaded',mapper:'',diff:'N/A',kind:'empty'});testPrev=null}$('vbar').hidden=true;document.exitPointerLock?.();canvas.style.display=$('results').style.display='none';$('pause').style.removeProperty('display');$('pause').style.visibility='';$('pause').style.pointerEvents='';$('menu').style.display='';render();if(edBack){try{stopPreview()}catch{}window.__ssqeEd?.reopen(edBack)}}
 function pause(){
  if(!G||G.paused||G.over)return;if(G.viewer)return vToggle();
  G.paused=true;setPB(false);if(!G.replay)G.pauses++;ac.suspend();stopFrame();document.exitPointerLock?.();
@@ -3189,7 +3215,7 @@ $('delScore').onclick=()=>{
 };
 let localPlaySort=load('rhythiaLocalPlaySort')==='accuracy'?'accuracy':'rp';
 function renderLocalPlays(){
- if(!localPlays||!lb)return;
+ if(!localPlays||!lb||!selected?.id)return;
  lb.textContent='';
  const plays=(savedPlays()[selected.id]||[]).filter(p=>!(Number(p.from)>0)&&(localPlaySort==='accuracy'||!p.failed)); // never practice runs; failed runs only show in accuracy sort
  const legacy=(load('rhythiaScores')[selected.id]||[]).slice().map(x=>({...x,mapId:selected.id,mapName:selected.name,mapper:selected.mapper,diff:selected.diff,tier:selected.tier,legacy:true}));
@@ -3728,7 +3754,7 @@ function menuCursor(){
 menuCursor();
 loadBg();
 setSpeed(S.speed);
-initDB().then(()=>loadRepositoryBuiltIns());initPlays();
+Promise.all([initDB(),initPlays()]).then(()=>loadRepositoryBuiltIns());
 
 /* ---------- organised settings, Rhythia style ---------- */
 {const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
