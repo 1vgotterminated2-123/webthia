@@ -2090,14 +2090,11 @@ function applyRepoFavicon(url){
  if(!links.length){const l=document.createElement('link');l.rel='icon';document.head.append(l);links.push(l)}
  for(const l of links){l.href=url;l.removeAttribute('sizes');if(type&&l.rel!=='apple-touch-icon')l.type=type}
 }
-const REPO_IMG='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/',REPO_FAVICON=REPO_IMG+'favicon.png',REPO_DEFAULT_PFP=REPO_IMG+'defaultpfp.jpg';
+const REPO_IMG='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/',REPO_FAVICON=REPO_IMG+'favicon.png';
 async function loadRepoAssets(){
+ // Player avatars intentionally use transparent, per-player generated fallbacks;
+ // never load the shared defaultpfp.jpg for every account.
  try{applyRepoFavicon(REPO_FAVICON)}catch{}
- try{
-  const res=await fetch(REPO_DEFAULT_PFP);if(!res.ok)return;const b=await res.blob();
-  const du=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
-  if(typeof du==='string'&&du.startsWith('data:image/')){DEFAULT_PFP=du;try{applyPlayerIdentity();renderLocalPlays();if($('profileModal').classList.contains('open'))renderProfile()}catch{}}
- }catch{}
 }
 async function loadRepositoryBuiltIns(){
  const repo=githubRepoFromPage();if(!repo)return;
@@ -3271,7 +3268,7 @@ function drawHudBoard(u,lx){
  for(const e of [...A.values()].sort((a,b)=>a.on-b.on||a.s-b.s)){
   const r=e.row,y=yOf(e.s),ay=y-11.5*ub*fs,al=S.hudOpacity*clamp(e.a,0,1);
   ctx.globalAlpha=al;
-  const avatarUrl=pfpOf(r.avatar);
+  const avatarUrl=pfpOf(r.avatar,r.name);
   let avatarImage=avatarUrl?hudAvatarImages.get(avatarUrl):null;
   if(avatarUrl&&!avatarImage){
    avatarImage=new Image();hudAvatarImages.set(avatarUrl,avatarImage);
@@ -3537,7 +3534,7 @@ function renderLocalPlays(){
  rows.forEach((p,i)=>{
   const row=document.createElement('button');row.type='button';row.className='lbr'+(i<3?' g'+(i+1):'');
   const rank=document.createElement('b');rank.className='lrank';rank.textContent='#'+(i+1);
-  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();const pa=pfpOf(p.playerAvatar);if(pa){const im=document.createElement('img');im.src=pa;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
+  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();const pa=pfpOf(p.playerAvatar,p.playerName);if(pa){const im=document.createElement('img');im.src=pa;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
   const mid=document.createElement('span');mid.className='lmid';
   const name=document.createElement('b');name.textContent=p.playerName||'Player';
   const detail=document.createElement('small');
@@ -3556,7 +3553,7 @@ function renderLocalPlays(){
 // RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
 const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1,p.diffMode):(Number(p.rp)||0)):(p.rp||0);
 function showRunIdentity(name,avatar,label){
- const root=$('rPlayed');if(!root)return;root.textContent='';avatar=pfpOf(avatar);
+ const root=$('rPlayed');if(!root)return;root.textContent='';avatar=pfpOf(avatar,name);
  if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
  const span=document.createElement('span');span.textContent=(name||'Player')+' • '+label;root.append(span);
 }
@@ -3630,12 +3627,19 @@ function deletePlay(p,skipConfirm){
 }
 
 const PROFILE_KEY='webthiaPlayerProfile1';
-let DEFAULT_PFP=''; // data URL of the repository's defaultpfp asset (set by loadRepoAssets); shown wherever a player has no picture of their own
-const pfpOf=a=>typeof a==='string'&&a.startsWith('data:image/')?a:DEFAULT_PFP;
+function generatedPfp(name){
+ const label=String(name||'Player').trim()||'Player';let h=2166136261;
+ for(let i=0;i<label.length;i++){h^=label.charCodeAt(i);h=Math.imul(h,16777619)}
+ const hue=(h>>>0)%360,initial=Array.from(label)[0]?.toLocaleUpperCase()||'P';
+ const shapes=['M18 20 L34 8 L50 20 L34 32 Z','M14 14 L30 14 L30 30 L14 30 Z','M20 10 L48 38 L20 38 Z','M12 22 Q30 2 48 22 Q30 42 12 22 Z'];
+ const shape=shapes[(h>>>8)%shapes.length],svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke="hsl(${hue} 78% 68%)" stroke-width="2.5" opacity=".9"><path d="${shape}"/><path d="M8 48 L18 38 M46 12 L56 22"/></g><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="800" fill="hsl(${hue} 88% 82%)">${initial.replace(/[&<>\"']/g,'')}</text></svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+const pfpOf=(a,name='Player')=>typeof a==='string'&&(a.startsWith('data:image/')||a.startsWith('https://')||a.startsWith('http://'))?a:generatedPfp(name);
 function readPlayerProfile(){let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}return{name:String(p.name||'Player').trim().slice(0,24)||'Player',avatar:typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:''}}
 let PLAYER_PROFILE=readPlayerProfile();
 function applyPlayerIdentity(){
- const name=PLAYER_PROFILE.name||'Player',initial=Array.from(name.trim())[0]?.toLocaleUpperCase()||'P',avatar=pfpOf(PLAYER_PROFILE.avatar);
+ const name=PLAYER_PROFILE.name||'Player',initial=Array.from(name.trim())[0]?.toLocaleUpperCase()||'P',avatar=pfpOf(PLAYER_PROFILE.avatar,name);
  $('who').textContent=name;
  // Keep a visible initial when no custom picture is set. Clearing the avatar
  // before assigning text previously removed the fallback letter as well.
@@ -6205,8 +6209,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbrow.me{background:#1c1a2b;box-shadow:inset 0 0 0 1px #6f64d055}
 #lbModal .lbpos{width:40px;flex:none;text-align:center;font-weight:900;font-size:22px}
 #lbModal .lbsep{width:2px;align-self:stretch;background:#ffffff30;border-radius:2px;flex:none}
-#lbModal .lbav{width:54px;height:54px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font-weight:900;font-size:26px;color:#111;background:#cfcfd4}
-#lbModal .lbav img{width:100%;height:100%;object-fit:cover}
+#lbModal .lbav{width:54px;height:54px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font-weight:900;font-size:26px;color:#fff;background:transparent!important}
+#lbModal .lbav img{width:100%;height:100%;object-fit:contain;background:transparent!important}
 #lbModal .lbinfo{min-width:0;flex:1}
 #lbModal .lbname{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;min-width:0}
 #lbModal .lbname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -6254,7 +6258,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function avatar(name,src,size){
   const a=el('div','lbav'+(size?' '+size:''));const initial=(Array.from(String(name||'?'))[0]||'?').toUpperCase();
-  const fallback=typeof pfpOf==='function'?pfpOf(''):'';
+  const fallback=typeof pfpOf==='function'?pfpOf('',name):'';
   const valid=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('https://')||u.startsWith('http://'));
   const put=(u,allowFallback=true)=>{
    const im=el('img');im.alt='';im.decoding='async';im.loading='lazy';im.referrerPolicy='no-referrer';
@@ -6300,33 +6304,54 @@ html body #menu header #profileBtn,html body header #profileBtn{
  async function openProfile(p,pos){
   view='profile';const my=++loading;
   modal.querySelector('.lbtabs').hidden=true;modal.querySelector('.lbscope').hidden=true;list.hidden=true;prof.hidden=false;backBtn.hidden=false;
-  setTitle(p.name,'Player profile');
-  const tier=tierFor(p.rp,pos);
-  prof.replaceChildren();
-  const card=el('div','pcard'),who=el('div','pwho'),nm=el('div','lbname pname');nm.append(el('span',null,p.name),rankIcon(tier));
-  who.append(nm,el('div','psub',tier.n));
-  card.append(avatar(p.name,p.avatar,'big'),who);
-  const stats=el('div','pstats2');
-  for(const[l,v]of[['Global rank','#'+pos],['RP',String(Math.round(p.rp))],['Plays',p.plays!=null?String(p.plays):'\u2014']]){const c=el('div','pst');c.append(el('b',null,v),el('small',null,l));stats.append(c)}
-  const plays=el('div','pplays');
-  prof.append(card,stats,el('h3',null,'Top plays'),plays);
+  setTitle(p.name,'Player profile');prof.replaceChildren();
+  // Reuse the exact same header/body markup and CSS as the player's own profile.
+  const source=$('profileModal'),template=source?.querySelector('.pmodal');
+  if(!template){msg(prof,'Couldn’t open this profile','The profile layout is unavailable.');return}
+  const shell=template.cloneNode(true);
+  const edit=[...shell.querySelectorAll('.psection')].find(n=>/Customize profile/i.test(n.textContent||''));if(edit)edit.remove();
+  const rankBefore=shell.querySelector('#pRank');if(rankBefore)rankBefore.remove();
+  shell.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+  const headClone=shell.querySelector('.phead'),bodyClone=shell.querySelector('.pbody');
+  const closeBtn=headClone?.querySelector('.pclose');if(closeBtn)closeBtn.remove();
+  const pic=headClone?.querySelector('.pavatar');if(pic){pic.style.display='grid';pic.style.background='transparent';pic.replaceChildren();const im=el('img');im.alt='';im.src=pfpOf(p.avatar,p.name);im.style.cssText='width:100%;height:100%;object-fit:contain;background:transparent';pic.append(im)}
+  const heading=headClone?.querySelector('h2');if(heading)heading.textContent=p.name;
+  const total=headClone?.querySelector('small');if(total)total.textContent=Math.round(Number(p.rp)||0).toLocaleString()+' RP';
+  const stats=bodyClone?.querySelector('.pstats');
+  if(stats){const cells=[...stats.querySelectorAll('.pstat')];
+   if(cells[0]){cells[0].querySelector('b').textContent=p.plays!=null?String(p.plays):'—';cells[0].querySelector('small').textContent='Plays recorded'}
+   if(cells[1]){cells[1].querySelector('b').textContent='#'+pos.toLocaleString();cells[1].querySelector('small').textContent='Global rank'}
+   if(cells[2]){cells[2].querySelector('b').textContent='—';cells[2].querySelector('small').textContent='Best play RP'}
+  }
+  // IDs in the clone are removed above; keep direct references to its score lists.
+  const sections=[...bodyClone.querySelectorAll('.psection')];
+  const topSection=sections.find(x=>/Top Scores/i.test(x.querySelector('h3')?.textContent||''))||sections[0];
+  const recentSection=sections.find(x=>/Recent Scores/i.test(x.querySelector('h3')?.textContent||''));
+  if(recentSection)recentSection.remove();
+  if(topSection){const h=topSection.querySelector('h3');if(h)h.textContent='Top Scores';}
+  prof.append(shell);
+  const plays=topSection?.querySelector('.pplays');
+  if(plays)msg(plays,'Loading plays…');
   const cached=profCache.get(p.uid);
-  if(cached&&Date.now()-cached.t<TTL_PROF)return renderPlays(plays,p,cached.data);
-  msg(plays,'Loading plays\u2026');
+  if(cached&&Date.now()-cached.t<TTL_PROF){renderPlays(plays,p,cached.data);updateViewedStats(bodyClone,p,pos,cached.data);return}
   try{
    const data=await window.webthiaCloud.profile(p.uid);
    if(my!==loading||view!=='profile')return;
-   if(!p.avatar&&data.info){
-    const pic=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://')));
-    if(pic){p={...p,avatar:pic};const old=card.querySelector('.lbav');if(old)old.replaceWith(avatar(p.name,p.avatar,'big'))}
-   }
+   if(!p.avatar&&data.info){const picValue=[data.info.avatar,data.info.pfp,data.info.photoURL,data.info.photoUrl,data.info.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://')));if(picValue){p={...p,avatar:picValue};const im=headClone?.querySelector('.pavatar img');if(im)im.src=picValue}}
    profCache.set(p.uid,{t:Date.now(),data});
-   renderPlays(plays,p,data);
+   renderPlays(plays,p,data);updateViewedStats(bodyClone,p,pos,data);
   }catch(e){
    if(my!==loading)return;
    console.warn('[Webthia] profile',e);
-   msg(plays,'Couldn\u2019t load this profile',e&&e.code==='permission-denied'?'The online rules don\u2019t allow public profiles yet.':String(e&&e.message||e).slice(0,160),()=>openProfile(p,pos));
+   msg(plays||prof,'Couldn’t load this profile',e&&e.code==='permission-denied'?'The online rules don’t allow public profiles yet.':String(e&&e.message||e).slice(0,160),()=>openProfile(p,pos));
   }
+ }
+ function updateViewedStats(body,player,pos,data){
+  if(!body)return;const cells=[...body.querySelectorAll('.pstat')],items=(data?.plays||[]).map(x=>x.meta||{});
+  const best=Math.max(0,...items.map(x=>Number(x.rp)||0));
+  if(cells[0])cells[0].querySelector('b').textContent=player.plays!=null?String(player.plays):String(items.length);
+  if(cells[1])cells[1].querySelector('b').textContent='#'+pos.toLocaleString();
+  if(cells[2])cells[2].querySelector('b').textContent=best?Math.round(best).toLocaleString():'—';
  }
  function renderPlays(root,player,data){
   const items=data.plays.slice().sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0));
@@ -6335,28 +6360,27 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function playRow(it,player){
   const m=it.meta,acc=Number(m.acc)||0,grade=m.grade||gradeOf(acc),canWatch=it.rn>0;
-  const b=el('button','pplay2');b.type='button';b.style.setProperty('--g',GCOL[grade]||'#777');
-  const g=el('span','pg2',grade);g.style.color=GCOL[grade]||'#fff';
-  const d=el('span','pd2'),title=el('b',null,String(m.mapName||'Unknown map'));
+  const b=el('button','pplay');b.type='button';b.style.setProperty('--grade',GCOL[grade]||'#777');
+  const g=el('span','pg',grade);g.style.color=GCOL[grade]||'#fff';
+  const d=el('span','pdetail'),title=el('b',null,String(m.mapName||'Unknown map'));
   const bits=[acc.toFixed(2)+'%'];if(m.diff&&m.diff!=='N/A')bits.push(String(m.diff));if(m.speed&&m.speed!==1)bits.push(m.speed+'x');if(m.diffMode==='casual'||m.diffMode==='competitive')bits.push(m.diffMode[0].toUpperCase()+m.diffMode.slice(1));
-  const sub=el('small',null,bits.join(' \u2022 '));d.append(title,sub);
-  const rp=el('span','prp2'),n=el('b',null,String(Math.round(Number(m.rp)||0)));rp.append(el('i',null,'RP'),n);
-  const act=el('span','pact',canWatch?'Watch':'No replay');
-  b.append(g,d,rp,act);
+  const sub=el('small',null,bits.join(' • '));d.append(title,sub);
+  const rp=el('span','prp'),n=el('b',null,Math.round(Number(m.rp)||0).toLocaleString()+' RP'),watch=el('small',null,canWatch?'Watch replay':'No replay');rp.append(n,watch);
+  b.append(g,d,rp);
   if(!canWatch){b.disabled=true;b.title='This play has no replay saved'}
   else b.onclick=async()=>{
-   if(b.dataset.busy)return;b.dataset.busy='1';act.textContent='Loading\u2026';
+   if(b.dataset.busy)return;b.dataset.busy='1';watch.textContent='Loading…';
    try{
     const r=await window.webthiaCloud.replay(player.uid,it.id,it.rn,it.z);
     if(typeof window.webthiaViewPlay!=='function')throw new Error('The replay viewer is not available.');
     const play={...m,notes:r.notes,rec:r.rec,hasReplay:true,importedReplay:true,playerName:player.name,playerAvatar:player.avatar||''};
     close(true);window.webthiaViewPlay(play);
-   }catch(e){
-    console.warn('[Webthia] replay',e);act.textContent='Retry';sub.textContent=String(e&&e.message||e).slice(0,120);
-   }finally{delete b.dataset.busy}
+   }catch(e){console.warn('[Webthia] replay',e);watch.textContent='Retry';sub.textContent=String(e&&e.message||e).slice(0,120)}
+   finally{delete b.dataset.busy}
   };
   return b;
  }
+
  function back(){
   view='list';loading++;
   prof.hidden=true;list.hidden=false;backBtn.hidden=true;
@@ -6428,3 +6452,31 @@ html body #menu header #profileBtn,html body header #profileBtn{
 </style>
 </body>
 </html>
+
+<style>
+/* Leaderboard profile is the real profile pop-out structure, populated with the viewed player's data. */
+#lbModal .lbprof>.pmodal{display:flex!important;flex-direction:column;gap:10px;width:100%;max-width:none;min-height:100%;background:none!important;border:0!important;padding:0!important;position:static!important}
+#lbModal .lbprof .phead{display:flex!important;flex:0 0 auto;align-items:center;gap:12px;background:#0d0d0f!important;border:2px solid #ffffff1f!important;border-radius:14px!important;padding:12px 16px!important;margin:0!important}
+#lbModal .lbprof .phead .pavatar{display:grid!important;width:58px;height:58px;flex:0 0 58px;border-radius:50%;overflow:hidden;background:transparent!important}
+#lbModal .lbprof .phead .pidentity{flex:1;min-width:0}
+#lbModal .lbprof .phead h2:after{content:"Player profile";display:block;color:#aaa;font-size:16px;font-weight:700}
+#lbModal .lbprof .phead small{color:#aaa;font-size:16px;font-weight:700}
+#lbModal .lbprof .pbody{flex:1;min-height:0;max-height:none;overflow:auto;background:#0d0d0f!important;border:2px solid #ffffff1f!important;border-radius:14px!important;padding:16px!important;box-shadow:0 20px 80px #000}
+#lbModal .lbprof .pstats{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px;margin:0 0 12px}
+#lbModal .lbprof .pstat{min-width:0;overflow-wrap:anywhere;background:#ffffff0b;border:1px solid #ffffff14;border-radius:9px;padding:10px}
+#lbModal .lbprof .pstat b{display:block;font-size:20px}
+#lbModal .lbprof .pstat small{color:#aaa;font-weight:700;font-size:13px}
+#lbModal .lbprof .psection{margin-top:16px}
+#lbModal .lbprof .psection h3{margin:0 0 8px;padding-bottom:7px;border-bottom:2px solid #ffffff25;font-size:18px}
+#lbModal .lbprof .pplays{display:flex;flex-direction:column;gap:7px}
+#lbModal .lbprof .pplay2{border-left:4px solid var(--g,#777);border-radius:8px;background:#151517;padding:10px 12px}
+#lbModal .lbprof .pavatar img{background:transparent!important;object-fit:contain!important}
+#lbModal .lbav,#profileModal .pavatar,#headerAvatar,.lav{background:transparent!important}
+@media(max-width:600px){#lbModal .lbprof .pstats{grid-template-columns:1fr 1fr!important}#lbModal .lbprof .pstat{padding:8px 6px}}
+</style>
+
+<style>
+#profileModal .phead .pavatar,#profileModal .pavatar,#headerAvatar,.lav,#lbModal .lbav{background:transparent!important}
+#lbModal .lbprof .pplay{font-family:inherit;color:#f2f2f4;cursor:pointer}
+#lbModal .lbprof .pplay:disabled{cursor:default}
+</style>
