@@ -3300,7 +3300,9 @@ function drawHudBoard(u,lx){
  for(const e of [...A.values()].sort((a,b)=>a.on-b.on||a.s-b.s)){
   const r=e.row,y=yOf(e.s),ay=y-11.5*ub*fs,al=S.hudOpacity*clamp(e.a,0,1);
   ctx.globalAlpha=al;
-  const avatarUrl=pfpOf(r.avatar,r.name);
+  // Map-play leaderboard rows use the repository's shared default avatar when a player has no custom PFP.
+  const MAP_DEFAULT_PFP='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/defaultpfp.jpg';
+  const avatarUrl=(typeof r.avatar==='string'&&(r.avatar.startsWith('data:image/')||r.avatar.startsWith('https://')||r.avatar.startsWith('http://')))?r.avatar:MAP_DEFAULT_PFP;
   let avatarImage=avatarUrl?hudAvatarImages.get(avatarUrl):null;
   if(avatarUrl&&!avatarImage){
    avatarImage=new Image();hudAvatarImages.set(avatarUrl,avatarImage);
