@@ -1179,7 +1179,7 @@ header #profileBtn #headerAvatar img{background:transparent!important;object-fit
 <div class="atabs" role="tablist"><button type="button" data-p="lib" class="on">Library maps</button><button type="button" data-p="ws">Workshop maps</button><button type="button" data-p="pend">Chart updates <span id="aPendN"></span></button></div>
 <div class="apane" id="aPaneLib"><div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div>
 <div class="abar"><input id="aRhId" inputmode="numeric" placeholder="Rank a rhythia.com map by its ID" aria-label="rhythia.com map ID"><button id="aRhRank">Rank</button><button id="aRhUnrank">Unrank</button></div>
-<div class="abar"><input id="aWId" placeholder="Rank a map by its WebthiaID (e.g. W1042)" aria-label="WebthiaID"><button id="aWRank">Rank</button><button id="aWUnrank">Unrank</button><button id="aPushLocal" title="Share the maps you ranked on this device with every player">Share my local ranks</button></div><div id="aList"></div></div>
+<div class="abar"><input id="aWId" placeholder="Rank a map by its WebthiaID (e.g. W1042)" aria-label="WebthiaID"><button id="aWRank">Rank</button><button id="aWUnrank">Unrank</button><button id="aPushLocal" title="Share the maps you ranked on this device with every player">Share my local ranks</button></div><div class="abar"><input id="aMergeFrom" placeholder="Duplicate WebthiaID (e.g. W1080)" aria-label="Duplicate WebthiaID"><input id="aMergeTo" placeholder="ID to keep (e.g. W1079)" aria-label="WebthiaID to keep"><button id="aMerge" title="Use this when one map was given two WebthiaIDs">Merge IDs</button><button id="aAutoFix" title="Scan every WebthiaID and merge the ones handed out for the same map">Auto-merge duplicates</button></div><div id="aList"></div></div>
 <div class="apane" id="aPaneWs" hidden><div class="abar"><input id="aWsSearch" placeholder="Filter loaded workshop maps" aria-label="Filter workshop maps"><button id="aWsMore">Load more</button></div><div id="aWsList" class="alist"></div></div>
 <div class="apane" id="aPanePend" hidden><div class="abar"><small class="anote">Updates to the charting of ranked workshop maps wait here. The live map stays unchanged until you approve.</small><button id="aPendRefresh">Refresh</button></div><div id="aPendList" class="alist"></div></div></div></div>
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
@@ -1829,6 +1829,15 @@ function openAdmin(){
   }catch(e){say('Couldn\u2019t change it: '+(e.message||e))}};
  $('aWRank').onclick=()=>wSet(true);$('aWUnrank').onclick=()=>wSet(false);
  $('aWId').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')wSet(true)};
+ $('aMerge').onclick=async()=>{
+  const num=x=>{const m=/^w?-?(\d{3,9})$/i.exec(String(x||'').trim());return m?+m[1]:null},f=num($('aMergeFrom').value),t=num($('aMergeTo').value);
+  if(!f||!t){say('Type both WebthiaIDs, like W1080 and W1079.');return}
+  let yes=true;try{yes=confirm('Merge W'+f+' into W'+t+'? Everyone will see W'+t+' for this map from now on.')}catch{}
+  if(!yes)return;
+  try{await C.setAlias(f,t);say('W'+f+' now points at W'+t+'. Players\u2019 maps switch over the next time they open the site.');$('aMergeFrom').value=$('aMergeTo').value='';draw()}
+  catch(e){say('Couldn\u2019t merge them: '+(e.message||e))}};
+ $('aAutoFix').onclick=async()=>{const b=$('aAutoFix');b.disabled=true;say('Scanning WebthiaIDs for duplicates\u2026');
+  try{const r=await runAutoFix(true);say(r?(r.merged?'Merged '+r.merged+' duplicate WebthiaID'+(r.merged===1?'':'s')+'.':'No duplicate WebthiaIDs found.'):'Couldn\u2019t scan right now. Sign in on a ranked team account and try again.');draw()}finally{b.disabled=false}};
  $('aPushLocal').onclick=async()=>{const r=load('rhythiaRanked'),keys=new Set();
   for(const m of library)if(r[m.id]&&!isBuiltIn(m))rankKeysOf(m).forEach(k=>keys.add(k));
   if(!keys.size){say('None of the maps you ranked on this device has a WebthiaID or a rhythia.com ID to share.');return}
@@ -2076,6 +2085,7 @@ async function mergeDuplicateMaps(){
     const score=m=>(isBuiltIn(m)?1000:0)+(isR(m)?100:0)+(isRw(m)?50:0)+(m.wid!=null?10:0)+(m.rhId!=null?5:0)+((hist[m.id]||[]).length?1:0);
     const keep=live.slice().sort((a,b)=>score(b)-score(a))[0],others=live.filter(m=>m!==keep);
     let dirty=false;
+    {const ws=[...new Set(live.map(x=>x.wid).filter(x=>x!=null))];if(ws.length>1&&C&&C.reconcileIds){try{const w=await C.reconcileIds(ws);if(w!=null&&keep.wid!==w){keep.wid=w;dirty=true}}catch(e){console.warn('[Webthia] reconcile IDs',e)}}} // the copies carry different WebthiaIDs: they are one map
     for(const o of others){
      if(keep.wid==null&&o.wid!=null){keep.wid=o.wid;dirty=true}
      if(keep.rhId==null&&o.rhId!=null){keep.rhId=o.rhId;dirty=true}
@@ -2103,6 +2113,17 @@ async function workshopIndex(wt){ // metadata of the workshop maps, fetched once
  for(let i=0;i<20;i++){const r=await wt.list({after,limit:30,by:'date',dir:'asc'});out.push(...r.docs);after=r.cursor;if(r.done||!after)break}
  return wsIndex=out;
 }
+// Every registry that can know this exact map (its file hash and its rhythia.com ID); if they disagree the ranked one wins, then the oldest,
+// so everybody ends up on the same WebthiaID.
+async function findWid(wt,h,rh){
+ const C=window.webthiaCloud,c=[];
+ for(const get of[()=>h?wt.byHash(h):null,()=>rh!=null?wt.byRhythia(rh):null]){
+  const n=await get();if(n==null)continue;
+  const i=await wt.resolve(n);if(i&&!i.deleted&&!c.includes(i.n))c.push(i.n); // never link to a removed map
+ }
+ if(c.length>1&&C&&C.reconcileIds){try{const w=await C.reconcileIds(c);if(w!=null)return w}catch(e){console.warn('[Webthia] reconcile IDs',e)}} // two registries disagree: fold them into one ID for everybody
+ return c.length?c.sort((a,b)=>((C&&C.isRankedKey&&C.isRankedKey('w'+b))?1:0)-((C&&C.isRankedKey&&C.isRankedKey('w'+a))?1:0)||a-b)[0]:null;
+}
 async function matchWorkshopIds(only){
  const wt=wtApi();if(!wt||widBusy)return 0;
  widBusy=true;let found=0;
@@ -2110,18 +2131,18 @@ async function matchWorkshopIds(only){
   const chk=load(WID_CHK_KEY)||{},now=Date.now(),DAY=864e5,C=window.webthiaCloud,nz=x=>String(x??'').normalize('NFKC').trim().toLowerCase();
   const cands=(only||library).filter(m=>m&&m.kind==='sspm'&&m.file&&m.wid==null&&!isBuiltIn(m)&&(only||!(chk[m.id]>now-DAY)));
   if(!cands.length)return 0;
-  const live=async n=>{if(n==null)return null;const i=await wt.resolve(n);return i&&!i.deleted?n:null}; // never link to a removed map
+  const live=async n=>{if(n==null)return null;const i=await wt.resolve(n);return i&&!i.deleted?i.n:null}; // never link to a removed map
   const pick=ids=>ids.slice().sort((a,b)=>((C&&C.isRankedKey&&C.isRankedKey('w'+b))?1:0)-((C&&C.isRankedKey&&C.isRankedKey('w'+a))?1:0)||a-b)[0]; // prefer the ranked one, then the original
   for(const m of cands){
    try{
     const h=await sha256Hex(await m.file.arrayBuffer());
-    let wid=await live(await wt.byHash(h)),rh=null;
-    if(wid==null){rh=rhythiaMapId(m)??rhLocalId(m);if(rh!=null)wid=await live(await wt.byRhythia(rh))}
+    const rh=rhythiaMapId(m)??rhLocalId(m);
+    let wid=await findWid(wt,h,rh);
     if(wid==null){
      const idx=await workshopIndex(wt),t=nz(m.name),mp=nz(m.mapper||'');
      let hits=idx.filter(d=>d.hash&&d.hash===h).map(d=>d.n);
      if(!hits.length&&t&&m.count>0)hits=idx.filter(d=>nz(d.title)===t&&nz(d.mapper)===mp&&(Number(d.count)||0)===Number(m.count)&&Math.abs((Number(d.len)||0)-(Number(m.len)||0))<=1.5).map(d=>d.n);
-     if(hits.length)wid=await live(pick(hits));
+     if(hits.length){if(new Set(hits).size>1&&C&&C.reconcileIds){try{wid=await C.reconcileIds(hits)}catch{}}if(wid==null)wid=await live(pick(hits))}
     }
     if(wid!=null){m.wid=wid;if(rh!=null&&m.rhId==null)m.rhId=rh;await saveRec(m);delete chk[m.id];found++}
     else chk[m.id]=now;
@@ -2137,7 +2158,65 @@ async function matchWorkshopIds(only){
  }catch(e){console.warn('[Webthia] workshop ID match',e);return 0}
  finally{widBusy=false}
 }
-addEventListener('webthia-ranks',()=>{mergeDuplicateMaps();matchWorkshopIds()}); // ranks load once you're signed in
+// ---- one WebthiaID per map, for everybody ----
+// The same map can end up with several WebthiaIDs (two players, two devices, rhythia.com + the workshop). They are folded into one:
+// the ranked one wins, then the oldest. The ranked team saves the merge for everyone; other devices work out the same winner.
+const WID_HEAL_KEY='webthiaWidHeal1';
+let healBusy=false,fixRun=false;
+async function healLocalWids(force){
+ const wt=wtApi(),C=window.webthiaCloud;
+ if(!wt||!C||!C.reconcileIds||healBusy||!(C.ranksLoaded&&C.ranksLoaded()))return 0;
+ healBusy=true;let fixed=0;
+ try{
+  const chk=load(WID_HEAL_KEY)||{},now=Date.now(),DAY=864e5,nz=x=>String(x??'').normalize('NFKC').trim().toLowerCase();
+  const cands=library.filter(m=>m&&m.kind==='sspm'&&m.file&&m.wid!=null&&!isBuiltIn(m)&&(force||!(chk[m.id]>now-DAY)));
+  if(!cands.length)return 0;
+  let idx=[];try{idx=await workshopIndex(wt)}catch{}
+  for(const m of cands){
+   try{
+    const cand=[],add=n=>{n=C.canonWid(n);if(n!=null&&!cand.includes(n))cand.push(n)};
+    add(m.wid);
+    const h=await sha256Hex(await m.file.arrayBuffer()),rh=rhythiaMapId(m)??rhLocalId(m);
+    const a=await wt.byHash(h);if(a!=null)add(a);
+    if(rh!=null){const b=await wt.byRhythia(rh);if(b!=null)add(b)}
+    const t=nz(m.name),mp=nz(m.mapper||'');
+    for(const d of idx){
+     if(d.hash&&d.hash===h){add(d.n);continue}
+     if(t&&mp&&m.count>0&&nz(d.title)===t&&nz(d.mapper)===mp&&(Number(d.count)||0)===Number(m.count)&&Math.abs((Number(d.len)||0)-(Number(m.len)||0))<=1.5&&(!d.diff||!m.diff||nz(d.diff)===nz(m.diff)))add(d.n);
+    }
+    const w=cand.length>1?await C.reconcileIds(cand):cand[0];
+    if(w!=null&&w!==m.wid){m.wid=w;await saveRec(m);fixed++}
+    chk[m.id]=now;
+   }catch(e){
+    console.warn('[Webthia] duplicate ID check',m.name,e);
+    if(/Sign in|still loading|refused|permission/i.test(String(e&&e.message||e)))break; // can’t reach the workshop right now: try again later
+    chk[m.id]=now;
+   }
+  }
+  save(WID_HEAL_KEY,chk);
+  if(fixed){try{showRP();render()}catch{}say('Fixed '+fixed+' map'+(fixed===1?'':'s')+' that had a different WebthiaID than everyone else. They now share one ID.')}
+  return fixed;
+ }catch(e){console.warn('[Webthia] duplicate ID fix',e);return 0}
+ finally{healBusy=false}
+}
+// ranked team only: scan every WebthiaID for duplicates (at most every 12 hours, or on demand from the admin panel)
+async function runAutoFix(force){
+ const C=window.webthiaCloud;
+ if(fixRun||!C||!C.autoFix||!(C.isStaff&&C.isStaff()))return null;
+ fixRun=true;
+ try{
+  const r=await C.autoFix({force:!!force});
+  if(r&&r.merged)say('Merged '+r.merged+' duplicate WebthiaID'+(r.merged===1?'':'s')+'. Everyone now gets one ID per map.');
+  return r;
+ }catch(e){console.warn('[Webthia] duplicate ID scan',e);return null}
+ finally{fixRun=false}
+}
+addEventListener('webthia-staff',()=>{runAutoFix()});
+addEventListener('webthia-ranks',async()=>{ // ranks load once you're signed in
+ try{const C=window.webthiaCloud;let ch=0;if(C&&C.canonWid)for(const m of library){if(m&&m.wid!=null){const c=C.canonWid(m.wid);if(c&&c!==m.wid){m.wid=c;await saveRec(m);ch++}}} // a WebthiaID that was merged into another one
+  if(ch)try{showRP();render()}catch{}}catch{}
+ mergeDuplicateMaps();matchWorkshopIds();healLocalWids();runAutoFix();
+});
 function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.weighted,0))+' RP'}
 // Stored RP (per play, per-map best, legacy leaderboard) was computed with whichever formula was active, so switching mode rewrites it from the saved
 // stars / accuracy / speed. Maps whose stars can't be determined (map missing and no saved play with stars) keep their old value.
@@ -2596,7 +2675,7 @@ async function publishMapFile(file,form,rec){
  let rh=rec?(rhythiaMapId(rec)??rhLocalId(rec)):rhLocalId({id:'',file});
  if(rh==null){try{rh=await rhSearchByName(title,mapper)}catch{}}
  if(rh!=null){
-  let n=await wt.byRhythia(rh);if(n==null)n=await wt.registerRhythia(rh,{title,mapper});
+  let n=await findWid(wt,a.hash,rh);if(n==null)n=await wt.registerRhythia(rh,{title,mapper,hash:a.hash});
   if(rec){rec.wid=n;rec.rhId=rh;await saveRec(rec)}
   return{n,kind:'rhythia',rhId:rh};
  }
@@ -2660,21 +2739,22 @@ async function getWebthiaIds(ids){
     const C=window.webthiaCloud,isR=n=>!!(C&&C.isRankedKey&&C.isRankedKey('w'+n));
     let cur=null;try{cur=await wt.resolve(m.wid)}catch{}
     const alive=!!(cur&&!cur.deleted);let cand=null;
-    try{cand=await wt.byHash(await sha256Hex(await m.file.arrayBuffer()))}catch{}
-    if(cand==null){const rh0=rhythiaMapId(m)??rhLocalId(m);if(rh0!=null)try{cand=await wt.byRhythia(rh0)}catch{}}
+    if(cur&&cur.aliasOf!=null&&!cur.deleted){m.wid=cur.n;await saveRec(m)} // this ID was merged into another one
+    try{cand=await findWid(wt,await sha256Hex(await m.file.arrayBuffer()),rhythiaMapId(m)??rhLocalId(m))}catch{}
     if(cand!=null&&cand!==m.wid){
      let ci=null;try{ci=await wt.resolve(cand)}catch{}
      if(ci&&!ci.deleted&&(!alive||isR(cand)||!isR(m.wid))){m.wid=cand;await saveRec(m)}
     }else if(!alive&&cand==null){m.wid=null;await saveRec(m)} // dead ID and nothing else found: look it up again below
    }
    if(m.wid==null){
-    let n=await wt.byHash(await sha256Hex(await m.file.arrayBuffer())); // posted in the workshop?
+    const hsh=await sha256Hex(await m.file.arrayBuffer());
+    let rh=rhythiaMapId(m)??rhLocalId(m);
+    let n=await findWid(wt,hsh,rh); // posted in the workshop, or already registered from rhythia.com?
     if(n==null){ // on rhythia.com?
-     let rh=rhythiaMapId(m)??rhLocalId(m);
      if(rh==null){try{rh=await rhSearchByName(m.name,m.mapper)}catch{}}
      if(rh!=null){
-      n=await wt.byRhythia(rh);
-      if(n==null){if(!wt.uid()){needSignIn++;continue}n=await wt.registerRhythia(rh,{title:m.name,mapper:m.mapper})}
+      n=await findWid(wt,hsh,rh);
+      if(n==null){if(!wt.uid()){needSignIn++;continue}n=await wt.registerRhythia(rh,{title:m.name,mapper:m.mapper,hash:hsh})}
       m.rhId=rh;
      }
     }
@@ -2844,7 +2924,7 @@ function setDelMode(on){
  drawDelBar();
 }
 function toggleDelSel(id,row){if(isBuiltIn(library.find(m=>m.id===id)))return;delSel.has(id)?delSel.delete(id):delSel.add(id);row.classList.toggle('dsel',delSel.has(id));delAsk=false;drawDelBar()}
-async function deleteMaps(ids){
+async function deleteMaps(ids,quiet){
  ids=ids.filter(id=>{const m=library.find(x=>x.id===id);return m&&!isBuiltIn(m)});if(!ids.length){say('Built-in repository maps cannot be deleted.');return}
  if(db)try{await new Promise((ok,no)=>{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');ids.forEach(id=>st.delete(id));tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(tx.error)})}
  catch{say('Could not delete the maps from browser storage.');return}
@@ -2852,9 +2932,29 @@ async function deleteMaps(ids){
  for(const id of ids){menuInfoCache.delete(id);cache.delete(id);sspmCache.delete(id);const u=coverUrlCache.get(id);if(u)URL.revokeObjectURL(u);coverUrlCache.delete(id)}
  const mk=marks();if(mk.some(id=>gone.has(id)))save('rhythiaMarks',mk.filter(id=>!gone.has(id)));
  if(gone.has(selected?.id))selected=library[0]||{id:'',name:'No maps loaded',mapper:'',diff:'N/A',kind:'empty'};
+ if(quiet){render();return}
+ try{window.webthiaMapSync&&window.webthiaMapSync.deleted(ids)}catch{} // lets the account remove them too
  setDelMode(false);render();
  say('Deleted '+ids.length+(ids.length===1?' map.':' maps.'));
 }
+/* Bridge used by the account sync: read this device's imported maps and add or remove them without touching the UI selection. */
+window.webthiaMaps={
+ list:()=>library.filter(m=>m&&!isBuiltIn(m)&&!m.test&&((m.kind==='sspm'&&m.file)||(m.kind==='auto'&&m.audio))),
+ has:id=>library.some(m=>m.id===id),
+ hasWid:n=>library.some(m=>m.wid===n),
+ async addSspm(bytes,fname,meta,audio){
+  const f=new File([bytes],fname||'map.sspm'),m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);
+  const rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:(audio||old?.audio),embedded:!!m.audio,rhId:meta.rhId,rhRanked:meta.rhRanked,wid:meta.wid};
+  cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);await put(rec);return rec;
+ },
+ async addAuto(meta,audio){
+  const rec={id:meta.id,kind:'auto',name:meta.name,mapper:meta.mapper||'Auto',diff:meta.diff,bpm:meta.bpm,len:meta.len,audio,embedded:true};
+  cache.delete(rec.id);await put(rec);return rec;
+ },
+ async importWid(n){const keep=selected;let ok=false;try{ok=await getOneWebthiaMap({wid:n})}finally{if(keep&&keep.id)selected=keep}return ok},
+ removeLocal:ids=>deleteMaps(ids,true),
+ refresh:()=>{try{render();showRP()}catch{}}
+};
 /* ---------- share maps: select imported maps and export each in its original format ---------- */
 let shareMode=false,shareBar=null;const shareSel=new Set();
 const canShareMap=m=>m&&m.kind==='sspm'&&m.file&&typeof m.file.arrayBuffer==='function';
@@ -4755,7 +4855,7 @@ function hasCustomSpeedRP(){
  return false;
 }
 loadRepoAssets();
-Promise.all([initDB(),initPlays()]).then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{await mergeDuplicateMaps()}catch{}try{matchWorkshopIds()}catch{}try{window.dispatchEvent(new Event('webthia-builtins'))}catch{}try{if(hasCustomSpeedRP()||untaggedStale()||!load('webthiaRpCompDefault1').v){await recalcRP();save('webthiaRpCompDefault1',{v:1})}}catch{}}});
+window.webthiaLibReady=Promise.all([initDB(),initPlays()]);window.webthiaLibReady.then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{await mergeDuplicateMaps()}catch{}try{matchWorkshopIds()}catch{}try{healLocalWids()}catch{}try{window.dispatchEvent(new Event('webthia-builtins'))}catch{}try{if(hasCustomSpeedRP()||untaggedStale()||!load('webthiaRpCompDefault1').v){await recalcRP();save('webthiaRpCompDefault1',{v:1})}}catch{}}});
 
 /* ---------- organised settings, Rhythia style ---------- */
 {const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
@@ -6326,6 +6426,75 @@ async function syncPlays(s,full){
  return{down:down.length,del:delLocal.length};
 }
 
+/* ---- map library: every imported map is saved to the account, so a new device gets all of them ----
+   users/{uid}/maps/{pid}        the map's details (+ chunk counts)
+   users/{uid}/mapfiles/{pid}_f_i / _a_i   the map file / its audio, in base64 chunks (workshop maps are saved as a reference only) */
+const MAP_CH=700000,MAP_MAXC=20,MAP_MAXB=MAP_MAXC*MAP_CH/4*3; // ~10 MB per file
+const mkey=n=>stKey()+'~'+n;
+const mget=n=>{try{return JSON.parse(ls.get(mkey(n))||'[]')}catch{return[]}};
+const mset=(n,a)=>ls.set(mkey(n),JSON.stringify([...new Set(a)]));
+const mclean=o=>{const r={};for(const k in o){const v=o[k];if(v!==undefined&&v!==null&&!(typeof v==='number'&&!isFinite(v)))r[k]=v}return r};
+const mapTooBig=m=>(m.kind==='sspm'&&m.wid==null&&m.file&&m.file.size>MAP_MAXB)||(m.audio&&(m.kind==='auto'||!m.embedded)&&m.audio.size>MAP_MAXB);
+const mapSig=()=>{const M=window.webthiaMaps;if(!M)return'';const l=M.list();return h53(l.map(m=>m.id).sort().join('|'))+':'+l.length};
+async function upMapBlob(k,part,blob){
+ const b=b64(new Uint8Array(await blob.arrayBuffer())),n=Math.max(1,Math.ceil(b.length/MAP_CH));
+ for(let i=0;i<n;i++)await F().setDoc(dref('mapfiles',k+'_'+part+'_'+i),{i,n,d:b.slice(i*MAP_CH,(i+1)*MAP_CH)});
+ return n;
+}
+async function downMapBlob(k,part,n){
+ const parts=[];
+ for(let i=0;i<n;i++){const x=await F().getDoc(dref('mapfiles',k+'_'+part+'_'+i));if(!x.exists())throw new Error('A map is still uploading from another device.');parts[i]=x.data().d}
+ return unb64(parts.join(''));
+}
+async function delCloudMap(k,v){
+ for(const[part,n]of[['f',(v&&v.fn)||0],['a',(v&&v.an)||0]])for(let i=0;i<n;i++)await F().deleteDoc(dref('mapfiles',k+'_'+part+'_'+i));
+ await F().deleteDoc(dref('maps',k));
+}
+async function upMap(m){
+ const k=pid(m.id);let fn=0,an=0;
+ if(m.kind==='sspm'){if(m.wid==null)fn=await upMapBlob(k,'f',m.file);if(m.audio&&!m.embedded)an=await upMapBlob(k,'a',m.audio)}
+ else an=await upMapBlob(k,'a',m.audio);
+ await F().setDoc(dref('maps',k),mclean({id:m.id,kind:m.kind,name:m.name,mapper:m.mapper,diff:m.diff,bpm:m.bpm,len:m.len,fname:m.file&&m.file.name,rhId:m.rhId,rhRanked:m.rhRanked,wid:m.wid,fn,an,t:F().serverTimestamp()})); // the details go last, so a half-finished upload is never listed
+}
+async function downMap(k,v){
+ const M=window.webthiaMaps;
+ if(v.kind==='auto'){const a=await downMapBlob(k,'a',v.an);await M.addAuto(v,new File([a],v.name||'audio'));return}
+ if(v.wid!=null&&!v.fn){if(M.hasWid(+v.wid))return;if(!await M.importWid(+v.wid))throw new Error('workshop map W'+v.wid+' could not be downloaded');return}
+ const bytes=await downMapBlob(k,'f',v.fn),audio=v.an?new Blob([await downMapBlob(k,'a',v.an)]):null;
+ await M.addSspm(bytes,v.fname,v,audio);
+}
+async function syncMaps(){
+ const M=window.webthiaMaps;if(!M||!user)return;
+ try{await window.webthiaLibReady}catch{} // wait until this device's own maps are loaded
+ const cloud=new Map();(await F().getDocs(col('maps'))).forEach(x=>cloud.set(x.id,x.data()));
+ const lmap=new Map(M.list().map(m=>[pid(m.id),m])),base=new Set(mget('mapbase')),pend=new Set(mget('mapdel'));
+ for(const k of pend){if(cloud.has(k))await delCloudMap(k,cloud.get(k));cloud.delete(k);base.delete(k)} // maps deleted on this device
+ mset('mapdel',[]);
+ const up=[],down=[],delLocal=[];
+ for(const[k,m]of lmap){if(cloud.has(k))base.add(k);else if(base.has(k))delLocal.push(m);else up.push([k,m])} // gone from the account = deleted on another device
+ for(const[k,v]of cloud){if(lmap.has(k)||base.has(k))continue;if(v.wid!=null&&!v.fn&&M.hasWid(+v.wid)){base.add(k);continue}down.push([k,v])}
+ const total=delLocal.length+down.length+up.length;let n=0,fails=0,big=0,lastErr=null;
+ const tick=()=>{progress='Maps '+(++n)+'/'+total;render()};
+ try{
+  if(delLocal.length){await M.removeLocal(delLocal.map(m=>m.id));for(const m of delLocal){base.delete(pid(m.id));tick()}}
+  for(const[k,v]of down){try{await downMap(k,v);base.add(k)}catch(e){fails++;lastErr=e;console.warn('[Webthia cloud] map download',v&&v.name,e)}tick()}
+  for(const[k,m]of up){
+   if(mapTooBig(m)){big++;tick();continue}
+   try{await upMap(m);base.add(k)}catch(e){fails++;lastErr=e;console.warn('[Webthia cloud] map upload',m.name,e);if(e&&e.code==='permission-denied')throw e}
+   tick();
+  }
+ }finally{mset('mapbase',[...base]);progress=''}
+ if(down.length||delLocal.length)M.refresh();
+ if(fails||big)toast((fails?fails+' map'+(fails===1?'':'s')+' couldn’t be synced'+(lastErr?' ('+errText(lastErr)+')':'')+'. ':'')+(big?big+' map'+(big===1?' is':'s are')+' over the 10 MB account limit and stay on this device.':''));
+ else if(down.length)toast('Loaded '+down.length+' map'+(down.length===1?'':'s')+' from your account.');
+}
+let mapWarned=false;
+async function runMaps(){
+ try{await syncMaps();ls.set(mkey('mapsig'),mapSig())}
+ catch(e){console.warn('[Webthia cloud] maps',e);if(!mapWarned){mapWarned=true;toast('Map sync: '+errText(e)+' (the account needs rules for users/{uid}/maps and users/{uid}/mapfiles)')}}
+}
+window.webthiaMapSync={deleted:ids=>{if(!user)return;const p=mget('mapdel');ids.forEach(id=>p.push(pid(id)));mset('mapdel',p);schedulePush(800)}};
+
 /* ---- unique usernames: usernames/{name} = {uid}; users/{uid}/meta/username = {name} (so a rename frees the old one) ---- */
 const PK='webthiaPlayerProfile1';let nameHint=false;
 async function nameTaken(n){return (await F().getDoc(F().doc(fb.db,'usernames',n))).exists()}
@@ -6485,6 +6654,7 @@ async function fullSync(){
   try{await ensureName(s)}catch(e){console.warn('[Webthia cloud] username',e)}
   const r=await syncPlays(s,true);
   if(r.down||r.del)changed=true;
+  await runMaps();
   s.t=Date.now();
   setStatus('ok');refreshBoard();
  }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
@@ -6508,6 +6678,7 @@ async function pushAll(){
  try{
   for(const k of KEYS){const L=ls.get(k);if(L==null)continue;const hh=h53(L);if(s.kv[k]&&s.kv[k].h===hh)continue;const n=await pushKey(k,L,s.kv[k]&&s.kv[k].n);s.kv[k]={h:hh,n}}
   await syncPlays(s,false);
+  if(mapSig()!==ls.get(mkey('mapsig')))await runMaps();
   s.t=Date.now();setStatus('ok');refreshBoard();
  }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
  finally{saveSt(s);busy=false}
@@ -6522,11 +6693,15 @@ setInterval(async()=>{ // plays live in IndexedDB, so look for new/deleted ones 
  if(!user||!ready||busy)return;
  try{const d=await idb(),keys=await rq(d.transaction('plays').objectStore('plays').getAllKeys()),b=loadSt().plays;
   if(keys.length!==b.length||keys.some(k=>!b.includes(k)))schedulePush(500)}catch{}
+ try{if(mapSig()!==ls.get(mkey('mapsig')))schedulePush(500)}catch{} // maps imported or deleted on this device
 },20000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&user&&ready){clearTimeout(pushT);pushAll()}});
 addEventListener('pagehide',()=>{if(user&&ready){clearTimeout(pushT);pushAll()}});
 
 async function wipeLocal(){
+ // maps that are already saved to the account leave this device with the log-out; ones that never synced stay
+ try{const M=window.webthiaMaps,b=new Set(mget('mapbase')),ids=M?M.list().filter(m=>b.has(pid(m.id))).map(m=>m.id):[];if(ids.length)await M.removeLocal(ids)}catch{}
+ try{for(const n of['mapbase','mapdel','mapsig'])ls.del(mkey(n))}catch{}
  for(const k of KEYS)ls.del(k);ls.del('rhythiaLocalPlays1');
  try{const d=await idb(),tx=d.transaction(['plays','replays'],'readwrite');tx.objectStore('plays').clear();tx.objectStore('replays').clear();await txDone(tx)}catch{}
 }
@@ -6885,6 +7060,8 @@ const STAFF_NAMES=['bojilly']; // the admin: always on the ranked team, and the 
 let staff=false,staffUid='',owner=false,myNm='',myNmUid='';
 const isStaffNow=()=>staff&&!!user&&staffUid===user.uid; // staff status belongs to the account that earned it
 const isOwnerNow=()=>owner&&isStaffNow();
+const AL=new Map(); // webthiaAlias/{duplicate} = {to}: two WebthiaIDs that were handed out for the same map are merged into one
+const canonWid=n=>{n=Number(n);if(!Number.isSafeInteger(n)||n<=0)return null;for(let i=0;i<8&&AL.has(n);i++)n=AL.get(n);return n};
 const RK=new Set(),RKOFF=new Set();let rkLoaded=false; // RK = ranked by the team; RKOFF = explicitly unranked by the team (overrides rhythia.com's ranked status)
 const fire=n=>{try{window.dispatchEvent(new Event(n))}catch{}};
 // the username this account has really claimed (usernames/{name}.uid === this uid); never the editable local profile name
@@ -6936,7 +7113,9 @@ async function loadRanks(){
  try{
   await whenFb();
   const s=await F().getDocs(F().collection(fb.db,'webthiaRanked'));
-  RK.clear();RKOFF.clear();s.forEach(d=>{if(d.data().ranked!==false)RK.add(d.id);else RKOFF.add(d.id)});rkLoaded=true;fire('webthia-ranks');
+  RK.clear();RKOFF.clear();s.forEach(d=>{if(d.data().ranked!==false)RK.add(d.id);else RKOFF.add(d.id)});
+  try{const a=await F().getDocs(F().collection(fb.db,'webthiaAlias'));AL.clear();a.forEach(d=>{const f=Number(d.id),t=Number(d.data().to);if(f>0&&t>0&&f!==t)AL.set(f,t)})}catch(e){console.warn('[Webthia cloud] merged IDs',e)}
+  rkLoaded=true;fire('webthia-ranks');
  }catch(e){console.warn('[Webthia cloud] ranked list',e)}
 }
 // a map can only be uploaded by its mapper: the mapper in the file has to include the uploader's username
@@ -6962,32 +7141,53 @@ const WT=(()=>{
  const withMs=(d,id)=>({...d,n:Number(id),dateMs:d.date&&d.date.toMillis?d.date.toMillis():null});
  async function resolve(n){
   await whenFb();n=toN(n);if(!n)return null;
-  const s=await F().getDoc(ref('webthiaIds',String(n))).catch(e=>{throw wtErr(e)});
-  return s.exists()?{...s.data(),n}:null;
+  const c=canonWid(n),s=await F().getDoc(ref('webthiaIds',String(c))).catch(e=>{throw wtErr(e)});
+  return s.exists()?{...s.data(),n:c,aliasOf:c!==n?n:undefined}:null;
  }
  async function byRhythia(rhId){
   await whenFb();rhId=toN(rhId);if(!rhId)return null;
   const s=await F().getDoc(ref('webthiaRh',String(rhId))).catch(e=>{throw wtErr(e)});
-  return s.exists()?toN(s.data().n):null;
+  return s.exists()?canonWid(s.data().n):null;
  }
  async function byHash(h){
   await whenFb();
   const s=await F().getDoc(ref('webthiaHash',String(h))).catch(e=>{throw wtErr(e)});
-  return s.exists()?toN(s.data().n):null;
+  return s.exists()?canonWid(s.data().n):null;
  }
  // a map that is on rhythia.com gets one WebthiaID, handed out the first time anybody asks
  async function registerRhythia(rhId,info){
   await whenFb();need();rhId=toN(rhId);if(!rhId)throw new Error('That is not a Rhythia map ID.');
   info=info||{};
-  const rhRef=ref('webthiaRh',String(rhId)),cRef=ref('webthiaMeta','counter');
-  return F().runTransaction(fb.db,async tx=>{
-   const ex=await tx.get(rhRef);if(ex.exists())return toN(ex.data().n);
+  const rhRef=ref('webthiaRh',String(rhId)),cRef=ref('webthiaMeta','counter'),hRef=info.hash?ref('webthiaHash',String(info.hash)):null;
+  const out=await F().runTransaction(fb.db,async tx=>{
+   const ex=await tx.get(rhRef);if(ex.exists())return canonWid(ex.data().n);
+   const hx=hRef?await tx.get(hRef):null;
+   if(hx&&hx.exists()){const hn=toN(hx.data().n);if(hn){tx.set(rhRef,{n:hn});return canonWid(hn)}} // this exact file already has a WebthiaID: don't hand out a second one
    const c=await tx.get(cRef),n=c.exists()?Number(c.data().next):START;
    tx.set(cRef,{next:n+1});
    tx.set(ref('webthiaIds',String(n)),{n,kind:'rhythia',rhId,title:String(info.title||'').slice(0,120),mapper:String(info.mapper||'').slice(0,80),uid:user.uid,date:F().serverTimestamp()});
    tx.set(rhRef,{n});
    return n;
   }).catch(e=>{throw wtErr(e)});
+  if(hRef&&out){try{const hs=await F().getDoc(hRef);if(!hs.exists())await F().setDoc(hRef,{n:out,uid:user.uid})}catch{}} // best effort: later lookups by file land on the same ID
+  return out;
+ }
+ // ranked team only: two WebthiaIDs were given to the same map. Everyone is pointed at `to` from then on.
+ let muteRanks=false; // set while a batch of merges runs, so the page refreshes once at the end
+ async function setAlias(from,to){
+  await whenFb();needStaff();from=toN(from);to=toN(to);
+  if(!from||!to)throw new Error('Type two WebthiaIDs like W1080 and W1079.');
+  if(from===to)throw new Error('Those are the same ID.');
+  if(canonWid(to)===from)throw new Error('W'+to+' already points at W'+from+'.');
+  try{
+   const[a,b]=await Promise.all([F().getDoc(ref('webthiaIds',String(from))),F().getDoc(ref('webthiaIds',String(canonWid(to))))]);
+   if(!a.exists())throw new Error('No map has the WebthiaID W'+from+'.');
+   if(!b.exists())throw new Error('No map has the WebthiaID W'+to+'.');
+   const target=canonWid(to);
+   await F().setDoc(ref('webthiaAlias',String(from)),{to:target,by:user.uid,date:F().serverTimestamp()});
+   AL.set(from,target);
+  }catch(e){throw wtErr(e)}
+  if(!muteRanks)fire('webthia-ranks');
  }
  async function meta(n){
   await whenFb();n=toN(n);if(!n)return null;
@@ -7180,10 +7380,88 @@ const WT=(()=>{
    await F().updateDoc(ref('webthiaIds',String(n)),{deleted:true});
   }catch(e){throw wtErr(e)}
  }
- return{MAXB,uid:()=>user?user.uid:null,resolve,byRhythia,byHash,registerRhythia,publish,list,meta,file,remove,mine,myPending,pendingMeta,pendingList,pendingFile,update,updateFile,dismissPending,approveUpdate,rejectUpdate,setRank};
+
+ /* ---- automatic duplicate-ID repair ----
+    When the same map was handed more than one WebthiaID, the IDs are folded into one: the ranked one wins, then the oldest.
+    The ranked team's accounts save the merge for everybody (webthiaAlias). On every other device the same winner is worked out the same way
+    and applied for the session, so players end up on one ID per map even before a team member has opened the site. */
+ async function reconcileIds(ids){
+  await whenFb();
+  for(let i=0;i<40&&!rkLoaded;i++)await sleep(250); // the winner depends on the ranked list
+  if(!rkLoaded)return null;
+  const seen=[];
+  for(const x of(Array.isArray(ids)?ids:[])){const n=canonWid(x);if(n&&!seen.includes(n))seen.push(n)}
+  if(seen.length<2)return seen.length?seen[0]:null;
+  const info=new Map();
+  await Promise.all(seen.map(async n=>{try{const d=await F().getDoc(ref('webthiaIds',String(n)));info.set(n,d.exists()?d.data():null)}catch{info.set(n,undefined)}}));
+  const live=seen.filter(n=>info.get(n)&&!info.get(n).deleted); // never settle on a removed map
+  if(!live.length)return null;
+  const rk=n=>RK.has('w'+n)?1:0,win=live.slice().sort((a,b)=>rk(b)-rk(a)||a-b)[0];
+  let changed=0;
+  for(const n of seen){
+   if(n===win||!info.get(n)||canonWid(n)!==n||canonWid(win)===n)continue;
+   if(isStaffNow()){
+    muteRanks=true;
+    try{await setAlias(n,win);changed++;continue}
+    catch(e){console.warn('[Webthia cloud] could not save the merge of W'+n+' into W'+win,e)}
+    finally{muteRanks=false}
+   }
+   AL.set(n,win);changed++; // this device only: the same rule gives every device the same answer
+  }
+  if(changed)fire('webthia-ranks');
+  return canonWid(win);
+ }
+ // Ranked team only: look through every WebthiaID once in a while and merge the ones that belong to the same map.
+ // Evidence that two IDs are one map: the same file hash, the same rhythia.com ID, or the same title + mapper + note count + length + difficulty.
+ let fixBusy=false;
+ async function autoFix(o){
+  o=o||{};
+  if(fixBusy)return null;
+  await whenFb();
+  if(!isStaffNow()||!rkLoaded)return null;
+  const KEY='webthiaIdAutoFix1';let last=0;try{last=Number(localStorage.getItem(KEY))||0}catch{}
+  if(!o.force&&Date.now()-last<12*36e5)return null;
+  fixBusy=true;
+  try{
+   const uf=new Map(),keyOwner=new Map();
+   const add=x=>{if(!uf.has(x))uf.set(x,x);return x};
+   const find=x=>{while(uf.get(x)!==x){uf.set(x,uf.get(uf.get(x)));x=uf.get(x)}return x};
+   const union=(a,b)=>{a=find(add(a));b=find(add(b));if(a!==b)uf.set(b,a)};
+   const link=(key,n)=>{n=canonWid(n);if(!n)return;add(n);const f=keyOwner.get(key);if(f==null)keyOwner.set(key,n);else union(f,n)};
+   const nz=x=>String(x??'').normalize('NFKC').trim().toLowerCase();
+   const all=async name=>{try{return(await F().getDocs(F().collection(fb.db,name))).docs}catch(e){console.warn('[Webthia cloud] could not read '+name,e);return[]}};
+   let seenAny=false;
+   for(const d of await all('webthiaIds')){const v=d.data(),n=toN(d.id);if(!n)continue;seenAny=true;add(canonWid(n));if(v.kind==='rhythia'&&toN(v.rhId))link('r'+toN(v.rhId),n)}
+   for(const d of await all('webthiaRh')){const n=toN(d.data().n);if(n){seenAny=true;link('r'+d.id,n)}}
+   for(const d of await all('webthiaHash')){const n=toN(d.data().n);if(n){seenAny=true;link('h'+d.id,n)}}
+   const maps=[];let after=null;
+   try{for(let i=0;i<80;i++){const r=await list({after,limit:50,by:'date',dir:'asc'});maps.push(...r.docs);after=r.cursor;if(r.done||!after)break}}
+   catch(e){console.warn('[Webthia cloud] could not read the workshop list',e)}
+   const groups=new Map();
+   for(const m of maps){
+    const n=toN(m.n);if(!n)continue;seenAny=true;
+    if(m.hash)link('h'+m.hash,n);
+    const t=nz(m.title),mp=nz(m.mapper),c=Number(m.count)||0,l=Number(m.len)||0;
+    if(t&&mp&&c>0&&l>0){const k=t+'|'+mp+'|'+c+'|'+nz(m.diff);(groups.get(k)||groups.set(k,[]).get(k)).push({n,l})}
+   }
+   for(const arr of groups.values()){arr.sort((a,b)=>a.l-b.l);for(let i=1;i<arr.length;i++)if(arr[i].l-arr[i-1].l<=1.5)union(arr[i-1].n,arr[i].n)}
+   const comps=new Map();
+   for(const n of uf.keys()){const r=find(n);(comps.get(r)||comps.set(r,[]).get(r)).push(n)}
+   const a0=AL.size;let found=0;
+   for(const members of comps.values()){
+    if(members.length<2)continue;
+    if(++found>100)break;
+    try{await reconcileIds(members)}catch(e){console.warn('[Webthia cloud] merge group',members,e)}
+   }
+   if(seenAny){try{localStorage.setItem(KEY,String(Date.now()))}catch{}}
+   return{groups:found,merged:Math.max(0,AL.size-a0)};
+  }finally{fixBusy=false}
+ }
+
+ return{MAXB,uid:()=>user?user.uid:null,setAlias,reconcileIds,autoFix,resolve,byRhythia,byHash,registerRhythia,publish,list,meta,file,remove,mine,myPending,pendingMeta,pendingList,pendingFile,update,updateFile,dismissPending,approveUpdate,rejectUpdate,setRank};
 })();
 window.webthiaCloud.wt=WT;
-Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>RK.has(k),isUnrankedKey:k=>RKOFF.has(k),ranksLoaded:()=>rkLoaded,setRank:WT.setRank});
+Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>RK.has(k),isUnrankedKey:k=>RKOFF.has(k),ranksLoaded:()=>rkLoaded,setRank:WT.setRank,canonWid,setAlias:WT.setAlias,reconcileIds:WT.reconcileIds,autoFix:WT.autoFix});
 boot();
 })();
 </script>
