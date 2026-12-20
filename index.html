@@ -4102,7 +4102,7 @@ function testMods(rec,go){
   '#tpm small{display:block;opacity:.7;margin:4px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
   '#tpm h4{margin:14px 0 8px;font-size:12px;letter-spacing:2px;opacity:.6;text-transform:uppercase}'+
   '#tpm .tpg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}'+
-  '#tpm #tpSp{flex-wrap:nowrap;gap:5px}#tpm #tpSp .tpb2{flex:1 1 0;min-width:0;width:auto;height:50px}#tpm #tpSp .tpb2 .lu{width:100%;max-width:28px;height:28px}'+
+  '#tpm #tpSp{flex-wrap:nowrap;gap:5px}#tpm #tpSp .tpb2{flex:1 1 0;min-width:0;width:auto;height:auto;aspect-ratio:1/1;align-self:flex-start}#tpm #tpSp .tpb2 .lu{width:60%;max-width:28px;height:auto;aspect-ratio:1/1}'+
   '#tpm .tpb2{width:54px;height:54px;padding:0;display:grid;place-items:center;font-size:19px;font-weight:900;color:var(--m);background:color-mix(in srgb,var(--m) 18%,#111);border:2px solid #0000;border-radius:8px;cursor:pointer}'+
   '#tpm .tpb2.on{border-color:var(--m)}#tpm .tpb2 .lu{width:28px;height:28px}'+
   '#tpm .tpcs{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;font-weight:800}#tpm .tpcs input{width:80px}'+
@@ -4151,7 +4151,7 @@ function testMods(rec,go){
  document.body.append(el);refresh();q('#tpGo').focus();
  diffInfo(rec).then(i=>{stars=i.stars;refresh()}).catch(()=>{});
 }
-window.__ssqe={parseMapBuf,importFiles,testPlay,lib:()=>library};
+window.__ssqe={parseMapBuf,importFiles,testPlay,lib:()=>library,stars:notes=>rateAsync(notes.map(n=>({t:n.t,x:n.x,y:n.y,...(n.d||n.dodge?{d:1}:{})})))};
 {let _st=0;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(render,140)}}
 let lastNoFail=false;
 $('play').onclick=()=>{lastNoFail=!!S.noFail;begin(lastNoFail)};
@@ -4592,6 +4592,7 @@ html.mcur #ed canvas.edNoCur,#ed canvas.edNoCur{cursor:none!important}
 
 /* project list */
 #edFilter{width:220px}
+#edStars{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:13px;color:#ffd34d;background:#ffffff10;border-radius:99px;padding:3px 10px;white-space:nowrap}#edStars svg{width:14px;height:14px}#edStars:empty{display:none}
 .edcards{flex:1;min-height:0;overflow:auto;--edg:clamp(14px,1.7vw,30px);padding:var(--edg) var(--edg) calc(var(--edg)*2);display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(180px,14.5vw,250px),1fr));row-gap:var(--edg);column-gap:var(--edg);align-content:start;align-items:start;justify-items:stretch;grid-auto-rows:max-content;background:repeating-linear-gradient(60deg,#ffffff06 0 1px,#0000 1px 90px),repeating-linear-gradient(-60deg,#ffffff06 0 1px,#0000 1px 90px),#151515}
 .edproj,.ednew{position:relative;width:100%;height:auto;margin:0;border:2px solid #292632;border-radius:17px;background:#08080b;overflow:hidden;box-shadow:0 0 0 1px #0004;transition:border-color .15s,transform .15s;padding:0!important;display:block;text-align:left;min-width:0}
 /* explicit square: the box is exactly as tall as it is wide, so the row track (and its gap) always matches the card */
@@ -4610,6 +4611,10 @@ html.mcur #ed canvas.edNoCur,#ed canvas.edNoCur{cursor:none!important}
 .edproj .edopen{position:absolute;inset:0;background:none;border:0;border-radius:0;z-index:0}
 .edproj .edopen:hover:not(:disabled){background:none}
 .edproj .edacts{z-index:2}
+/* '#ed button' (specificity 1,0,1) was beating these, so the tile lost its rounding and the card buttons kept their full padding and ran off the card */
+#ed button.ednew{border-radius:17px}
+#ed .edproj .edacts{left:8px;right:8px;top:8px;justify-content:flex-end;flex-wrap:wrap;gap:4px}
+#ed .edproj .edacts button{flex:0 0 auto;padding:4px 8px;font-size:12px;line-height:1.2}
 .ednew{display:grid!important;place-items:center;border-style:dashed;border-color:#ffffff33;background:#ffffff08;color:#fff;font-size:15px;text-align:center;box-shadow:none}
 .ednew:hover:not(:disabled){border-color:#b45cff;background:#b45cff1a}
 .ednew i{display:block;font-style:normal;font-size:46px;line-height:1;color:#b45cff;margin-bottom:6px}
@@ -4783,6 +4788,7 @@ document.body.insertAdjacentHTML('beforeend',`
    <button class="edic" id="edClose" title="Back to projects" aria-label="Back to projects"><svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
    <input id="edName" class="edname" aria-label="Map title" maxlength="80" autocomplete="off">
    <small id="edStatus">Saved</small>
+   <span id="edStars" title="Estimated star rating at 1x, from note rate and cursor travel (the same calculation the game uses). Updates as you edit."></span>
    <span class="edgrow"></span>
    <button id="edUndo" title="Undo (Ctrl+Z)">Undo</button>
    <button id="edRedo" title="Redo (Ctrl+Y)">Redo</button>
@@ -5389,7 +5395,22 @@ function syncCtl(){
  $('edHs').onclick=()=>{P.prefs.hs=!P.prefs.hs;$('edHs').classList.toggle('on',P.prefs.hs);changed()};
  $('edMet').onclick=()=>{P.prefs.metro=!P.prefs.metro;$('edMet').classList.toggle('on',P.prefs.metro);changed()};
  $('edPlay').onclick=()=>playing?pause():play();
- $('edToStart').onclick=()=>seek(0);$('edZoomOut').onclick=()=>zoom(1/1.25);$('edZoomIn').onclick=()=>zoom(1.25);
+ /* ---------- star estimate (same calculation as the game; recomputed a moment after the notes change) ---------- */
+{
+ const el=$('edStars'),STAR='<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+ let lastSig='',job=0;
+ const sig=()=>{let h=P.notes.length;for(const n of P.notes)h=(h*31+n.t*7+Math.round(n.x*1000)*13+Math.round(n.y*1000)*17+(n.d?1:0))|0;return P.id+':'+h};
+ const show=t=>{el.innerHTML=STAR+t};
+ const run=async()=>{
+  const g=window.__ssqe;if(!g?.stars)return;
+  const sg=sig();if(sg===lastSig)return;lastSig=sg;const my=++job;
+  if(!P.notes.length){show('–');return}
+  show('…');
+  try{const v=await g.stars(P.notes);if(my===job)show(v.toFixed(2))}catch{if(my===job)show('?')}
+ };
+ setInterval(()=>{if(isOpen&&P&&!$('edWork').hidden&&!document.hidden)run()},700);
+}
+$('edToStart').onclick=()=>seek(0);$('edZoomOut').onclick=()=>zoom(1/1.25);$('edZoomIn').onclick=()=>zoom(1.25);
  $('edUndo').onclick=undo;$('edRedo').onclick=redo;
  $('edExport').onclick=async()=>{if(!P.notes.length)return toast('Add some notes first.');await saveNow();exportRec(toRecord())};
  $('edAdd').onclick=()=>addToGame(false);$('edTest').onclick=()=>addToGame(true);
