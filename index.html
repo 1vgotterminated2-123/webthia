@@ -3177,7 +3177,9 @@ const lockMouse=()=>{
  if(!((S.lock||S.spin)&&!G?.replay)||ptrType!=='mouse')return; // pointer lock only makes sense for a mouse
  const plain=()=>{try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}};
  // unadjustedMovement asks the browser for raw device deltas (no OS pointer acceleration); browsers that can't give them reject, so fall back to a normal lock
- if(S.rawInput)try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r?.catch)r.catch(()=>{if(!document.pointerLockElement)plain()});return}catch{}
+ // browsers that can't give raw deltas (Firefox, Safari) apply the OS pointer acceleration, which feels like the cursor speeding up: say so once
+ const warnRaw=()=>{if(warnRaw.done)return;warnRaw.done=true;console.warn('[cursor] raw mouse input unavailable: OS pointer acceleration applies');try{say('Raw mouse input isn’t available in this browser, so your OS pointer acceleration applies. Use Chrome or Edge and turn off “Enhance pointer precision”.')}catch{}};
+ if(S.rawInput)try{const r=canvas.requestPointerLock({unadjustedMovement:true});if(r?.catch)r.catch(e=>{if(!document.pointerLockElement)plain();if(e&&e.name==='NotSupportedError')warnRaw()});else warnRaw();return}catch{}
  plain();
 };
 async function begin(noFail,quick=false){
