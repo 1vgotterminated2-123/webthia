@@ -3587,6 +3587,7 @@ async function showSavedPlay(p,loud,imported=false){
  $('again').disabled=!([...DEMOS,...library].some(x=>x.id===p.mapId));document.exitPointerLock?.();$('vbar').hidden=true;$('menu').style.display=$('pause').style.display='none';canvas.style.display='none';$('results').style.display='grid';
 }
 
+window.webthiaViewPlay=p=>showSavedPlay(p,true,true); // view-only: used for other players' replays from the leaderboard
 
 function allSavedScores(){
  const h=savedPlays(),out=[];
@@ -5718,7 +5719,58 @@ async function ensureName(s){ // after a sync: make sure the account owns the us
  if(!r.ok){toast('“'+cand+'”: '+r.msg+' Change it in your profile.');return}
  if(cand!==raw){p.name=cand;const v=JSON.stringify(p);ls.set(PK,v);const n=await pushKey(PK,v,(s.kv[PK]&&s.kv[PK].n)||0);s.kv[PK]={h:h53(v),n};needReload=true}
 }
-let lastPub='',lastPubPlays=-1;
+let lastPub='',lastPubPlays=-1,lastPubAv='';
+/* ---- public profile: small avatar + top plays (summaries) + their replays. Replays are only downloaded by whoever clicks Watch. ---- */
+let pubAv={src:'',out:{d:'',h:''}},pubBusy=false,pubDenied=false;const PUB_N=20;
+async function pubAvatar(){ // 96px copy of the profile picture for the leaderboard (a few KB, so listing 100 players stays light)
+ try{
+  let p={};try{p=JSON.parse(ls.get(PK)||'{}')||{}}catch{}
+  const src=typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:'';
+  if(!src)return{d:'',h:''};
+  if(pubAv.src===src)return pubAv.out;
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+  const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
+  const k=Math.max(96/im.width,96/im.height),w=im.width*k,h=im.height*k;x.drawImage(im,(96-w)/2,(96-h)/2,w,h);
+  let d=c.toDataURL('image/webp',.8);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/png');
+  if(d.length>60000)d=c.toDataURL('image/jpeg',.7);
+  const out={d,h:String(h53(d))};pubAv={src,out};return out;
+ }catch{return{d:'',h:''}}
+}
+const pubDoc=(...p)=>F().doc(fb.db,'leaderboard',user.uid,...p);
+const pubKey=()=>'webthiaPub:'+user.uid;
+async function publishPlays(){
+ if(pubBusy||pubDenied||!user||!fb)return;pubBusy=true;
+ try{
+  const d=await idb(),all=await rq(d.transaction('plays').objectStore('plays').getAll()),best=new Map();
+  for(const p of all){if(!p||p.failed||Number(p.from)>0||p.diffMode==='custom'||!(Number(p.rp)>0)||!p.uid)continue;const o=best.get(p.mapId);if(!o||p.rp>o.rp)best.set(p.mapId,p)}
+  const top=[...best.values()].sort((a,b)=>b.rp-a.rp).slice(0,PUB_N);
+  let st={};try{st=JSON.parse(ls.get(pubKey())||'{}')||{}}catch{}
+  const want=new Set(top.map(p=>p.uid)),save=()=>ls.set(pubKey(),JSON.stringify(st));
+  for(const u of Object.keys(st)){if(want.has(u))continue;const{id,rn}=st[u];for(let i=0;i<rn;i++)await F().deleteDoc(pubDoc('replays',id+'_'+i));await F().deleteDoc(pubDoc('plays',id));delete st[u];save()}
+  for(const p of top){
+   if(st[p.uid])continue;
+   const id=pid(p.uid);let rn=0,z=1;
+   if(p.hasReplay){
+    const r=await rq(d.transaction('replays').objectStore('replays').get(p.uid));
+    if(r&&r.notes&&r.rec){const g=await gz(JSON.stringify({notes:r.notes,rec:r.rec})),n=Math.ceil(g.b.length/RCH);z=g.z;
+     if(n<=MAXR){for(let i=0;i<n;i++)await F().setDoc(pubDoc('replays',id+'_'+i),{i,n,z,d:g.b.slice(i*RCH,(i+1)*RCH)});rn=n}}
+   }
+   const{playerAvatar,notes,rec,...meta}=p;let m=JSON.stringify(meta);if(m.length>300000){delete meta.hlog;m=JSON.stringify(meta)}
+   await F().setDoc(pubDoc('plays',id),{u:p.uid,m,rn,z,rp:Math.round(p.rp),t:F().serverTimestamp()});
+   st[p.uid]={id,rn};save();
+  }
+ }catch(e){
+  if(e&&e.code==='permission-denied'){pubDenied=true;console.warn('[Webthia cloud] public profile blocked: add the leaderboard/{uid}/plays and /replays rules (see setup notes).',e)}
+  else console.warn('[Webthia cloud] public profile',e);
+ }finally{pubBusy=false}
+}
+async function unpublishAll(){ // account deletion: remove the public copies too
+ try{
+  const ps=await F().getDocs(F().collection(fb.db,'leaderboard',user.uid,'plays'));
+  for(const x of ps.docs){const rn=Number(x.data().rn)||0;for(let i=0;i<rn;i++)await F().deleteDoc(pubDoc('replays',x.id+'_'+i));await F().deleteDoc(x.ref)}
+  ls.set(pubKey(),'{}');
+ }catch(e){console.warn(e)}
+}
 async function refreshBoard(){ // publish this player's RP, then work out their global place
  if(!user||!fb)return;
  const say=(m,c)=>{const cur=E.msg.textContent||'';if(m||/^(Global|Leaderboard)/.test(cur))msg(m,c||'')};
@@ -5729,8 +5781,14 @@ async function refreshBoard(){ // publish this player's RP, then work out their 
   let note='';
   if(rp>0&&goodName){
    const sig=user.uid+'|'+name+'|'+rp;
-   const plays=(()=>{try{return allSavedScores().length}catch{return 0}})();
-   if(sig!==lastPub||plays!==lastPubPlays){const ref=F().doc(fb.db,'leaderboard',user.uid);try{await F().setDoc(ref,{name,rp,plays,t:Date.now()})}catch(e){await F().setDoc(ref,{name,rp,t:Date.now()})}lastPub=sig;lastPubPlays=plays}
+   const plays=(()=>{try{return allSavedScores().length}catch{return 0}})(),av=await pubAvatar();
+   if(sig!==lastPub||plays!==lastPubPlays||av.h!==lastPubAv){
+    const ref=F().doc(fb.db,'leaderboard',user.uid),base={name,rp,t:Date.now()};
+    const tries=[{...base,plays,...(av.d?{avatar:av.d}:{})},{...base,plays},base];let ok=false,err=null;
+    for(const x of tries){try{await F().setDoc(ref,x);ok=true;break}catch(e){err=e}}
+    if(!ok)throw err;
+    lastPub=sig;lastPubPlays=plays;lastPubAv=av.h;
+   }
   }else note=!goodName?'Global: pick a username (Change profile) to appear on the leaderboard.':'Global: earn some RP to appear on the leaderboard.';
   let pos=0;const lb=F().collection(fb.db,'leaderboard');
   if(!note&&lastPub.startsWith(user.uid+'|')){ // place = number of players with more RP, plus one
@@ -5739,6 +5797,7 @@ async function refreshBoard(){ // publish this player's RP, then work out their 
    catch{const snap=await F().getDocs(F().query(lb,F().where('rp','>',mine),F().limit(5000)));pos=snap.size+1}
   }
   window.webthiaTop10={top:pos>0&&pos<=10,pos};
+  if(!note)publishPlays(); // runs in the background
   say(note);
   try{if(typeof renderProfile==='function')renderProfile()}catch{}
  }catch(e){console.warn('[Webthia cloud] leaderboard',e);say('Leaderboard error: '+errText(e),'err')}
@@ -6002,6 +6061,7 @@ q('aDelete').onclick=async()=>{
  try{
   try{const m=await F().getDoc(dref('meta','username'));if(m.exists()){const r=F().doc(fb.db,'usernames',m.data().name);const d=await F().getDoc(r);if(d.exists()&&d.data().uid===user.uid)await F().deleteDoc(r)}}catch(e){console.warn(e)}
   for(const c of ['kv','plays','replays','meta'])for(const d of (await F().getDocs(col(c))).docs)await F().deleteDoc(d.ref);
+  await unpublishAll();
   try{await F().deleteDoc(F().doc(fb.db,'leaderboard',user.uid))}catch(e){console.warn(e)}
   const uid=user.uid;await A().deleteUser(user);ls.del('webthiaCloud:'+uid);
   resetAcctUI();toast('Account deleted. Your data stays on this device.');
@@ -6029,7 +6089,29 @@ async function boot(){
 }
 {const sanitize=el=>el.addEventListener('input',()=>{const v=el.value.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==el.value)el.value=v});
  sanitize(q('profileNameInput'));sanitize(q('aName'))}
-window.webthiaCloud={ready:()=>!!fb,async top(n){if(!fb)throw new Error('The online service is still loading. Try again in a moment.');const lb=F().collection(fb.db,'leaderboard');const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100)));return snap.docs.map(d=>{const v=d.data();return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null}})}};
+window.webthiaCloud={ready:()=>!!fb,
+ async top(n){
+  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
+  const lb=F().collection(fb.db,'leaderboard');
+  const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100)));
+  return snap.docs.map(d=>{const v=d.data();return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null,avatar:typeof v.avatar==='string'&&v.avatar.startsWith('data:image/')?v.avatar:''}});
+ },
+ // a player's public profile: summaries only. Replay data is never read here.
+ async profile(uid){
+  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
+  const [info,ps]=await Promise.all([F().getDoc(F().doc(fb.db,'leaderboard',uid)),F().getDocs(F().collection(fb.db,'leaderboard',uid,'plays'))]);
+  const plays=[];ps.forEach(x=>{const v=x.data();try{const meta=JSON.parse(v.m);if(meta&&typeof meta==='object')plays.push({id:x.id,rn:Number(v.rn)||0,z:v.z,meta})}catch{}});
+  return{info:info.exists()?info.data():null,plays};
+ },
+ // one replay, fetched only when somebody presses Watch
+ async replay(uid,id,rn,z){
+  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
+  const docs=await Promise.all(Array.from({length:rn},(_,i)=>F().getDoc(F().doc(fb.db,'leaderboard',uid,'replays',id+'_'+i))));
+  const parts=[];for(let i=0;i<rn;i++){if(!docs[i].exists())throw new Error('This replay is still uploading. Try again soon.');const v=docs[i].data();parts[i]=v.d;z=v.z}
+  const r=JSON.parse(await gunz(parts.join(''),z));
+  if(!r||!Array.isArray(r.notes)||!Array.isArray(r.rec))throw new Error('This replay could not be read.');
+  return r;
+ }};
 boot();
 })();
 </script>
@@ -6137,88 +6219,198 @@ html body #menu header #profileBtn,html body header #profileBtn{
 </style>
 
 <script>
-/* Global leaderboard panel. Reads the same cloud leaderboard that provides your global rank. */
+/* Global leaderboard + player profiles. The list and each profile load on demand; a replay is only downloaded when Watch is pressed. */
 (function(){
  const $=id=>document.getElementById(id);
- let modal,list,tabs,loading=0,lastFocus=null;
+ let modal,list,tabs,head,backBtn,prof,loading=0,lastFocus=null,view='list',tab='players';
+ const listCache={t:0,rows:null},profCache=new Map(),TTL_LIST=30000,TTL_PROF=300000;
  const TIERS=[{n:'Novice',min:0,f:'novice'},{n:'Expert',min:500,f:'expert'},{n:'Candidate Master',min:1000,f:'candidate_master'},{n:'Master',min:2000,f:'master'},{n:'Candidate Grandmaster',min:3500,f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,f:'grandmaster',gm:true}];
  const GM_SVG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
  const IMG_BASE='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/';
+ const GCOL={SS:'#9a55dd',S:'#9a8cff',A:'#91ff92',B:'#e2ffa8',C:'#fff3a6',D:'#ffc58f',F:'#ff4d4d'};
+ const gradeOf=a=>a>=100?'SS':a>=98?'S':a>=95?'A':a>=90?'B':a>=85?'C':'D';
  const tierFor=(rp,pos)=>{let i=0;for(let k=0;k<TIERS.length;k++){const r=TIERS[k];if(rp>=r.min&&(!r.gm||(pos>0&&pos<=10)))i=k}return TIERS[i]};
+ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  function build(){
-  modal=document.createElement('div');modal.id='lbModal';modal.setAttribute('aria-hidden','true');
+  modal=el('div');modal.id='lbModal';modal.setAttribute('aria-hidden','true');
   modal.innerHTML='<div class="lbwrap" role="dialog" aria-modal="true" aria-label="Leaderboard">'
-   +'<div class="lbhead"><div><h2>Leaderboard</h2><small>Global player rankings</small></div><button class="lbx" type="button" aria-label="Close leaderboard">\u00d7</button></div>'
+   +'<div class="lbhead"><button class="lbback" type="button" aria-label="Back to leaderboard" hidden>\u2039</button><div><h2>Leaderboard</h2><small>Global player rankings</small></div><button class="lbx" type="button" aria-label="Close leaderboard">\u00d7</button></div>'
    +'<div class="lbbody"><div class="lbtabs" role="tablist"><button class="lbtab on" type="button" role="tab" data-t="players" aria-selected="true">Players</button><button class="lbtab" type="button" role="tab" data-t="clans" aria-selected="false">Clans</button></div>'
-   +'<div class="lbscope">All players worldwide</div><div class="lblist" aria-live="polite"></div></div></div>';
+   +'<div class="lbscope">All players worldwide</div><div class="lblist" aria-live="polite"></div><div class="lbprof" hidden></div></div></div>';
   document.body.append(modal);
-  list=modal.querySelector('.lblist');tabs=[...modal.querySelectorAll('.lbtab')];
+  list=modal.querySelector('.lblist');prof=modal.querySelector('.lbprof');head=modal.querySelector('.lbhead');backBtn=modal.querySelector('.lbback');
+  tabs=[...modal.querySelectorAll('.lbtab')];
   modal.addEventListener('mousedown',e=>{if(e.target===modal)close()});
-  modal.querySelector('.lbx').onclick=close;
+  modal.querySelector('.lbx').onclick=close;backBtn.onclick=back;
   tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));
-  modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}},true);
+  modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();view==='profile'?back():close()}},true);
  }
- function msg(text,sub,retry){
-  list.replaceChildren();const m=document.createElement('div');m.className='lbmsg';m.textContent=text;
-  if(sub){const s=document.createElement('small');s.textContent=sub;m.append(s)}
-  if(retry){const b=document.createElement('button');b.type='button';b.textContent='Try again';b.onclick=load;m.append(b)}
-  list.append(m);
+ function setTitle(h,sub){head.querySelector('h2').textContent=h;head.querySelector('small').textContent=sub}
+ function msg(root,text,sub,retry){
+  root.replaceChildren();const m=el('div','lbmsg',text);
+  if(sub)m.append(el('small',null,sub));
+  if(retry){const b=el('button',null,'Try again');b.type='button';b.onclick=retry;m.append(b)}
+  root.append(m);
  }
- function avatar(name){
-  const a=document.createElement('div');a.className='lbav';
-  const src=typeof pfpOf==='function'?pfpOf(''):'';
-  if(src){const im=document.createElement('img');im.alt='';im.src=src;im.onerror=()=>{a.replaceChildren();a.textContent=(Array.from(name)[0]||'?').toUpperCase()};a.append(im)}
-  else a.textContent=(Array.from(name)[0]||'?').toUpperCase();
+ function avatar(name,src,size){
+  const a=el('div','lbav'+(size?' '+size:''));const initial=(Array.from(name)[0]||'?').toUpperCase();
+  const fallback=typeof pfpOf==='function'?pfpOf(''):'';
+  const put=u=>{const im=el('img');im.alt='';im.decoding='async';im.src=u;im.onerror=()=>{if(u!==fallback&&fallback){a.replaceChildren();put(fallback)}else{a.replaceChildren();a.textContent=initial}};a.append(im)};
+  if(src)put(src);else if(fallback)put(fallback);else a.textContent=initial;
   return a;
  }
+ function rankIcon(tier){
+  const ic=el('img');ic.alt=tier.n;ic.title=tier.n;
+  ic.onerror=()=>{if(tier.gm&&!ic.dataset.fb){ic.dataset.fb='1';ic.src=GM_SVG}else ic.remove()};
+  ic.src=IMG_BASE+tier.f+'.png';return ic;
+ }
  function row(p,i){
-  const pos=i+1,r=document.createElement('div');r.className='lbrow';
+  const pos=i+1,r=el('div','lbrow');r.tabIndex=0;r.setAttribute('role','button');r.setAttribute('aria-label','Open '+p.name+'\u2019s profile');
   const me=typeof PLAYER_PROFILE==='object'&&PLAYER_PROFILE&&PLAYER_PROFILE.name&&PLAYER_PROFILE.name!=='Player'&&PLAYER_PROFILE.name.toLowerCase()===p.name.toLowerCase();
   if(me)r.classList.add('me');
-  const n=document.createElement('div');n.className='lbpos';n.textContent='#'+pos;
-  const sep=document.createElement('div');sep.className='lbsep';
-  const info=document.createElement('div');info.className='lbinfo';
-  const nm=document.createElement('div');nm.className='lbname';
-  const t=document.createElement('span');t.textContent=p.name;nm.append(t);
-  const tier=tierFor(p.rp,pos),ic=document.createElement('img');ic.alt=tier.n;ic.title=tier.n;
-  ic.onerror=()=>{if(tier.gm&&!ic.dataset.fb){ic.dataset.fb='1';ic.src=GM_SVG}else ic.remove()};
-  ic.src=IMG_BASE+tier.f+'.png';nm.append(ic);
-  const meta=document.createElement('div');meta.className='lbmeta';
-  meta.textContent='RP: '+Math.round(p.rp)+(p.plays!=null?'  -  Plays: '+p.plays:'');
-  info.append(nm,meta);r.append(n,sep,avatar(p.name),info);return r;
+  const info=el('div','lbinfo'),nm=el('div','lbname');nm.append(el('span',null,p.name),rankIcon(tierFor(p.rp,pos)));
+  info.append(nm,el('div','lbmeta','RP: '+Math.round(p.rp)+(p.plays!=null?'  -  Plays: '+p.plays:'')));
+  r.append(el('div','lbpos','#'+pos),el('div','lbsep'),avatar(p.name,p.avatar),info);
+  const go=()=>openProfile(p,pos);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
+  return r;
  }
- async function load(){
-  const my=++loading;msg('Loading rankings\u2026');
+ async function load(force){
+  const my=++loading;
+  if(!force&&listCache.rows&&Date.now()-listCache.t<TTL_LIST){list.replaceChildren(...listCache.rows.map(row));return}
+  msg(list,'Loading rankings\u2026');
   try{
    if(!window.webthiaCloud)throw new Error('Online rankings are not available in this build.');
    const rows=await window.webthiaCloud.top(100);
    if(my!==loading)return;
-   if(!rows.length)return msg('No ranked players yet','Earn some RP and pick a username to appear here.');
+   listCache.rows=rows;listCache.t=Date.now();
+   if(!rows.length)return msg(list,'No ranked players yet','Earn some RP and pick a username to appear here.');
    list.replaceChildren(...rows.map(row));
   }catch(e){
    if(my!==loading)return;
    console.warn('[Webthia] leaderboard',e);
-   msg('Couldn\u2019t load the leaderboard',String(e&&e.message||e).slice(0,160),true);
+   msg(list,'Couldn\u2019t load the leaderboard',String(e&&e.message||e).slice(0,160),()=>load(true));
   }
  }
+ /* ---- profile view ---- */
+ async function openProfile(p,pos){
+  view='profile';const my=++loading;
+  modal.querySelector('.lbtabs').hidden=true;modal.querySelector('.lbscope').hidden=true;list.hidden=true;prof.hidden=false;backBtn.hidden=false;
+  setTitle(p.name,'Player profile');
+  const tier=tierFor(p.rp,pos);
+  prof.replaceChildren();
+  const card=el('div','pcard'),who=el('div','pwho'),nm=el('div','lbname pname');nm.append(el('span',null,p.name),rankIcon(tier));
+  who.append(nm,el('div','psub',tier.n));
+  card.append(avatar(p.name,p.avatar,'big'),who);
+  const stats=el('div','pstats2');
+  for(const[l,v]of[['Global rank','#'+pos],['RP',String(Math.round(p.rp))],['Plays',p.plays!=null?String(p.plays):'\u2014']]){const c=el('div','pst');c.append(el('b',null,v),el('small',null,l));stats.append(c)}
+  const plays=el('div','pplays');
+  prof.append(card,stats,el('h3',null,'Top plays'),plays);
+  const cached=profCache.get(p.uid);
+  if(cached&&Date.now()-cached.t<TTL_PROF)return renderPlays(plays,p,cached.data);
+  msg(plays,'Loading plays\u2026');
+  try{
+   const data=await window.webthiaCloud.profile(p.uid);
+   if(my!==loading||view!=='profile')return;
+   profCache.set(p.uid,{t:Date.now(),data});
+   renderPlays(plays,p,data);
+  }catch(e){
+   if(my!==loading)return;
+   console.warn('[Webthia] profile',e);
+   msg(plays,'Couldn\u2019t load this profile',e&&e.code==='permission-denied'?'The online rules don\u2019t allow public profiles yet.':String(e&&e.message||e).slice(0,160),()=>openProfile(p,pos));
+  }
+ }
+ function renderPlays(root,player,data){
+  const items=data.plays.slice().sort((a,b)=>(Number(b.meta.rp)||0)-(Number(a.meta.rp)||0));
+  if(!items.length)return msg(root,'No public plays yet','Plays show up here after this player syncs ranked scores.');
+  root.replaceChildren(...items.map(it=>playRow(it,player)));
+ }
+ function playRow(it,player){
+  const m=it.meta,acc=Number(m.acc)||0,grade=m.grade||gradeOf(acc),canWatch=it.rn>0;
+  const b=el('button','pplay2');b.type='button';b.style.setProperty('--g',GCOL[grade]||'#777');
+  const g=el('span','pg2',grade);g.style.color=GCOL[grade]||'#fff';
+  const d=el('span','pd2'),title=el('b',null,String(m.mapName||'Unknown map'));
+  const bits=[acc.toFixed(2)+'%'];if(m.diff&&m.diff!=='N/A')bits.push(String(m.diff));if(m.speed&&m.speed!==1)bits.push(m.speed+'x');if(m.diffMode==='casual'||m.diffMode==='competitive')bits.push(m.diffMode[0].toUpperCase()+m.diffMode.slice(1));
+  const sub=el('small',null,bits.join(' \u2022 '));d.append(title,sub);
+  const rp=el('span','prp2'),n=el('b',null,String(Math.round(Number(m.rp)||0)));rp.append(el('i',null,'RP'),n);
+  const act=el('span','pact',canWatch?'Watch':'No replay');
+  b.append(g,d,rp,act);
+  if(!canWatch){b.disabled=true;b.title='This play has no replay saved'}
+  else b.onclick=async()=>{
+   if(b.dataset.busy)return;b.dataset.busy='1';act.textContent='Loading\u2026';
+   try{
+    const r=await window.webthiaCloud.replay(player.uid,it.id,it.rn,it.z);
+    if(typeof window.webthiaViewPlay!=='function')throw new Error('The replay viewer is not available.');
+    const play={...m,notes:r.notes,rec:r.rec,hasReplay:true,importedReplay:true,playerName:player.name,playerAvatar:player.avatar||''};
+    close(true);window.webthiaViewPlay(play);
+   }catch(e){
+    console.warn('[Webthia] replay',e);act.textContent='Retry';sub.textContent=String(e&&e.message||e).slice(0,120);
+   }finally{delete b.dataset.busy}
+  };
+  return b;
+ }
+ function back(){
+  view='list';loading++;
+  prof.hidden=true;list.hidden=false;backBtn.hidden=true;
+  modal.querySelector('.lbtabs').hidden=false;modal.querySelector('.lbscope').hidden=false;
+  setTitle('Leaderboard','Global player rankings');
+  show('players');
+ }
  function show(which){
+  tab=which;
   tabs.forEach(b=>{const on=b.dataset.t===which;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   modal.querySelector('.lbscope').hidden=which==='clans';
-  if(which==='clans'){loading++;msg('Coming Soon')}else load();
+  if(which==='clans'){loading++;msg(list,'Coming Soon')}else load();
  }
  function open(){
   if(!modal)build();
   lastFocus=document.activeElement;
+  view='list';prof.hidden=true;list.hidden=false;backBtn.hidden=true;modal.querySelector('.lbtabs').hidden=false;setTitle('Leaderboard','Global player rankings');
   modal.classList.add('open');modal.setAttribute('aria-hidden','false');
   show('players');modal.querySelector('.lbx').focus();
  }
- function close(){
+ function close(noFocus){
   if(!modal)return;loading++;
   modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
-  if(lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
+  if(!noFocus&&lastFocus&&lastFocus.focus)try{lastFocus.focus()}catch(e){}
  }
  window.openLeaderboard=open;window.closeLeaderboard=close;
 })();
 </script>
+
+<style>
+/* Leaderboard rows are clickable; profile view */
+#lbModal .lbrow{cursor:pointer;transition:background .12s}
+#lbModal .lbrow:hover{background:#1d1d21}
+#lbModal .lbrow:focus-visible,#lbModal .pplay2:focus-visible,#lbModal .lbback:focus-visible{outline:2px solid #ffffffaa;outline-offset:2px}
+#lbModal .lbback{width:42px;height:42px;border:0;border-radius:8px;background:#1a1a1d;color:#fff;font-size:30px;line-height:1;cursor:pointer;flex:none}
+#lbModal .lbback:hover{background:#2a2a2e}
+#lbModal .lbback[hidden],#lbModal .lbprof[hidden],#lbModal .lblist[hidden],#lbModal .lbtabs[hidden],#lbModal .lbscope[hidden]{display:none}
+#lbModal .lbprof{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+#lbModal .lbprof::-webkit-scrollbar{display:none}
+#lbModal .lbprof h3{margin:6px 0 0;font-size:18px;padding-bottom:6px;border-bottom:2px solid #ffffff22}
+#lbModal .pcard{flex:none;display:flex;align-items:center;gap:16px;padding:14px;border-radius:10px;background:#151517}
+#lbModal .lbav.big{width:84px;height:84px;font-size:34px}
+#lbModal .pwho{min-width:0}
+#lbModal .pname{font-size:26px}
+#lbModal .psub{color:#b9b9c0;font-weight:700;font-size:16px;margin-top:2px}
+#lbModal .pstats2{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#lbModal .pst{background:#151517;border-radius:8px;padding:10px 8px;text-align:center}
+#lbModal .pst b{display:block;font-size:22px}
+#lbModal .pst small{color:#a9a9b0;font-weight:700;font-size:13px}
+#lbModal .pplays{display:flex;flex-direction:column;gap:8px;min-height:60px}
+#lbModal .pplay2{flex:none;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-left:4px solid var(--g,#777);border-radius:8px;background:#151517;color:#f2f2f4;font-family:inherit;text-align:left;cursor:pointer}
+#lbModal .pplay2:hover:not(:disabled){background:#1d1d21}
+#lbModal .pplay2:disabled{cursor:default;opacity:.75}
+#lbModal .pg2{width:42px;flex:none;text-align:center;font-weight:900;font-size:26px}
+#lbModal .pd2{flex:1;min-width:0}
+#lbModal .pd2 b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lbModal .pd2 small{display:block;color:#b9b9c0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lbModal .prp2{display:flex;align-items:center;gap:0;flex:none;border-radius:6px;overflow:hidden;font-weight:900;font-size:15px}
+#lbModal .prp2 i{font-style:normal;background:#26233f;color:#bcb4ef;padding:4px 6px}
+#lbModal .prp2 b{background:#2f3f9b;padding:4px 8px}
+#lbModal .pact{flex:none;min-width:64px;text-align:right;color:#9a8cff;font-weight:800;font-size:14px}
+#lbModal .pplay2:disabled .pact{color:#7b7b83}
+@media(max-width:900px){#lbModal .pcard{gap:12px}#lbModal .lbav.big{width:64px;height:64px;font-size:26px}#lbModal .pname{font-size:21px}#lbModal .pact{min-width:0}}
+</style>
 </body>
 </html>
