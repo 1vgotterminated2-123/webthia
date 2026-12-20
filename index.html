@@ -1895,8 +1895,9 @@ const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
 const RP_STRICT=0.55;
 // Setting "RP calculation": 'web' = the tuned curve above (Webthia, default); 'rhythia' = the unmodified server curve e = max(5, 100 - 12*S), which is far harsher on missed accuracy.
 // Each play is scored with the calculator of the difficulty it was played on (Casual = Webthia curve, Competitive = Rhythia curve), so switching difficulty never changes saved RP.
-// Custom / untagged older plays fall back to the "RP calculation" setting.
-const calcOf=mode=>mode==='casual'?'web':mode==='competitive'?'rhythia':S.rpMode;
+// Plays saved before difficulty modes existed have no mode: they count as Competitive, so switching difficulty never moves their RP.
+// Only Custom plays follow the "RP calculation" setting.
+const calcOf=mode=>mode==='casual'?'web':mode==='custom'?S.rpMode:'rhythia';
 const rpE=(s,mode)=>calcOf(mode)==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
 // Difficulty mode a play was made on: Casual earns 0.75x RP (so Competitive is rewarded more); Custom plays never count toward top plays / total RP.
 const DIFF_MULT={casual:.75},DIFF_LABEL={casual:'Casual',competitive:'Competitive',custom:'Custom'};
@@ -1921,6 +1922,14 @@ function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.
 // Stored RP (per play, per-map best, legacy leaderboard) was computed with whichever formula was active, so switching mode rewrites it from the saved
 // stars / accuracy / speed. Maps whose stars can't be determined (map missing and no saved play with stars) keep their old value.
 let rpRecalcSeq=0;
+// Plays with no saved difficulty are Competitive. True when any of them still carries RP from a different calculation (older versions followed the RP setting).
+function untaggedStale(){
+ try{for(const arr of Object.values(savedPlays()))for(const p of (Array.isArray(arr)?arr:[])){
+  if(!p||p.diffMode||p.failed||!(Number(p.rp)>0)||!(Number(p.stars)>0)||p.acc==null)continue;
+  if(rpFor(Number(p.stars),+p.acc,p.speed||1,'')!==p.rp)return true;
+ }}catch{}
+ return false;
+}
 async function recalcRP(){
  const seq=++rpRecalcSeq,hist=savedPlays(),best=load('rhythiaRP4b'),legacy=load('rhythiaScores'),starsOf=new Map(),byMap=new Map();
  const changed=[];let moved=0;
@@ -4279,7 +4288,7 @@ function hasCustomSpeedRP(){
  return false;
 }
 loadRepoAssets();
-Promise.all([initDB(),initPlays()]).then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{if(hasCustomSpeedRP())await recalcRP()}catch{}}});
+Promise.all([initDB(),initPlays()]).then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{if(hasCustomSpeedRP()||untaggedStale()||!load('webthiaRpCompDefault1').v){await recalcRP();save('webthiaRpCompDefault1',{v:1})}}catch{}}});
 
 /* ---------- organised settings, Rhythia style ---------- */
 {const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
@@ -6317,23 +6326,26 @@ async function boot(){
 }
 {const sanitize=el=>el.addEventListener('input',()=>{const v=el.value.toLowerCase().replace(/[^a-z0-9_]/g,'');if(v!==el.value)el.value=v});
  sanitize(q('profileNameInput'));sanitize(q('aName'))}
+// Reading the leaderboard needs no account: wait for the online service to load instead of failing when it is opened right away.
+async function whenFb(){for(let i=0;i<50&&!fb;i++)await sleep(200);if(!fb)throw new Error('The online service is still loading. Try again in a moment.')}
+const readErr=e=>e&&e.code==='permission-denied'?new Error('The leaderboard is private. Allow public reads of leaderboard in your Firestore rules.'):e;
 window.webthiaCloud={ready:()=>!!fb,uid:()=>user?.uid||null,
  async top(n){
-  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
+  await whenFb();
   const lb=F().collection(fb.db,'leaderboard');
-  const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100)));
+  const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(n||100))).catch(e=>{throw readErr(e)});
   return snap.docs.map(d=>{const v=d.data(),pic=[v.avatar,v.pfp,v.photoURL,v.photoUrl,v.avatarUrl].find(x=>typeof x==='string'&&(x.startsWith('data:image/')||x.startsWith('https://')||x.startsWith('http://'))) || '';return{uid:d.id,name:String(v.name||'player'),rp:Number(v.rp)||0,plays:Number.isFinite(Number(v.plays))&&v.plays!=null?Number(v.plays):null,avatar:pic}});
  },
  // a player's public profile: summaries only. Replay data is never read here.
  async profile(uid){
-  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
-  const [info,ps]=await Promise.all([F().getDoc(F().doc(fb.db,'leaderboard',uid)),F().getDocs(F().collection(fb.db,'leaderboard',uid,'plays'))]);
+  await whenFb();
+  const [info,ps]=await Promise.all([F().getDoc(F().doc(fb.db,'leaderboard',uid)),F().getDocs(F().collection(fb.db,'leaderboard',uid,'plays'))]).catch(e=>{throw readErr(e)});
   const plays=[];ps.forEach(x=>{const v=x.data();try{const meta=JSON.parse(v.m);if(meta&&typeof meta==='object')plays.push({id:x.id,rn:Number(v.rn)||0,z:v.z,meta})}catch{}});
   return{info:info.exists()?info.data():null,plays};
  },
  // one replay, fetched only when somebody presses Watch
  async replay(uid,id,rn,z){
-  if(!fb)throw new Error('The online service is still loading. Try again in a moment.');
+  await whenFb();
   const docs=await Promise.all(Array.from({length:rn},(_,i)=>F().getDoc(F().doc(fb.db,'leaderboard',uid,'replays',id+'_'+i))));
   const parts=[];for(let i=0;i<rn;i++){if(!docs[i].exists())throw new Error('This replay is still uploading. Try again soon.');const v=docs[i].data();parts[i]=v.d;z=v.z}
   const r=JSON.parse(await gunz(parts.join(''),z));
