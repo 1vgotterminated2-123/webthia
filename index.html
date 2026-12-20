@@ -2542,6 +2542,7 @@ async function wsPreview(id,cv){
  if(!notes.length)throw new Error('this map has no notes');
  const stars=await rateAsync(notes).catch(()=>0),end=notes.at(-1).t+1000;
  const g=mkState({id:'ws:'+id,name:pm.name||''},notes,{stars,speed:S.speed,end,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:await botAsync(notes),perfect:true,label:pm.name||''});
+ g.noBoard=true;
  let abuf=null;try{if(pm.audio)abuf=await decodeBytes(await pm.audio.arrayBuffer())}catch{}
  const c={end,notes,pos:Math.max(0,notes[0].t-400),on:false,hasAudio:!!abuf,name:pm.name||'',mapper:pm.mapper||'',onUpdate:null,onState:null,
   fmt:ms=>mmss(Math.max(0,ms)/1000/S.speed)};
@@ -2918,7 +2919,7 @@ function overlays(t){
 }
 function endReplay(){stop();document.exitPointerLock?.();canvas.style.display='none';$('results').style.display='grid'}
 function withTarget(cv,w,h,g,fn){
- const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
+ const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'||cv.dataset.hq?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
 // Dodge maps: plan the whole cursor path at once (dynamic programming over a grid of positions and time steps) so the hand leaves for a safe spot
@@ -3337,7 +3338,7 @@ function hud(t){
  $('vWho').style.visibility=S.hideBoard?'hidden':'';
  if(pl)L.forEach((it,i)=>it.draw(lx,pl.tops[i],pl.s));
  if(pr)R.forEach((it,i)=>it.draw(rx,pr.tops[i],pr.s));
- if(!S.hideBoard)drawHudBoard(u,lx);
+ if(!S.hideBoard&&!G.noBoard)drawHudBoard(u,lx); // noBoard: embedded previews have no room for it (it would be pinned to a corner)
  // Song information and progress are sized against the centered game layout.
  if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
  if(G.hint)tx('←/→ seek 5s  ·  Space pause',center,H*.975,11*u,'#ffffff80','center',700);
@@ -6872,8 +6873,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #wsModal .wdcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 /* map preview viewer (sits under the map header) */
 #wsModal .wdprev{align-items:stretch}
-#wsModal .wdpvin{width:min(100%,880px);margin:0 auto;display:flex;flex-direction:column;gap:10px}
-#wsModal .wdpvbox{position:relative;aspect-ratio:16/9;max-height:62vh;margin:0 auto;width:100%;border-radius:12px;overflow:hidden;background:#050506;border:1px solid #ffffff1f}
+#wsModal .wdpvin{width:min(100%,880px,calc(62vh * 16 / 9));margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#wsModal .wdpvbox{position:relative;aspect-ratio:16/9;margin:0 auto;width:100%;border-radius:12px;overflow:hidden;background:#050506;border:1px solid #ffffff1f}
 #wsModal .wdpvbg{position:absolute;inset:-20px;background:center/cover #0b0812;filter:blur(16px) brightness(.4) saturate(1.2)}
 #wsModal .wdpvcv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;background:#050506}
 #wsModal .wdpvcv[hidden]{display:none}
@@ -7221,13 +7222,20 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  // ---- map preview viewer: lives under the map header; loads the map only when asked, then Auto-plays it ----
  let pvEl=null,pvCtl=null;
- function destroyPv(){if(pvEl)pvEl.dead=true;if(pvCtl){try{pvCtl.destroy()}catch{}pvCtl=null}pvEl=null}
+ function destroyPv(){if(pvEl){pvEl.dead=true;try{pvEl.ro&&pvEl.ro.disconnect()}catch{}}if(pvCtl){try{pvCtl.destroy()}catch{}pvCtl=null}pvEl=null}
  function pvPanel(m){
   const sec=el('section','wdpanel wdprev');sec.append(el('h4',null,'Map preview'));
   const inn=el('div','wdpvin'),box=el('div','wdpvbox'),bg=el('div','wdpvbg');
-  const cv=document.createElement('canvas');cv.width=640;cv.height=360;cv.className='wdpvcv';cv.hidden=true;cv.setAttribute('aria-label','Map preview');
+  const cv=document.createElement('canvas');cv.width=640;cv.height=360;cv.dataset.hq='1';cv.className='wdpvcv';cv.hidden=true;cv.setAttribute('aria-label','Map preview');
   const go=el('button','wdpvgo','\u25B6  Load preview');go.type='button';
   box.append(bg,cv,go);
+  // draw at the size it is shown (times the screen's pixel ratio), not at a fixed 640x360 that gets stretched
+  const fit=()=>{
+   const bw=box.clientWidth;if(!bw)return;
+   const w=Math.min(1600,Math.max(320,Math.round(bw*(window.devicePixelRatio||1)))),h=Math.round(w*9/16);
+   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;if(pvCtl&&!pvCtl.on)pvCtl.draw()}
+  };
+  if('ResizeObserver'in window){sec.ro=new ResizeObserver(fit);sec.ro.observe(box)}
   const bar=el('div','wdpvbar');bar.hidden=true;
   const pb=el('button','btn','\u25B6');pb.type='button';pb.setAttribute('aria-label','Play or pause preview');
   const t0=el('small',null,'00:00'),t1=el('small',null,'00:00'),sk=document.createElement('input');sk.type='range';sk.min='0';sk.max='1';sk.value='0';sk.step='1';sk.setAttribute('aria-label','Preview position');
@@ -7238,7 +7246,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   let starting=false,was=false;
   const toggle=()=>{if(!pvCtl)return;pvCtl.on?pvCtl.pause():pvCtl.play()};
   async function start(){
-   if(starting||pvCtl)return;starting=true;go.disabled=true;go.textContent='Loading map\u2026';note.className='wdpvnote';note.textContent='Downloading the map from rhythia.com\u2026';
+   if(starting||pvCtl)return;starting=true;fit();go.disabled=true;go.textContent='Loading map\u2026';note.className='wdpvnote';note.textContent='Downloading the map from rhythia.com\u2026';
    try{
     const c=await RH().preview(m.id,cv);
     if(sec.dead){c.destroy();return}
