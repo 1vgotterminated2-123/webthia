@@ -2142,6 +2142,7 @@ async function matchWorkshopIds(only){
      const idx=await workshopIndex(wt),t=nz(m.name),mp=nz(m.mapper||'');
      let hits=idx.filter(d=>d.hash&&d.hash===h).map(d=>d.n);
      if(!hits.length&&t&&m.count>0)hits=idx.filter(d=>nz(d.title)===t&&nz(d.mapper)===mp&&(Number(d.count)||0)===Number(m.count)&&Math.abs((Number(d.len)||0)-(Number(m.len)||0))<=1.5).map(d=>d.n);
+     if(!hits.length&&t&&mp){const loose=idx.filter(d=>nz(d.title)===t&&nz(d.mapper)===mp&&(!d.diff||!m.diff||nz(d.diff)===nz(m.diff))).map(d=>d.n);if(new Set(loose).size===1)hits=loose} // old downloads: the file may be an older chart, so a unique title + mapper match is enough
      if(hits.length){if(new Set(hits).size>1&&C&&C.reconcileIds){try{wid=await C.reconcileIds(hits)}catch{}}if(wid==null)wid=await live(pick(hits))}
     }
     if(wid!=null){m.wid=wid;if(rh!=null&&m.rhId==null)m.rhId=rh;await saveRec(m);delete chk[m.id];found++}
@@ -2157,6 +2158,23 @@ async function matchWorkshopIds(only){
   return found;
  }catch(e){console.warn('[Webthia] workshop ID match',e);return 0}
  finally{widBusy=false}
+}
+// Maps downloaded from rhythia.com while it still listed them as unranked keep that old status forever; ask rhythia.com again (once a day per map).
+const RH_RK_KEY='webthiaRhRkChk1';let rhRkBusy=false;
+async function refreshRhRanked(){
+ if(rhRkBusy)return;rhRkBusy=true;
+ try{
+  const chk=load(RH_RK_KEY)||{},now=Date.now(),DAY=864e5;let n=0,tried=0;
+  for(const m of library){
+   if(!m||isBuiltIn(m)||m.rhRanked!==false||tried>=25)continue;
+   const rh=rhythiaMapId(m);if(rh==null||chk[m.id]>now-DAY)continue;
+   chk[m.id]=now;tried++;
+   try{const b=await rhFindMap(rh);if(typeof b.ranked==='boolean'&&b.ranked!==m.rhRanked){m.rhRanked=b.ranked;await saveRec(m);n++}}catch{}
+  }
+  save(RH_RK_KEY,chk);
+  if(n){try{showRP();render()}catch{}}
+ }catch(e){console.warn('[Webthia] rhythia status refresh',e)}
+ finally{rhRkBusy=false}
 }
 // ---- one WebthiaID per map, for everybody ----
 // The same map can end up with several WebthiaIDs (two players, two devices, rhythia.com + the workshop). They are folded into one:
@@ -2215,7 +2233,7 @@ addEventListener('webthia-staff',()=>{runAutoFix()});
 addEventListener('webthia-ranks',async()=>{ // ranks load once you're signed in
  try{const C=window.webthiaCloud;let ch=0;if(C&&C.canonWid)for(const m of library){if(m&&m.wid!=null){const c=C.canonWid(m.wid);if(c&&c!==m.wid){m.wid=c;await saveRec(m);ch++}}} // a WebthiaID that was merged into another one
   if(ch)try{showRP();render()}catch{}}catch{}
- mergeDuplicateMaps();matchWorkshopIds();healLocalWids();runAutoFix();
+ mergeDuplicateMaps();matchWorkshopIds();healLocalWids();runAutoFix();try{refreshRhRanked()}catch{}
 });
 function showRP(){$('total').textContent=Math.round(rpBoard().reduce((t,e)=>t+e.weighted,0))+' RP'}
 // Stored RP (per play, per-map best, legacy leaderboard) was computed with whichever formula was active, so switching mode rewrites it from the saved
@@ -7064,6 +7082,8 @@ const AL=new Map(); // webthiaAlias/{duplicate} = {to}: two WebthiaIDs that were
 const canonWid=n=>{n=Number(n);if(!Number.isSafeInteger(n)||n<=0)return null;for(let i=0;i<8&&AL.has(n);i++)n=AL.get(n);return n};
 const RK=new Set(),RKOFF=new Set();let rkLoaded=false; // RK = ranked by the team; RKOFF = explicitly unranked by the team (overrides rhythia.com's ranked status)
 const fire=n=>{try{window.dispatchEvent(new Event(n))}catch{}};
+// a map downloaded under an old / duplicate WebthiaID is still the same map: check every ID that was merged into the same one
+const sameKeys=k=>{if(!k||k[0]!=='w')return [k];const n=Number(k.slice(1)),c=canonWid(n)||n,out=new Set(['w'+n,'w'+c]);for(const f of AL.keys())if(canonWid(f)===c)out.add('w'+f);return [...out]};
 // the username this account has really claimed (usernames/{name}.uid === this uid); never the editable local profile name
 async function myName(force){
  if(!user||!fb)return '';
@@ -7092,7 +7112,7 @@ async function checkStaff(){
 async function staffInfo(uid){
  await whenFb();
  try{const d=await F().getDoc(F().doc(fb.db,'webthiaStaff',String(uid||'x')));return d.exists()&&d.data().ranked!==false}
- catch(e){throw e&&e.code==='permission-denied'?new Error('The online rules don’t allow reading the ranked team yet. Publish webthia_staff.firestore.rules.txt in Firestore.'):e}
+ catch(e){if(e&&e.code==='permission-denied')return false;throw e} // can't read the list: treat as not on the team, adding is still attempted
 }
 async function setStaff(uid,name,on){
  await whenFb();
@@ -7461,7 +7481,7 @@ const WT=(()=>{
  return{MAXB,uid:()=>user?user.uid:null,setAlias,reconcileIds,autoFix,resolve,byRhythia,byHash,registerRhythia,publish,list,meta,file,remove,mine,myPending,pendingMeta,pendingList,pendingFile,update,updateFile,dismissPending,approveUpdate,rejectUpdate,setRank};
 })();
 window.webthiaCloud.wt=WT;
-Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>RK.has(k),isUnrankedKey:k=>RKOFF.has(k),ranksLoaded:()=>rkLoaded,setRank:WT.setRank,canonWid,setAlias:WT.setAlias,reconcileIds:WT.reconcileIds,autoFix:WT.autoFix});
+Object.assign(window.webthiaCloud,{isStaff:isStaffNow,isOwner:isOwnerNow,staffInfo,setStaff,myName,checkMapper,isRankedKey:k=>sameKeys(k).some(x=>RK.has(x)),isUnrankedKey:k=>!sameKeys(k).some(x=>RK.has(x))&&sameKeys(k).some(x=>RKOFF.has(x)),ranksLoaded:()=>rkLoaded,setRank:WT.setRank,canonWid,setAlias:WT.setAlias,reconcileIds:WT.reconcileIds,autoFix:WT.autoFix});
 boot();
 })();
 </script>
@@ -7613,7 +7633,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const close=h.querySelector('.pclose');h.insertBefore(b,close||null);
   let on=false;
   const paint=()=>{b.classList.remove('err');b.disabled=false;b.classList.toggle('on',on);b.textContent=on?'Remove from ranked team':'Make ranked team member';b.title=on?'This player is on the ranked team. Click to remove them.':'Let this player rank maps and approve chart updates.'};
-  C.staffInfo(p.uid).then(v=>{on=!!v;paint()}).catch(e=>{b.classList.add('err');b.textContent='Ranked team unavailable';b.title=String(e&&e.message||e)});
+  C.staffInfo(p.uid).then(v=>{on=!!v;paint()}).catch(e=>{console.warn('[Webthia] ranked team lookup',e);on=false;paint();b.title='Couldn\u2019t check this player\u2019s current status ('+String(e&&e.message||e).slice(0,120)+'). You can still try to add them.'});
   b.onclick=async()=>{
    const want=!on;let yes=true;
    try{yes=confirm(want?'Make \u201c'+p.name+'\u201d a ranked team member? They will be able to rank and unrank maps and approve chart updates.':'Remove \u201c'+p.name+'\u201d from the ranked team?')}catch{}
