@@ -6472,6 +6472,7 @@ async function syncPlays(s,full){
 /* ---- map library: every imported map is saved to the account, so a new device gets all of them ----
    users/{uid}/maps/{pid}        the map's details (+ chunk counts)
    users/{uid}/mapfiles/{pid}_f_i / _a_i   the map file / its audio, in base64 chunks (workshop maps are saved as a reference only) */
+const MAP_PAR=4; // maps transferred at the same time
 const MAP_CH=700000,MAP_MAXC=20,MAP_MAXB=MAP_MAXC*MAP_CH/4*3; // ~10 MB per file
 const mkey=n=>stKey()+'~'+n;
 const mget=n=>{try{return JSON.parse(ls.get(mkey(n))||'[]')}catch{return[]}};
@@ -6490,7 +6491,8 @@ async function downMapBlob(k,part,n){
  return unb64(parts.join(''));
 }
 async function delCloudMap(k,v){
- for(const[part,n]of[['f',(v&&v.fn)||0],['a',(v&&v.an)||0]])for(let i=0;i<n;i++)await F().deleteDoc(dref('mapfiles',k+'_'+part+'_'+i));
+ const ids=[];for(const[part,n]of[['f',(v&&v.fn)||0],['a',(v&&v.an)||0]])for(let i=0;i<n;i++)ids.push(k+'_'+part+'_'+i);
+ await pool(ids,6,id=>F().deleteDoc(dref('mapfiles',id)));
  await F().deleteDoc(dref('maps',k));
 }
 async function upMap(m){
@@ -6511,7 +6513,7 @@ async function syncMaps(){
  try{await window.webthiaLibReady}catch{} // wait until this device's own maps are loaded
  const cloud=new Map();(await F().getDocs(col('maps'))).forEach(x=>cloud.set(x.id,x.data()));
  const lmap=new Map(M.list().map(m=>[pid(m.id),m])),base=new Set(mget('mapbase')),pend=new Set(mget('mapdel'));
- for(const k of pend){if(cloud.has(k))await delCloudMap(k,cloud.get(k));cloud.delete(k);base.delete(k)} // maps deleted on this device
+ await pool([...pend],MAP_PAR,async k=>{if(cloud.has(k))await delCloudMap(k,cloud.get(k));cloud.delete(k);base.delete(k)}); // maps deleted on this device
  mset('mapdel',[]);
  const up=[],down=[],delLocal=[];
  for(const[k,m]of lmap){if(cloud.has(k))base.add(k);else if(base.has(k))delLocal.push(m);else up.push([k,m])} // gone from the account = deleted on another device
@@ -6520,12 +6522,14 @@ async function syncMaps(){
  const tick=()=>{progress='Maps '+(++n)+'/'+total;render()};
  try{
   if(delLocal.length){await M.removeLocal(delLocal.map(m=>m.id));for(const m of delLocal){base.delete(pid(m.id));tick()}}
-  for(const[k,v]of down){try{await downMap(k,v);base.add(k)}catch(e){fails++;lastErr=e;console.warn('[Webthia cloud] map download',v&&v.name,e)}tick()}
-  for(const[k,m]of up){
-   if(mapTooBig(m)){big++;tick();continue}
+  const isRef=v=>v.kind!=='auto'&&v.wid!=null&&!v.fn; // workshop references: importWid touches the menu selection, so those stay one at a time
+  const doDown=async([k,v])=>{try{await downMap(k,v);base.add(k)}catch(e){fails++;lastErr=e;console.warn('[Webthia cloud] map download',v&&v.name,e)}tick()};
+  await Promise.all([pool(down.filter(([,v])=>!isRef(v)),MAP_PAR,doDown),pool(down.filter(([,v])=>isRef(v)),1,doDown)]);
+  await pool(up,MAP_PAR,async([k,m])=>{
+   if(mapTooBig(m)){big++;tick();return}
    try{await upMap(m);base.add(k)}catch(e){fails++;lastErr=e;console.warn('[Webthia cloud] map upload',m.name,e);if(e&&e.code==='permission-denied')throw e}
    tick();
-  }
+  });
  }finally{mset('mapbase',[...base]);progress=''}
  if(down.length||delLocal.length)M.refresh();
  if(fails||big)toast((fails?fails+' map'+(fails===1?'':'s')+' couldn’t be synced'+(lastErr?' ('+errText(lastErr)+')':'')+'. ':'')+(big?big+' map'+(big===1?' is':'s are')+' over the 10 MB account limit and stay on this device.':''));
