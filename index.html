@@ -1087,6 +1087,47 @@ html body #list.rows{padding:0 0 20px!important}
 </style>
 
 
+<style>
+/* Header identity: keep the avatar (image or initial) to the LEFT of the name. */
+#menu header #profileBtn,
+header #profileBtn{
+  display:grid!important;
+  grid-template-columns:40px minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  grid-auto-flow:row!important;
+  align-items:center!important;
+  justify-items:start!important;
+  column-gap:10px!important;
+  row-gap:1px!important;
+  flex:0 0 auto!important;
+  min-width:170px!important;
+  width:auto!important;
+  padding:0 8px 0 0!important;
+  margin:0!important;
+  text-align:left!important;
+  background:transparent!important;
+}
+#menu header #profileBtn:before,
+header #profileBtn:before{content:none!important;display:none!important}
+#menu header #profileBtn #headerAvatar,
+header #profileBtn #headerAvatar{
+  grid-column:1!important;grid-row:1 / span 2!important;
+  display:grid!important;place-items:center!important;
+  width:40px!important;height:40px!important;min-width:40px!important;
+  border-radius:50%!important;overflow:hidden!important;
+  background:#bdbdbd!important;color:#202020!important;
+  font-size:19px!important;font-weight:900!important;line-height:1!important;
+}
+#menu header #profileBtn #headerAvatar img,
+header #profileBtn #headerAvatar img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+#menu header #profileBtn #who,
+header #profileBtn #who{grid-column:2!important;grid-row:1!important;align-self:end!important}
+#menu header #profileBtn #total,
+header #profileBtn #total{grid-column:2!important;grid-row:2!important;align-self:start!important}
+</style>
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
