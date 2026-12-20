@@ -4422,7 +4422,11 @@ async function toggleFull(){
   else await(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}
  catch{say('Fullscreen is blocked here. Open the file directly in your browser.')}
 }
-for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>$('fs').textContent=document.fullscreenElement||document.webkitFullscreenElement?'Exit fullscreen':'Fullscreen');
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{ // the button stays an icon: expand arrows normally, collapse arrows while fullscreen
+ const b=$('fs'),on=!!(document.fullscreenElement||document.webkitFullscreenElement),path=b.querySelector('path');
+ if(path)path.setAttribute('d',on?'M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5':'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5');
+ const t=on?'Exit fullscreen (F)':'Fullscreen (F)';b.title=t;b.setAttribute('aria-label',t);
+});
 $('fs').onclick=e=>{e.currentTarget.blur();toggleFull()};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();if(G)return;stopPreview();
