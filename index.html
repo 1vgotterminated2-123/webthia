@@ -777,6 +777,8 @@ header #profileBtn #headerAvatar img{
   object-fit:cover!important;border-radius:50%!important;
 }
 
+/* PFPs keep their transparency: once a picture is set, drop the grey/purple fill behind it */
+header #profileBtn #headerAvatar:has(>img),#profileModal .pavatar:has(>img),#pAvatar:has(>img),.lav:has(>img){background:transparent!important}
 </style>
 
 <style>
@@ -1928,7 +1930,7 @@ function stopPreview(){P.token++;P.on=false;cancelAnimationFrame(P.raf);try{P.sr
 async function showMap(m){
  const key=m.id+(m.audio?.size||'');if(P.id===key)return;
  stopPreview();P.id=key;P.notes=[];P.g=null;P.buf=null;drawPreview();
- try{const n=await getNotes(m);if(P.id!==key)return;const info=await diffInfo(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:info.stars,speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:bot(n),label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
+ try{const n=await getNotes(m);if(P.id!==key)return;const info=await diffInfo(m);if(P.id!==key)return;P.notes=n;P.g=mkState(m,n,{stars:info.stars,speed:S.speed,end:n.at(-1).t+1000,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:bot(n),perfect:true,label:m.name});P.end=n.at(-1).t+1000;P.pos=Math.max(0,n[0].t-400);$('seek').max=P.end;drawPreview();if(want&&!G&&!$('pvWrap').hidden)playPreview()}catch{say('Could not read this map for preview.')}
 }
 async function playPreview(){
  stopPreview();if(!P.notes.length)return;
@@ -2069,6 +2071,22 @@ async function carryMapHistoryIntoBuiltIn(oldIds,rec){
  library=library.filter(m=>!gone.has(m.id));
  for(const id of oldIds){cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id)}
  if(gone.has(selected?.id))selected=rec;
+}
+/* ---------- repository assets: images/favicon.png and images/defaultpfp.jpg in the webthia repository ---------- */
+function applyRepoFavicon(url){
+ if(!url)return;const ext=(url.split('?')[0].match(/\.(\w+)$/)||[])[1]?.toLowerCase(),type={png:'image/png',svg:'image/svg+xml',ico:'image/x-icon',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif'}[ext];
+ const links=[...document.querySelectorAll('link[rel~="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]')];
+ if(!links.length){const l=document.createElement('link');l.rel='icon';document.head.append(l);links.push(l)}
+ for(const l of links){l.href=url;l.removeAttribute('sizes');if(type&&l.rel!=='apple-touch-icon')l.type=type}
+}
+const REPO_IMG='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/',REPO_FAVICON=REPO_IMG+'favicon.png',REPO_DEFAULT_PFP=REPO_IMG+'defaultpfp.jpg';
+async function loadRepoAssets(){
+ try{applyRepoFavicon(REPO_FAVICON)}catch{}
+ try{
+  const res=await fetch(REPO_DEFAULT_PFP);if(!res.ok)return;const b=await res.blob();
+  const du=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+  if(typeof du==='string'&&du.startsWith('data:image/')){DEFAULT_PFP=du;try{applyPlayerIdentity();renderLocalPlays();if($('profileModal').classList.contains('open'))renderProfile()}catch{}}
+ }catch{}
 }
 async function loadRepositoryBuiltIns(){
  const repo=githubRepoFromPage();if(!repo)return;
@@ -2607,12 +2625,13 @@ function judgeAt(g,t,x,y){
   const n=g.notes[i];if(n.done)continue;
   const dw=win*DODGE_TIME,u=n.dodge?sweep(p,q,n.t-early*DODGE_TIME,n.t+dw,n.x-1,n.y-1,g.half*DODGE_HIT):sweep(p,q,n.t-early,n.t+win,n.x-1,n.y-1,g.half);
   if(n.dodge){ // dodge note: touching it is a miss, leaving it alone until it passes is a hit (smaller hitbox, half the timing leniency)
-   if(u!==null){n.done=2;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;dodgeMiss(g)}
+   if(u!==null&&!g.perfect){n.done=2;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;dodgeMiss(g)}
    else if(t>n.t+dw){n.done=1;n.hx=n.x-1;n.hy=n.y-1;g.lastHitNote=null;dodgeHit(g)} // no hit sound or hit effect
    continue;
   }
-  if(u!==null){
-   n.done=1;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;g.lastHitNote=n;g.lastHitIndex=i;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
+  const fh=!!g.perfect&&u===null&&t>=n.t; // previews never show a miss: a note the cursor missed is counted as hit on time
+  if(u!==null||fh){
+   n.done=1;n.hx=fh?n.x-1:p.x+(x-p.x)*u;n.hy=fh?n.y-1:p.y+(y-p.y)*u;g.lastHitNote=n;g.lastHitIndex=i;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
    if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}
    const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST)); // Rhythia: gain = step/1.75 after the step decays
@@ -2632,7 +2651,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpOf(g.hp).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
@@ -2678,7 +2697,7 @@ async function openPreview(){
  try{
   audioCtx();await ac.resume();say('Loading map…');
   const notes=await getNotes(m),[buf,info]=await Promise.all([loadAudio(m).catch(()=>null),diffInfo(m)]);
-  openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:info.stars,buffer:buf,noFail:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
+  openViewer({m,notes,rec:autoRec(notes,{speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2}),speed:S.speed,win:S.window,early:S.early,half:S.hitbox/2,off:0,end:Math.max(notes.at(-1).t+1000,(buf?.duration||0)*1000),stars:info.stars,buffer:buf,noFail:true,perfect:true,start:Math.max(-1500,notes[0].t-2000)},'Watching Auto play '+m.name,'menu');
  }catch(e){say('Could not open the map viewer.')}
 }
 // dry-run the replay once to find the time of every missed note, so the playbar can mark them
@@ -2760,11 +2779,13 @@ function withTarget(cv,w,h,g,fn){
 // Dodge maps: plan the whole cursor path at once (dynamic programming over a grid of positions and time steps) so the hand leaves for a safe spot
 // early and every move is spread over the time available. Hand speed is hard-capped (no teleporting); if a pattern is physically impossible at that
 // speed the plan accepts touching a dodge / missing a note instead of jumping.
-function botDP(notes){
+function botDP(notes){ // normal hand speed first; only if that cannot avoid every dodge / reach every note does it allow a faster hand
+ let r=planDP(notes,2);if(r.viol>0){r=planDP(notes,4)}return r.rec}
+function planDP(notes,R){
  const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,hb=(S.hitbox||.5)/2;
- const src=[...notes].sort((a,b)=>a.t-b.t),B=BOUND;if(!src.length)return new Float64Array(0);
+ const src=[...notes].sort((a,b)=>a.t-b.t),B=BOUND;if(!src.length)return{rec:new Float64Array(0),viol:0};
  const D=src.filter(isDodgeNote).map(n=>({t0:n.t-early*DODGE_TIME,t1:n.t+win*DODGE_TIME,x:n.x-1,y:n.y-1})),N=src.filter(n=>!isDodgeNote(n));
- const G=21,C=G*G,R=2,cell=2*B/(G-1),stepT=16*speed,pad=4*speed,mg=(hb+CR)*DODGE_HIT+.1,tol=hb*.85;
+ const G=21,C=G*G,cell=2*B/(G-1),stepT=16*speed,pad=4*speed,mg=(hb+CR)*DODGE_HIT+.17,mgH=(hb+CR)*DODGE_HIT+.1,tol=hb*.85,tolH=hb+CR-.1; // soft = comfortable gap / comfortable aim, hard = the real judging boxes (plus a hair)
  const gx=i=>-B+cell*(i%G),gy=i=>-B+cell*Math.floor(i/G);
  const t0=src[0].t-700*speed,tEnd=Math.max(src.at(-1).t,D.length?D.at(-1).t1:0)+stepT*3,K=Math.ceil((tEnd-t0)/stepT)+1;
  const pen=new Float32Array(K*C); // per step, per cell: penalty for standing there
@@ -2772,15 +2793,15 @@ function botDP(notes){
  for(const d of D){ // cells too close to a live dodge square, for every step it is live (plus one step either side: moves between steps)
   const a=Math.max(0,Math.floor((d.t0-pad-t0)/stepT)-1),b=Math.min(K-1,Math.ceil((d.t1+pad-t0)/stepT)+1);
   const cx=Math.round((d.x+B)/cell),cy=Math.round((d.y+B)/cell),cells=[];
-  for(let iy=Math.max(0,cy-mgc-1);iy<=Math.min(G-1,cy+mgc+1);iy++)for(let ix=Math.max(0,cx-mgc-1);ix<=Math.min(G-1,cx+mgc+1);ix++)if(Math.max(Math.abs(-B+cell*ix-d.x),Math.abs(-B+cell*iy-d.y))<mg)cells.push(iy*G+ix);
-  for(let k=a;k<=b;k++)for(const c of cells)pen[k*C+c]+=800;
+  for(let iy=Math.max(0,cy-mgc-1);iy<=Math.min(G-1,cy+mgc+1);iy++)for(let ix=Math.max(0,cx-mgc-1);ix<=Math.min(G-1,cx+mgc+1);ix++){const e=Math.max(Math.abs(-B+cell*ix-d.x),Math.abs(-B+cell*iy-d.y));if(e<mgH)cells.push([iy*G+ix,800]);else if(e<mg)cells.push([iy*G+ix,12])}
+  for(let k=a;k<=b;k++)for(const c of cells)pen[k*C+c[0]]+=c[1];
  }
  const wantX=new Float32Array(K),wantY=new Float32Array(K);let ni=0;
  for(let k=0;k<K;k++){const t=t0+k*stepT;while(ni<N.length&&N[ni].t<=t)ni++;const a=ni>0?N[ni-1]:null,b=ni<N.length?N[ni]:null;
   if(a&&b){let u=clamp((t-a.t)/Math.max(1,b.t-a.t),0,1);u=u*u*(3-2*u);wantX[k]=a.x-1+(b.x-a.x)*u;wantY[k]=a.y-1+(b.y-a.y)*u}else{const c=a||b;wantX[k]=c?c.x-1:0;wantY[k]=c?c.y-1:0}}
  for(const n of N){ // be inside the note's hitbox on the first step inside its hit window
   const k=Math.min(K-1,Math.max(0,Math.ceil((n.t-t0)/stepT)));const nx=n.x-1,ny=n.y-1;
-  for(let c=0;c<C;c++){const o=Math.max(Math.abs(gx(c)-nx),Math.abs(gy(c)-ny))-tol;if(o>0)pen[k*C+c]+=2000*o+50}
+  for(let c=0;c<C;c++){const e=Math.max(Math.abs(gx(c)-nx),Math.abs(gy(c)-ny));if(e>tolH)pen[k*C+c]+=2000*(e-tolH)+50;else if(e>tol)pen[k*C+c]+=12}
  }
  const offs=[];for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++)offs.push([dx,dy,(dx*dx+dy*dy)*cell*cell*1.2]);
  let cur=new Float32Array(C).fill(1e30),nxt=new Float32Array(C);const par=new Uint8Array(K*C);
@@ -2796,11 +2817,11 @@ function botDP(notes){
   [cur,nxt]=[nxt,cur];
  }
  let bj=0;for(let j=1;j<C;j++)if(cur[j]<cur[bj])bj=j;
- const px=new Float64Array(K),py=new Float64Array(K);let j=bj;
- for(let k=K-1;k>=0;k--){px[k]=gx(j);py[k]=gy(j);if(k>0){const o=offs[par[k*C+j]],jx=j%G,jy=(j-jx)/G;j=(jy-o[1])*G+(jx-o[0])}}
+ const px=new Float64Array(K),py=new Float64Array(K);let j=bj,viol=0;
+ for(let k=K-1;k>=0;k--){px[k]=gx(j);py[k]=gy(j);if(pen[k*C+j]>=40)viol+=pen[k*C+j];if(k>0){const o=offs[par[k*C+j]],jx=j%G,jy=(j-jx)/G;j=(jy-o[1])*G+(jx-o[0])}}
  for(let pass=0;pass<2;pass++){let ax=px[0],ay=py[0];for(let k=1;k<K-1;k++){const x=px[k],y=py[k];px[k]=.25*ax+.5*x+.25*px[k+1];py[k]=.25*ay+.5*y+.25*py[k+1];ax=x;ay=y}} // soften the grid's corners
  const rec=new Float64Array(K*3);for(let k=0;k<K;k++){rec[k*3]=t0+k*stepT;rec[k*3+1]=px[k];rec[k*3+2]=py[k]}
- return rec;
+ return{rec,viol};
 }
 function bot(notes){return notes.some(isDodgeNote)?botDP(notes):botGreedy(notes)}
 function botGreedy(notes){ // deterministic auto cursor (maps without dodge notes): steps through time, hits every normal note it can and keeps clear of every live dodge square
@@ -3200,7 +3221,7 @@ function drawHudBoard(u,lx){
  for(const e of [...A.values()].sort((a,b)=>a.on-b.on||a.s-b.s)){
   const r=e.row,y=yOf(e.s),ay=y-11.5*ub*fs,al=S.hudOpacity*clamp(e.a,0,1);
   ctx.globalAlpha=al;
-  const avatarUrl=typeof r.avatar==='string'&&r.avatar.startsWith('data:image/')?r.avatar:'';
+  const avatarUrl=pfpOf(r.avatar);
   let avatarImage=avatarUrl?hudAvatarImages.get(avatarUrl):null;
   if(avatarUrl&&!avatarImage){
    avatarImage=new Image();hudAvatarImages.set(avatarUrl,avatarImage);
@@ -3466,7 +3487,7 @@ function renderLocalPlays(){
  rows.forEach((p,i)=>{
   const row=document.createElement('button');row.type='button';row.className='lbr'+(i<3?' g'+(i+1):'');
   const rank=document.createElement('b');rank.className='lrank';rank.textContent='#'+(i+1);
-  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();if(p.playerAvatar){const im=document.createElement('img');im.src=p.playerAvatar;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
+  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();const pa=pfpOf(p.playerAvatar);if(pa){const im=document.createElement('img');im.src=pa;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
   const mid=document.createElement('span');mid.className='lmid';
   const name=document.createElement('b');name.textContent=p.playerName||'Player';
   const detail=document.createElement('small');
@@ -3485,8 +3506,8 @@ function renderLocalPlays(){
 // RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
 const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1):(Number(p.rp)||0)):(p.rp||0);
 function showRunIdentity(name,avatar,label){
- const root=$('rPlayed');if(!root)return;root.textContent='';
- if(avatar&&String(avatar).startsWith('data:image/')){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
+ const root=$('rPlayed');if(!root)return;root.textContent='';avatar=pfpOf(avatar);
+ if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
  const span=document.createElement('span');span.textContent=(name||'Player')+' • '+label;root.append(span);
 }
 async function showSavedPlay(p,loud,imported=false){
@@ -3558,10 +3579,12 @@ function deletePlay(p,skipConfirm){
 }
 
 const PROFILE_KEY='webthiaPlayerProfile1';
+let DEFAULT_PFP=''; // data URL of the repository's defaultpfp asset (set by loadRepoAssets); shown wherever a player has no picture of their own
+const pfpOf=a=>typeof a==='string'&&a.startsWith('data:image/')?a:DEFAULT_PFP;
 function readPlayerProfile(){let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}return{name:String(p.name||'Player').trim().slice(0,24)||'Player',avatar:typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:''}}
 let PLAYER_PROFILE=readPlayerProfile();
 function applyPlayerIdentity(){
- const name=PLAYER_PROFILE.name||'Player',initial=Array.from(name.trim())[0]?.toLocaleUpperCase()||'P',avatar=PLAYER_PROFILE.avatar;
+ const name=PLAYER_PROFILE.name||'Player',initial=Array.from(name.trim())[0]?.toLocaleUpperCase()||'P',avatar=pfpOf(PLAYER_PROFILE.avatar);
  $('who').textContent=name;
  // Keep a visible initial when no custom picture is set. Clearing the avatar
  // before assigning text previously removed the fallback letter as well.
@@ -3592,7 +3615,8 @@ function setPlayerAvatarFile(file){
    const c=document.createElement('canvas'),side=128;c.width=side;c.height=side;const ctx=c.getContext('2d');
    const scale=Math.max(side/im.width,side/im.height),w=im.width*scale,h=im.height*scale;
    ctx.drawImage(im,(side-w)/2,(side-h)/2,w,h);
-   PLAYER_PROFILE.avatar=c.toDataURL('image/jpeg',.82);
+   let alpha=false;try{const d=ctx.getImageData(0,0,side,side).data;for(let i=3;i<d.length;i+=4)if(d[i]<250){alpha=true;break}}catch{}
+   PLAYER_PROFILE.avatar=alpha?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.82); // keep transparent backgrounds (PNG); opaque pictures stay small (JPEG)
    try{localStorage.setItem(PROFILE_KEY,JSON.stringify(PLAYER_PROFILE));applyPlayerIdentity();$('profileEditMsg').textContent='Picture updated. Press Save profile to save your name too.'}catch{$('profileEditMsg').textContent='That picture could not be saved.'}
   };im.onerror=()=>$('profileEditMsg').textContent='Could not read that image.';im.src=reader.result;
  };reader.readAsDataURL(file);
@@ -4057,6 +4081,7 @@ function hasCustomSpeedRP(){
  for(const arr of Object.values(load('rhythiaScores')||{}))if(Array.isArray(arr)&&arr.some(bad))return true;
  return false;
 }
+loadRepoAssets();
 Promise.all([initDB(),initPlays()]).then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{if(hasCustomSpeedRP())await recalcRP()}catch{}}});
 
 /* ---------- organised settings, Rhythia style ---------- */
@@ -4129,7 +4154,7 @@ back.innerHTML='<svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000
 const cv=document.createElement('canvas');cv.id='sprev';cv.width=760;cv.height=430;document.body.append(cv);
 const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',name:'Settings Preview'};let g,t0=0,sim=0,key='';
 (function tick(now){requestAnimationFrame(tick);const on=box.style.display==='block';cv.style.display=on?'block':'none';if(!on)return;
- let t=(now-t0)%end;const k=S.speed+S.colors+S.window+S.early+S.hitbox;if(!g||t<sim||k!==key){key=k;g=mkState(m,notes,{stars:rate(notes,1),speed:1,end,win:S.window,early:S.early,half:S.hitbox/2,rec,label:'Watching Auto play Settings Preview'});g.colors=S.colors.split(',');reset(g)}
+ let t=(now-t0)%end;const k=S.speed+S.colors+S.window+S.early+S.hitbox;if(!g||t<sim||k!==key){key=k;g=mkState(m,notes,{stars:rate(notes,1),speed:1,end,win:S.window,early:S.early,half:S.hitbox/2,rec,perfect:true,label:'Watching Auto play Settings Preview'});g.colors=S.colors.split(',');reset(g)}
  sim=t;stepReplay(g,t,false);{const d=devicePixelRatio||1,pw=Math.round(cv.clientWidth*d),ph=Math.round(pw*430/760);if(pw&&(cv.width!==pw||cv.height!==ph)){cv.width=pw;cv.height=ph}}withTarget(cv,760,430,g,()=>draw(t));
  for(const r of box.querySelectorAll('[data-k]'))if(r!==document.activeElement)r.value=S[r.dataset.k]})(0);}
 
