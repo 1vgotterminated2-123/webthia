@@ -6633,24 +6633,65 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #wsModal .sorts button.on{background:#1c1c22;color:#fff}
 #wsModal .sorts select{width:auto;padding:10px 14px;background:#1c1c22;border:0;font-size:16px}
 #wsModal .count{margin-left:auto;color:#8e8e99;font-weight:700;font-size:13px}
-#wsModal .wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;align-content:start}
+#wsModal .wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;align-content:start}
 #wsModal .wsgrid.det{grid-template-columns:1fr;gap:8px}
-/* grid cards mirror the library's map tiles: square artwork, tier-coloured border, title block over a bottom gradient */
-#wsModal .wscard{position:relative;display:block;width:100%;aspect-ratio:1/1;overflow:hidden;border:4px solid var(--d,#555);border-radius:8px;background:linear-gradient(135deg,#272330,#111);box-shadow:0 5px 16px #0007;transition:transform .15s,box-shadow .15s;contain:layout paint style;content-visibility:auto;contain-intrinsic-size:260px}
-#wsModal .wscard:hover{transform:translateY(-2px);box-shadow:0 8px 22px #0009}
+/* compact tiles in the library's style: square artwork, tier-coloured border, title block over a bottom gradient */
+#wsModal .wscard{position:relative;display:block;width:100%;aspect-ratio:1/1;overflow:hidden;border:3px solid var(--d,#555);border-radius:7px;background:linear-gradient(135deg,#272330,#111);box-shadow:0 4px 12px #0007;cursor:pointer;transition:transform .15s,box-shadow .15s;contain:layout paint style;content-visibility:auto;contain-intrinsic-size:168px}
+#wsModal .wscard:hover{transform:translateY(-2px);box-shadow:0 8px 20px #0009}
+#wsModal .wscard:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #wsModal .wscard .cover{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;border-radius:0;backface-visibility:hidden}
 #wsModal .bd{font:900 10px inherit;font-family:inherit;letter-spacing:.04em;padding:3px 7px;border-radius:5px;background:#1d4fd8;color:#fff}
-#wsModal .wscard .bd{position:absolute;z-index:3;top:10px;left:10px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.2;letter-spacing:.2px;background:#1d4fbb;box-shadow:0 2px 8px #0005}
+#wsModal .wscard .bd{position:absolute;z-index:3;top:7px;left:7px;padding:3px 7px;border-radius:6px;font-size:10px;line-height:1.2;letter-spacing:.2px;background:#1d4fbb;box-shadow:0 2px 6px #0005}
 #wsModal .wscard .bd.unr{background:#17171bde;color:#e6e6e8;border:1px solid #ffffff35}
-#wsModal .wscard .st{position:absolute;z-index:3;top:10px;right:10px;padding:5px 9px;border:1px solid #ffffff25;border-radius:9px;background:#09090bd9;color:#fff;font:900 13px inherit;font-family:inherit;line-height:1.2}
-#wsModal .wscard .tx{position:absolute;z-index:1;inset:auto 0 0;display:flex;flex-direction:column;gap:3px;min-width:0;padding:30px 13px 11px;background:linear-gradient(0deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.83) 58%,rgba(0,0,0,0) 100%);text-align:left;pointer-events:none}
+#wsModal .wscard .st{position:absolute;z-index:3;top:7px;right:7px;padding:3px 7px;border:1px solid #ffffff25;border-radius:7px;background:#09090bd9;color:#fff;font:900 11px inherit;font-family:inherit;line-height:1.2}
+#wsModal .wscard .tx{position:absolute;z-index:1;inset:auto 0 0;display:flex;flex-direction:column;gap:2px;min-width:0;padding:24px 9px 8px;background:linear-gradient(0deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.83) 58%,rgba(0,0,0,0) 100%);text-align:left;pointer-events:none}
 #wsModal .wscard .tx>:empty{display:none}
-#wsModal .wscard .tt{font-size:17px;line-height:1.25;font-weight:900;color:#fff}
-#wsModal .wscard .mp{font-size:12px;line-height:1.3;color:#d0cdd5;font-weight:650}
-#wsModal .wscard .mt{font-size:13px;line-height:1.3;color:#e2dfe7;font-weight:750}
-#wsModal .wscard .dl{position:absolute;z-index:3;top:48px;right:10px;margin:0;padding:6px 11px;opacity:0;transition:opacity .15s}
+#wsModal .wscard .tt{font-size:13px;line-height:1.25;font-weight:900;color:#fff}
+#wsModal .wscard .mp{font-size:11px;line-height:1.3;color:#d0cdd5;font-weight:650}
+#wsModal .wscard .mt{font-size:11px;line-height:1.3;color:#e2dfe7;font-weight:750}
+#wsModal .wscard .dl{position:absolute;z-index:3;top:34px;right:7px;margin:0;padding:4px 8px;border-radius:6px;font-size:11px;opacity:0;transition:opacity .15s}
 #wsModal .wscard:hover .dl,#wsModal .wscard .dl:focus-visible,#wsModal .wscard .dl:not([data-s=idle]){opacity:1}
 @media(hover:none){#wsModal .wscard .dl{opacity:1}}
+#wsModal .wsrowc{cursor:pointer}
+/* map detail page */
+#wsModal .wsbody.indet>:not(.wsdet){display:none}
+#wsModal .wsdet{display:flex;flex-direction:column;gap:16px}
+#wsModal .wsdet[hidden]{display:none}
+#wsModal .wdback{align-self:flex-start}
+#wsModal .wdhero{position:relative;overflow:hidden;border:3px solid var(--d,#555);border-radius:12px;background:linear-gradient(135deg,#272330,#111)}
+#wsModal .wdbg{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;filter:blur(22px) brightness(.45)}
+#wsModal .wdin{position:relative;display:flex;gap:22px;padding:22px;align-items:flex-start}
+#wsModal .wdcov{flex:none;width:230px;aspect-ratio:1;border-radius:10px;overflow:hidden;border:3px solid var(--d,#555);background:linear-gradient(135deg,#272330,#111);box-shadow:0 10px 30px #000a}
+#wsModal .wdcov img{width:100%;height:100%;object-fit:cover;display:block}
+#wsModal .wdinf{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+#wsModal .wdbadges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#wsModal .wdbadges .bd{padding:6px 10px;border-radius:8px;font-size:12px;background:#1d4fbb}
+#wsModal .wdbadges .bd.unr{background:#17171bde;color:#e6e6e8;border:1px solid #ffffff35}
+#wsModal .wdpill{padding:5px 10px;border-radius:8px;font-weight:900;font-size:13px;background:#09090bd9;border:1px solid #ffffff25}
+#wsModal .wdtitle{margin:0;font-size:30px;line-height:1.15;font-weight:900;overflow-wrap:anywhere}
+#wsModal .wdmap{color:#d0cdd5;font-weight:700;font-size:16px}
+#wsModal .wdstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+#wsModal .wdchip{background:#0009;border:1px solid #ffffff1f;border-radius:9px;padding:8px 10px}
+#wsModal .wdchip small{display:block;color:#9a9aa3;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+#wsModal .wdchip b{display:block;font-size:16px;font-weight:900;margin-top:1px}
+#wsModal .wdacts{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+#wsModal .wdacts .dl{margin:0;padding:13px 26px;font-size:16px;border-radius:10px}
+#wsModal .wdacts a.btn{display:inline-flex;align-items:center;text-decoration:none}
+#wsModal .wdcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#wsModal .wdpanel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid #ffffff1c;border-radius:12px;background:#0f0f13}
+#wsModal .wdpanel h4{margin:0;font-size:16px}
+#wsModal .wdrow{display:flex;flex-direction:column;gap:6px}
+#wsModal .wdrow label{font-size:12px;font-weight:800;color:#9a9aa3}
+#wsModal .wdcopy{display:flex;gap:8px}
+#wsModal .wdcopy input{flex:1;min-width:0}
+#wsModal .wdcopy .btn{flex:none;min-width:92px}
+#wsModal .wdtags{display:flex;flex-wrap:wrap;gap:6px}
+#wsModal .wdtag{padding:4px 10px;border-radius:99px;background:#1c1c22;color:#b9c3e6;font-weight:700;font-size:13px}
+#wsModal .wddesc{white-space:pre-wrap;color:#cfcfd6;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#wsModal .wdkv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+#wsModal .wdkv span{color:#9a9aa3;font-weight:700}
+#wsModal .wdkv b{overflow-wrap:anywhere}
+#wsModal .wdnote{color:#8e8e99;font-size:12px;font-weight:600;line-height:1.4}
 #wsModal .tt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wsModal .mp,#wsModal .mt{font-size:11px;color:#d0d0d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wsModal .dl{margin-top:6px;border:0;border-radius:7px;padding:7px 12px;font:800 13px inherit;font-family:inherit;cursor:pointer;background:#fff;color:#111;white-space:nowrap}
@@ -6675,7 +6716,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #wsModal .pre .it button.rm{border:0;border-radius:8px;background:#3a1a1f;color:#ffb3bd;padding:9px 11px;cursor:pointer;font-weight:900}
 #wsModal .pre small{color:#8e8e99;font-weight:600;padding:4px 2px}
 @media(max-width:900px){#wsModal .wswrap{inset:8px}#wsModal .tiles{grid-template-columns:repeat(2,1fr)}#wsModal .adv{grid-template-columns:1fr}#wsModal .wsrowc img,#wsModal .wsrowc .ph{width:72px;height:52px}}
-@media(max-width:650px){#wsModal .wsgrid:not(.det){grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}#wsModal .wscard .tt{font-size:15px}}
+@media(max-width:650px){#wsModal .wsgrid:not(.det){grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px}}
+@media(max-width:900px){#wsModal .wdin{flex-direction:column;padding:16px}#wsModal .wdcov{width:min(100%,260px)}#wsModal .wdcols{grid-template-columns:1fr}#wsModal .wdtitle{font-size:24px}}
 
 /* ---- Workshop source picker: same layout as the Difficulty Selection pop-up ---- */
 #wsPick{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;overflow:auto;font-family:Nunito,system-ui,sans-serif;color:#fff;background:radial-gradient(ellipse at 50% -10%,#3a2470aa,transparent 60%),#000d;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:wpFade .25s ease-out}
@@ -6730,6 +6772,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
  let F={...DEF};try{Object.assign(F,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
  const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(F))}catch{}};
  let modal,gridEl,countEl,moreB,advEl,ui={},all=[],nextPage=1,done=false,seq=0,busy=false,failed='',timer=0,lastFocus=null,presetPop=null;
+ let bodyEl,detEl,detM=null,listScroll=0,detSeq=0;const pageCache=new Map();
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  const first=(o,keys)=>{for(const k of keys){const v=o[k];if(v!=null&&v!=='')return v}return null};
  const strOf=v=>typeof v==='string'?v:(v&&typeof v==='object'?first(v,['username','name','displayName','nickname']):null);
@@ -6790,7 +6833,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const mark=()=>{b.textContent='In your library';b.disabled=true;b.classList.add('ok');b.dataset.s='ok'};
   if(RH()?.has(m.id))mark();else{
    b.textContent='Download';b.dataset.s='idle';
-   b.onclick=async()=>{b.disabled=true;b.textContent='Downloading\u2026';b.dataset.s='busy';
+   b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent='Downloading\u2026';b.dataset.s='busy';
     let ok=false;try{ok=await RH().getOneRhythiaMap({id:m.id})}catch(e){console.error(e)}
     if(ok)mark();else{b.disabled=false;b.textContent='Failed \u2014 retry';b.dataset.s='bad'}};
   }
@@ -6800,11 +6843,14 @@ html body #menu header #profileBtn,html body header #profileBtn{
  function img(m){const im=document.createElement('img');im.className='cover';im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';if(m.cover){im.src=m.cover;im.onerror=()=>im.remove()}else im.hidden=true;return im}
  // same colours the library uses: border = difficulty tier, star pill = hue by rating
  const TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
- const tierCol=r=>r==null?'#555':TIER_COL[r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete'];
+ const tierName=r=>r==null?'':r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
+ const tierCol=r=>r==null?'#555':TIER_COL[tierName(r)];
  const hue=r=>'hsl('+((150-Math.min(9,Math.max(1,r))*30+360)%360)+' 85% 62%)';
  const cardMeta=m=>[fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' \u2022 ');
+ const openOn=(node,m)=>{node.onclick=()=>showDetail(m);node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',m.title+' \u2014 view map details');
+  node.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===node){e.preventDefault();showDetail(m)}}};
  function card(m){
-  const c=el('div','wscard');c.style.setProperty('--d',tierCol(m.stars));
+  const c=el('div','wscard');c.style.setProperty('--d',tierCol(m.stars));openOn(c,m);
   c.append(m.cover?img(m):el('div','cover'));
   if(m.ranked===true)c.append(el('div','bd','RANKED'));else if(m.ranked===false)c.append(el('div','bd unr','UNRANKED'));
   if(m.stars!=null){const st=el('div','st','\u2605 '+m.stars.toFixed(2));st.style.color=hue(m.stars);c.append(st)}
@@ -6812,7 +6858,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   c.append(tx,dlBtn(m));return c;
  }
  function row(m){
-  const r=el('div','wsrowc');if(m.cover)r.append(img(m));else r.append(el('div','ph'));
+  const r=el('div','wsrowc');openOn(r,m);if(m.cover)r.append(img(m));else r.append(el('div','ph'));
   const inf=el('div','inf'),top=el('div',null);top.style.cssText='display:flex;gap:8px;align-items:center;min-width:0';
   top.append(el('div','tt',m.title));if(m.ranked)top.append(el('div','bd','RANKED'));
   inf.append(top,el('div','mp',m.mapper?'Mapped by '+m.mapper:''),el('div','mt',meta(m)));
@@ -6898,7 +6944,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   modal=el('div');modal.id='wsModal';modal.setAttribute('aria-hidden','true');
   const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2',null,'Map workshop');title.append(el('small',null,'Browse and install community maps from rhythia.com'));
   const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();head.append(title,x);
-  const body=el('div','wsbody');
+  const body=bodyEl=el('div','wsbody');detEl=el('div','wsdet');detEl.hidden=true;
   // toggles + view
   const r1=el('div','wsrow sp'),tgs=el('div','wsrow');
   const[gl,gi]=toggle('Gives RP','Show ranked maps only','gives',()=>{F.status=F.gives?'ranked':'all';refilter()});
@@ -6932,10 +6978,111 @@ html body #menu header #profileBtn,html body header #profileBtn{
   countEl=el('span','count');so.append(ui.sortNewest,...ui.sorts,countEl);
   gridEl=el('div','wsgrid');
   moreB=el('button','btn more','Load more maps');moreB.type='button';moreB.onclick=()=>fill(all.filter(matches).length+24,6);
-  body.append(r1,tiles,sr,advEl,so,gridEl,moreB);wrap.append(head,body);modal.append(wrap);document.body.append(modal);
+  body.append(r1,tiles,sr,advEl,so,gridEl,moreB,detEl);wrap.append(head,body);modal.append(wrap);document.body.append(modal);
   modal.onclick=e=>{if(e.target===modal)close();else if(presetPop&&!presetPop.contains(e.target))closePresets()};
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){e.stopPropagation();close()}},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){e.stopPropagation();detM?backToList():close()}},true);
   diffFromRange();syncUI();
+ }
+ // ---- map detail page (opens when a map is clicked) ----
+ const hashId=()=>{const x=/^#workshop[=\/](\d+)$/.exec(location.hash);return x?+x[1]:null};
+ const clearHash=()=>{if(hashId()!=null)try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
+ const rhLink=id=>'https://www.rhythia.com/maps/'+id;
+ // a link back into Webthia only makes sense when this page is actually served over http(s)
+ const webLink=id=>/^https?:$/.test(location.protocol)?location.origin+location.pathname+location.search+'#workshop='+id:'';
+ async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch{}
+  try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch{return false}
+ }
+ const pos=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null};
+ // the getBeatmapPage response isn't documented either, so read it the same defensive way as the list
+ function withPage(m,pg){
+  if(!pg||typeof pg!=='object')return m;
+  let p;try{p=norm({...pg,id:m.id},m.idx)}catch{return m}
+  const o={...m};
+  for(const k of ['mapper','stars','len','cover','ranked','explicit','date','plays','likes']){const v=p[k];if(v==null||v===''||v===0)continue;if(k==='ranked'&&m.ranked!=null)continue;o[k]=v}
+  if(p.tags.length)o.tags=p.tags;
+  if(first(pg,['title','name','songName','song'])!=null)o.title=p.title;
+  return o;
+ }
+ function extras(pg){
+  if(!pg||typeof pg!=='object')return{};
+  const n=first(pg,['noteCount','notecount','notes','objectCount']);
+  return{desc:strOf(first(pg,['description','desc','about','comment']))||'',bpm:pos(first(pg,['bpm','BPM','tempo'])),notes:Array.isArray(n)?n.length:pos(n),version:strOf(first(pg,['difficultyName','diffName','version']))||''};
+ }
+ function renderDet(m0,state,pg,keepDl){
+  const m=withPage(m0,pg),ex=extras(pg),id=m.id;
+  const back=el('button','btn wdback','\u2190 Back to maps');back.type='button';back.onclick=backToList;
+  const hero=el('div','wdhero');hero.style.setProperty('--d',tierCol(m.stars));
+  if(m.cover){const bg=img(m);bg.className='wdbg';bg.alt='';hero.append(bg)}
+  const inner=el('div','wdin'),cov=el('div','wdcov');if(m.cover){const ci=img(m);ci.className='';cov.append(ci)}
+  const inf=el('div','wdinf'),bad=el('div','wdbadges');
+  if(m.ranked===true)bad.append(el('div','bd','RANKED'));else if(m.ranked===false)bad.append(el('div','bd unr','UNRANKED'));
+  if(m.stars!=null){const p=el('div','wdpill','\u2605 '+m.stars.toFixed(2));p.style.color=hue(m.stars);bad.append(p);
+   const t=el('div','wdpill',tierName(m.stars));t.style.background=tierCol(m.stars);t.style.borderColor=tierCol(m.stars);t.style.color='#fff';bad.append(t)}
+  const chips=el('div','wdstats');
+  for(const[l,v]of[['Length',fmtLen(m.len)],['Plays',m.plays?String(m.plays):''],['Likes',m.likes?String(m.likes):''],['BPM',ex.bpm?String(Math.round(ex.bpm*10)/10):''],['Notes',ex.notes?String(ex.notes):''],['Uploaded',m.date?new Date(m.date).toLocaleDateString():'']])
+   if(v){const c=el('div','wdchip');c.append(el('small',null,l),el('b',null,v));chips.append(c)}
+  const acts=el('div','wdacts'),dl=keepDl||dlBtn(m);
+  const view=el('a','btn','View on rhythia.com \u2197');view.href=rhLink(id);view.target='_blank';view.rel='noopener noreferrer';
+  acts.append(dl,view);
+  inf.append(bad,el('h3','wdtitle',m.title),el('div','wdmap',m.mapper?'Mapped by '+m.mapper:''));
+  if(chips.children.length)inf.append(chips);
+  inf.append(acts);inner.append(cov,inf);hero.append(inner);
+  // share panel
+  const sp=el('section','wdpanel');sp.append(el('h4',null,'Share this map'));
+  const row=(label,val)=>{
+   const r=el('div','wdrow'),w=el('div','wdcopy'),i=document.createElement('input');i.type='text';i.readOnly=true;i.value=val;i.setAttribute('aria-label',label);
+   i.onfocus=i.onclick=()=>i.select();
+   const b=el('button','btn','Copy');b.type='button';
+   b.onclick=async()=>{const ok=await copyText(val);b.textContent=ok?'Copied!':'Press Ctrl+C';if(!ok)i.select();setTimeout(()=>{b.textContent='Copy'},1600)};
+   w.append(i,b);r.append(el('label',null,label),w);return r;
+  };
+  const wl=webLink(id);
+  if(wl)sp.append(row('Webthia link \u2014 opens this map here',wl));
+  sp.append(row('Rhythia page',rhLink(id)),row('Map ID',String(id)));
+  if(navigator.share){
+   const sb=el('button','btn','Share\u2026');sb.type='button';sb.onclick=()=>{navigator.share({title:m.title,text:'Check out \u201c'+m.title+'\u201d'+(m.mapper?' by '+m.mapper:''),url:wl||rhLink(id)}).catch(()=>{})};
+   sp.append(sb);
+  }
+  if(!wl)sp.append(el('div','wdnote','Webthia links need this page to be hosted online. For now, share the Rhythia page or map ID \u2014 anyone can paste either into Webthia\u2019s link box.'));
+  // info panel
+  const ip=el('section','wdpanel');ip.append(el('h4',null,'Map info'));
+  if(m.tags.length){const t=el('div','wdtags');for(const x of m.tags)t.append(el('span','wdtag',x));ip.append(t)}
+  if(ex.desc)ip.append(el('div','wddesc',ex.desc));
+  const kv=el('div','wdkv');
+  for(const[k,v]of[['Map ID',String(id)],['Status',m.ranked===true?'Ranked':m.ranked===false?'Unranked':''],['Difficulty',m.stars!=null?tierName(m.stars)+' ('+m.stars.toFixed(2)+'\u2605)':''],['Version',ex.version],['BPM',ex.bpm?String(Math.round(ex.bpm*10)/10):''],['Notes',ex.notes?String(ex.notes):''],['Mapper',m.mapper]])
+   if(v){kv.append(el('span',null,k),el('b',null,v))}
+  ip.append(kv);
+  if(state==='loading')ip.append(el('div','wdnote','Loading more details from rhythia.com\u2026'));
+  else if(state==='fail')ip.append(el('div','wdnote','Couldn\u2019t load extra details from rhythia.com \u2014 showing what the map list had.'));
+  const cols=el('div','wdcols');cols.append(sp,ip);
+  detEl.replaceChildren(back,hero,cols);
+ }
+ async function showDetail(m){
+  if(!detM)listScroll=bodyEl.scrollTop;
+  const my=++detSeq;detM=m;bodyEl.classList.add('indet');detEl.hidden=false;
+  let pg=pageCache.get(m.id);
+  renderDet(m,pg?'ok':'loading',pg);bodyEl.scrollTop=0;
+  try{history.replaceState(null,'','#workshop='+m.id)}catch{}
+  detEl.querySelector('.wdback').focus({preventScroll:true});
+  if(pg)return;
+  let st='ok';
+  try{const j=await RH().rhApi('getBeatmapPage',{id:m.id});pg=(j&&(j.beatmap||j.beatmapPage))||j;pageCache.set(m.id,pg)}
+  catch(e){st='fail';console.warn('[Webthia] workshop detail',e)}
+  if(my===detSeq&&detM)renderDet(m,st,pg,detEl.querySelector('.wdacts .dl'));
+ }
+ function leaveDetail(){
+  if(!detM)return;detM=null;detSeq++;bodyEl.classList.remove('indet');detEl.hidden=true;detEl.replaceChildren();clearHash();
+ }
+ function backToList(){if(!detM)return;leaveDetail();render();bodyEl.scrollTop=listScroll}
+ // opening a #workshop=ID link (on load, or pasted into this tab) jumps straight to that map
+ function route(){
+  const id=hashId();
+  if(id==null){if(detM)backToList();return}
+  if(detM&&detM.id===id)return;
+  closePicker(false);
+  if(!modal||!modal.classList.contains('open'))openModal(true);
+  showDetail(all.find(x=>x.id===id)||{id,idx:0,title:'Map '+id,mapper:'',stars:null,len:0,cover:'',ranked:null,explicit:null,tags:[],date:null,plays:0,likes:0});
  }
  // ---- source picker (shown every time the workshop is opened) ----
  let pick=null;
@@ -6994,11 +7141,11 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(k!=='rhythia')return; // Webthia and Hybrid are not available yet
   closePicker(false);openModal();
  }
- function openModal(){
+ function openModal(noFocus){
   if(!modal)build();
   modal.classList.add('open');modal.setAttribute('aria-hidden','false');
   if(!all.length&&!busy)reload();else render();
-  setTimeout(()=>ui.q.focus(),0);
+  if(!noFocus)setTimeout(()=>ui.q.focus(),0);
  }
  function open(){
   if(modal&&modal.classList.contains('open'))return;
@@ -7006,10 +7153,11 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function close(){
   closePicker(false);
-  if(!modal)return;closePresets();modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+  if(!modal)return;leaveDetail();closePresets();modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
   try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
  }
  window.openWorkshop=open;window.closeWorkshop=close;
+ addEventListener('hashchange',route);setTimeout(route,300);
 })();
 </script>
 
