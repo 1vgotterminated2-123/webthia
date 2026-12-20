@@ -233,6 +233,12 @@ header button{border-radius:4px!important;background:#222}header .hic{background
 #rRP{font-size:16px;font-weight:900;color:#fff}
 
 /* player profile */
+#profileModal .phead .pavatar{display:grid!important;place-items:center;width:58px;height:58px;flex:0 0 58px;border-radius:50%;overflow:hidden;background:#777;color:#111;font-weight:900;font-size:25px}
+#profileModal .pavatar img{width:100%;height:100%;object-fit:cover}
+header #profileBtn:before{content:none!important}
+header #profileBtn #headerAvatar{grid-row:span 2;width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#bbb;color:#111;font-size:19px;font-weight:900}
+header #profileBtn #headerAvatar img{width:100%;height:100%;object-fit:cover}
+
 #profileBtn{cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;border:0;background:#ffffff08;border-radius:8px;min-width:190px}#profileBtn:hover{background:#ffffff16}
 #profileModal{position:fixed;inset:0;z-index:30;display:none;place-items:start;background:#000b;padding:32px 16px 16px clamp(16px,15.4vw,295px);overflow:auto}#profileModal.open{display:grid}
 .pmodal{width:min(500px,calc(100vw - clamp(16px,15.4vw,295px) - 32px));max-height:calc(100vh - 48px);overflow:visible;background:transparent;border:0;border-radius:0;padding:0;box-shadow:none;display:flex;flex-direction:column;gap:12px}
@@ -1069,7 +1075,7 @@ html body #list.rows{padding:0 0 20px!important}
 </head>
 <body>
 <div id="menu"><div id="mbg"></div>
-<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.whm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
+<header><h1 id="profileBtn" role="button" tabindex="0" title="Open player profile"><span id="headerAvatar" aria-hidden="true">P</span><span id="who">Player</span><small id="total"></small></h1><button id="opt" title="Settings" aria-label="Settings">⚙</button><button id="imp" title="Import maps" aria-label="Import maps">⤓</button><button id="fs" title="Fullscreen (F)">⛶</button><button id="colTab">Collections</button><button id="allTab" class="on">All Maps</button><input id="search" placeholder="Search map" aria-label="Search map"><input type="file" id="file" multiple accept=".sspm,.rhm,.whm,.rhs,.whr,audio/*,.json,.txt" hidden></header>
 <main>
 <section id="detail">
  <div class="top"><img id="dCover" alt=""><div class="board"><button id="qLock">Lock</button><button id="qSpin">Spin</button><small id="dBest"></small></div></div>
@@ -1099,7 +1105,7 @@ html body #list.rows{padding:0 0 20px!important}
 <small id="sMsg" style="margin-bottom:6px">Import a .rhs or .json file, or drop it anywhere.</small>
 <input type="file" id="sfile" accept=".whs,.rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden><input type="file" id="bfile" accept="image/*" hidden></div>
 </div>
-<div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
+<div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><section class="psection" id="profileEdit" style="padding:12px 16px;background:#101012;border:1px solid #ffffff20;border-radius:10px"><h3 style="margin:0 0 8px">Customize profile</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="profileNameInput" maxlength="24" placeholder="Your display name" aria-label="Display name" style="flex:1;min-width:140px"><button type="button" id="profilePfpBtn">Change PFP</button><button type="button" id="profileSaveBtn">Save profile</button><button type="button" id="profilePfpClear">Remove PFP</button><input type="file" id="profilePfpFile" accept="image/*" hidden></div><small id="profileEditMsg" style="display:block;margin-top:7px;color:#aaa">Your name and picture are included in newly saved replays.</small></section><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
 <div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Temporary. Ranked status is saved in this browser only.</small><button id="aClose">Close</button></div>
 <div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><label id="aAutoW" class="aauto" title="Every map you add from now on is ranked automatically"><input type="checkbox" id="aAuto"><span>Auto rank new maps</span></label><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div><div id="aList"></div></div></div>
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
@@ -1959,40 +1965,81 @@ async function carryMapHistoryIntoBuiltIn(oldIds,rec){
 }
 async function loadRepositoryBuiltIns(){
  const repo=githubRepoFromPage();if(!repo)return;
- const base='https://api.github.com/repos/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo)+'/contents/';
- const found=[];
- async function walk(path){
-  const res=await fetch(base+path.split('/').map(encodeURIComponent).join('/'),{headers:{Accept:'application/vnd.github+json'}});
-  if(!res.ok)throw new Error('GitHub returned '+res.status+' for '+path);
-  const items=await res.json();if(!Array.isArray(items))return;
-  for(const item of items){
-   if(item.type==='dir')await walk(item.path);
-   else if(item.type==='file'&&/\.(sspm|rhm|whm)$/i.test(item.name)&&item.download_url)found.push(item);
+ const api='https://api.github.com/repos/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo);
+ const found=[];let scanComplete=false;
+ async function fetchRetry(url,options={},tries=4){
+  let last;
+  for(let attempt=0;attempt<tries;attempt++){
+   try{
+    const res=await fetch(url,{...options,cache:attempt?'no-store':'default'});
+    if(res.ok)return res;
+    last=new Error('HTTP '+res.status+' '+res.statusText);
+    if(res.status===404||res.status===401||res.status===403)break;
+   }catch(e){last=e}
+   if(attempt<tries-1)await new Promise(r=>setTimeout(r,350*(attempt+1)));
   }
+  throw last||new Error('Download failed');
  }
  try{
-  await walk('built-in');
-  const keep=[];
-  for(const item of found){
-   const id='builtin:'+item.path;
-   try{
-    const res=await fetch(item.download_url);if(!res.ok)throw new Error('download '+res.status);
-    const file=new File([await res.arrayBuffer()],item.name,{type:'application/octet-stream'});
-    const m=await parseMapBuf(await file.arrayBuffer());
-    const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,name:m.name||item.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
-    // Match prior imports by their SSPM key first, then by exact title + mapper.
-    const titleKey=normBuiltInMatch(rec.name),mapperKey=normBuiltInMatch(rec.mapper),oldCopies=library.filter(x=>!isBuiltIn(x)&&x.kind==='sspm'&&((m.key&&String(x.id)==='s:'+String(m.key))||(normBuiltInMatch(x.name)===titleKey&&normBuiltInMatch(x.mapper)===mapperKey)));
-    const old=library.find(x=>x.id===id),audioCopy=oldCopies.find(x=>x.audio);if((old?.audio||audioCopy?.audio)&&!rec.audio)rec.audio=old?.audio||audioCopy.audio;
-    await carryMapHistoryIntoBuiltIn(oldCopies.map(x=>x.id),rec);
-    await put(rec);const r=load('rhythiaRanked');delete r[id];save('rhythiaRanked',r);keep.push(id);if(!selected?.id)selected=rec;
-    cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id);
-   }catch(e){console.warn('Could not load built-in map',item.path,e)}
+  // The recursive Git tree endpoint avoids missing entries from large/nested Contents listings.
+  const metaRes=await fetchRetry(api,{headers:{Accept:'application/vnd.github+json'}});
+  const meta=await metaRes.json();
+  if(!meta.default_branch)throw new Error('Could not determine the repository default branch');
+  const treeRes=await fetchRetry(api+'/git/trees/'+encodeURIComponent(meta.default_branch)+'?recursive=1',{headers:{Accept:'application/vnd.github+json'}});
+  const tree=await treeRes.json();
+  if(!Array.isArray(tree.tree))throw new Error('GitHub returned an invalid repository tree');
+  if(tree.truncated)throw new Error('GitHub truncated the repository file listing; split built-in maps into subfolders or reduce repository size');
+  for(const item of tree.tree){
+   if(item.type==='blob'&&/^built-in\/.+\.(sspm|rhm|whm)$/i.test(item.path))found.push(item);
   }
-  // Remove stale cached copies when files have been removed from the repository.
-  const stale=library.filter(m=>isBuiltIn(m)&&!keep.includes(m.id)).map(m=>m.id);
-  if(stale.length){if(db)try{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');stale.forEach(id=>st.delete(id))}catch{}library=library.filter(m=>!stale.includes(m.id))}
+  scanComplete=true;
+  const keep=[],failures=[];let cursor=0;
+  async function worker(){
+   while(cursor<found.length){
+    const item=found[cursor++],id='builtin:'+item.path;
+    try{
+     const raw='https://raw.githubusercontent.com/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo)+'/'+encodeURIComponent(meta.default_branch)+'/'+item.path.split('/').map(encodeURIComponent).join('/');
+     const res=await fetchRetry(raw,{},4),buf=await res.arrayBuffer();
+     if(!buf.byteLength)throw new Error('empty file');
+     const file=new File([buf],item.path.split('/').pop(),{type:'application/octet-stream'});
+     const m=await parseMapBuf(buf);
+     if(!Array.isArray(m.notes)||!m.notes.length)throw new Error('map contains no readable notes');
+     const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,name:m.name||file.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
+     const titleKey=normBuiltInMatch(rec.name),mapperKey=normBuiltInMatch(rec.mapper),diffKey=normBuiltInMatch(rec.diff);
+     // Match the map's embedded identity, never its disk filename or repository path.
+     // Difficulty is included when both files provide it; older imports may lack this field.
+     const oldCopies=library.filter(x=>{
+      if(isBuiltIn(x)||x.kind!=='sspm')return false;
+      if(m.key&&String(x.id)==='s:'+String(m.key))return true;
+      const sameTitle=normBuiltInMatch(x.name)===titleKey;
+      const sameMapper=normBuiltInMatch(x.mapper||'Unknown')===mapperKey;
+      const oldDiff=normBuiltInMatch(x.diff);
+      return sameTitle&&sameMapper&&(!diffKey||!oldDiff||oldDiff===diffKey);
+     });
+     const old=library.find(x=>x.id===id),audioCopy=oldCopies.find(x=>x.audio);
+     if((old?.audio||audioCopy?.audio)&&!rec.audio)rec.audio=old?.audio||audioCopy.audio;
+     await carryMapHistoryIntoBuiltIn(oldCopies.map(x=>x.id),rec);
+     await put(rec);
+     const ranked=load('rhythiaRanked')||{};delete ranked[id];save('rhythiaRanked',ranked);
+     keep.push(id);
+     if(!selected?.id)selected=rec;
+     cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id);
+    }catch(e){failures.push(item.path+': '+(e?.message||'could not load'));console.warn('Could not load built-in map',item.path,e)}
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(4,found.length)},()=>worker()));
+  // Never delete cached built-ins after a partial sync: transient errors must not erase maps.
+  if(scanComplete&&failures.length===0){
+   const stale=library.filter(m=>isBuiltIn(m)&&!keep.includes(m.id)).map(m=>m.id);
+   if(stale.length){
+    if(db)try{await new Promise((ok,no)=>{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');stale.forEach(id=>st.delete(id));tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(tx.error)})}catch(e){console.warn('Could not remove stale built-in map cache',e)}
+    library=library.filter(m=>!stale.includes(m.id));
+   }
+  }
   render();showRP();
- }catch(e){console.warn('Built-in map sync failed:',e);say('Could not load repository built-in maps: '+(e?.message||'check that this is a public GitHub Pages repository with a built-in folder.'))}
+  if(failures.length)say('Loaded '+keep.length+' of '+found.length+' built-in maps. Some files failed; existing cached maps were kept. Check the console for file names.');
+  else if(!found.length)say('No .sspm, .rhm, or .whm maps found in the repository built-in folder.');
+ }catch(e){console.warn('Built-in map sync failed:',e);say('Could not sync repository built-in maps: '+(e?.message||'check repository access and the built-in folder.'))}
 }
 
 /* ---------- download a map from a rhythia.com link or ID ---------- */
@@ -3237,9 +3284,9 @@ function renderLocalPlays(){
  rows.forEach((p,i)=>{
   const row=document.createElement('button');row.type='button';row.className='lbr'+(i<3?' g'+(i+1):'');
   const rank=document.createElement('b');rank.className='lrank';rank.textContent='#'+(i+1);
-  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent='P';
+  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();if(p.playerAvatar){const im=document.createElement('img');im.src=p.playerAvatar;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
   const mid=document.createElement('span');mid.className='lmid';
-  const name=document.createElement('b');name.textContent='Player';
+  const name=document.createElement('b');name.textContent=p.playerName||'Player';
   const detail=document.createElement('small');
   const accS=nA(p.acc).toFixed(2)+'%',rpS=nR(p)+' RP',speed=(p.speed||1)+'x',g=p.grade||gradeOf(nA(p.acc));
   // RP sort: big value is "n RP" and the small line shows the plain letter grade. Accuracy sort: big value is the styled grade.
@@ -3255,6 +3302,11 @@ function renderLocalPlays(){
 }
 // RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
 const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1):(Number(p.rp)||0)):(p.rp||0);
+function showRunIdentity(name,avatar,label){
+ const root=$('rPlayed');if(!root)return;root.textContent='';
+ if(avatar&&String(avatar).startsWith('data:image/')){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
+ const span=document.createElement('span');span.textContent=(name||'Player')+' • '+label;root.append(span);
+}
 async function showSavedPlay(p,loud,imported=false){
  p=await hydratePlay(p);
  await ensureReplayMap(p,loud);
@@ -3263,7 +3315,7 @@ async function showSavedPlay(p,loud,imported=false){
  LAST={start:Number(p.from)>0?p.from-1500*(p.speed||1):undefined,m,notes:p.notes||[],rec:p.rec||[],speed:p.speed||1,win:p.win??S.window,early:p.early??S.early,half:p.half??S.hitbox/2,off:p.off||0,end:p.end||0,endT:p.endT||p.end||0,mods:p.mods||[],noFail:p.noFail,pauses:p.pauses||0,stars:p.stars||0,tier:p.tier,hp:HP[p.tier]||HP.Hard,buffer:null,breaks:new Set(p.breaks||[]),hlog:p.hlog||[],score:p.score||0,hits:p.hits||0,miss:p.miss||0,max:p.max||0,grade:p.grade||gradeOf(Number(p.acc||0)),rp:p.failed?0:(p.rp||0)};
  LAST.entry=p;LAST.saved=!imported;LAST.imported=!!imported;
  $('rTitle').textContent=p.mapName||m.name;$('rDiff').textContent=p.diff&&p.diff!=='N/A'?'< '+p.diff+' >':'';$('rDiff').style.color=TIER_COL[p.tier]||'';
- $('rBy').textContent='by '+(p.mapper||'Unknown');$('rPlayed').textContent=p.date?'Played on '+new Date(p.date).toLocaleString():'Saved play';
+ $('rBy').textContent='by '+(p.mapper||'Unknown');showRunIdentity(p.playerName,p.playerAvatar,p.date?'Played on '+new Date(p.date).toLocaleString():'Saved play');
  const gd=$('rGrade'),savedHasHits=Number(p.hits)>0,savedGrade=savedHasHits?(p.grade||gradeOf(Number(p.acc||0))):'';gd.textContent=savedGrade;gd.hidden=!savedGrade;gd.style.color=GRADE_COL[savedGrade]||'#fff';
  $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
  const st=$('rStats');st.textContent='';
@@ -3322,11 +3374,40 @@ function deletePlay(p,skipConfirm){
  if(!((hist[id]||[]).some(q=>!(Number(q.from)>0))||sc[id]?.length)){const b=load('rhythiaBest');if(id in b){delete b[id];save('rhythiaBest',b)}}
  showRP();renderProfile();renderLocalPlays();return true;
 }
+
+const PROFILE_KEY='webthiaPlayerProfile1';
+function readPlayerProfile(){let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}return{name:String(p.name||'Player').trim().slice(0,24)||'Player',avatar:typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:''}}
+let PLAYER_PROFILE=readPlayerProfile();
+function applyPlayerIdentity(){
+ const name=PLAYER_PROFILE.name||'Player',avatar=PLAYER_PROFILE.avatar;
+ $('who').textContent=name;
+ const ha=$('headerAvatar');if(ha){ha.textContent=name[0].toUpperCase();ha.replaceChildren();if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';ha.append(im)}}
+ const a=$('pAvatar');if(a){a.textContent=name[0].toUpperCase();a.replaceChildren();if(avatar){const im=document.createElement('img');im.src=avatar;im.alt=name+"'s profile picture";a.append(im)}else a.textContent=name[0].toUpperCase()}
+}
+function savePlayerProfile(){
+ const field=$('profileNameInput'),name=String(field?.value||'').trim();
+ if(!name)return $('profileEditMsg').textContent='Please enter a display name.';
+ PLAYER_PROFILE.name=name.slice(0,24);
+ try{localStorage.setItem(PROFILE_KEY,JSON.stringify(PLAYER_PROFILE))}catch{return $('profileEditMsg').textContent='Could not save profile. Try a smaller picture.'}
+ applyPlayerIdentity();$('profileEditMsg').textContent='Profile saved! New plays and replay exports will include this name and PFP.';renderProfile();renderLocalPlays();
+}
+function setPlayerAvatarFile(file){
+ if(!file||!file.type.startsWith('image/'))return;
+ const reader=new FileReader();reader.onload=()=>{
+  const im=new Image();im.onload=()=>{
+   const c=document.createElement('canvas'),side=128;c.width=side;c.height=side;const ctx=c.getContext('2d');
+   const scale=Math.max(side/im.width,side/im.height),w=im.width*scale,h=im.height*scale;
+   ctx.drawImage(im,(side-w)/2,(side-h)/2,w,h);
+   PLAYER_PROFILE.avatar=c.toDataURL('image/jpeg',.82);
+   try{localStorage.setItem(PROFILE_KEY,JSON.stringify(PLAYER_PROFILE));applyPlayerIdentity();$('profileEditMsg').textContent='Picture updated. Press Save profile to save your name too.'}catch{$('profileEditMsg').textContent='That picture could not be saved.'}
+  };im.onerror=()=>$('profileEditMsg').textContent='Could not read that image.';im.src=reader.result;
+ };reader.readAsDataURL(file);
+}
 function renderProfile(){
- const name=$('who').textContent.trim()||'Player',scores=allSavedScores();
+ const name=PLAYER_PROFILE.name||'Player',scores=allSavedScores();
  {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<b></b><div><i></i><span></span></div><button type="button">Refresh</button>';c.querySelector('button').onclick=renderProfile;document.querySelector('#profileModal .pbody').prepend(c)}
  const rp=Number(($('total').textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));c.querySelector('b').textContent=rp>=5000?'Master':rp>=3000?'Candidate Master':'Road to Master';c.querySelector('i').style.width=Math.min(100,rp/50)+'%';c.querySelector('span').textContent=rp.toLocaleString()+' / 5,000 RP • Master'}
- $('pName').textContent=name;$('pAvatar').textContent=name[0].toUpperCase();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
+ $('pName').textContent=name;applyPlayerIdentity();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
  const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;$('pBestAcc').textContent=scores.length?bestAcc.toFixed(2)+'%':'—';
  const rank={SS:7,S:6,A:5,B:4,C:3,D:2,F:1};const best=scores.reduce((a,p)=>(rank[p.grade||gradeOf(Number(p.acc)||0)]||0)>(rank[a?.grade||'']||0)?p:a,null);
  $('pBestGrade').textContent=best?(best.grade||gradeOf(Number(best.acc)||0)):'—';
@@ -3351,7 +3432,7 @@ function renderProfile(){
   const e=entryOf.get(p.mapId);if(!e||(Number(p.rp)||0)<=0)return p;
   return bestPlay.get(p.mapId)===p?{...p,rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}:{...p,rpNote:'below your best'}}),'Play a map to start building your recent scores.');
 }
-function openProfile(){renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
+function openProfile(){$('profileNameInput').value=PLAYER_PROFILE.name||'Player';renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
 
 function finish(failed,endAt){setPB(false);
@@ -3378,11 +3459,12 @@ function finish(failed,endAt){setPB(false);
   setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
  if(!failed&&!G.noFail&&!G.from&&!G.m.test&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from&&!G.m.test){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
- const entry={mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
+ const entry={playerName:PLAYER_PROFILE.name||'Player',playerAvatar:PLAYER_PROFILE.avatar||'',mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
    score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endAt:clamp(endAt,G.from||0,G.end),from:G.from||0,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')};
+ showRunIdentity(entry.playerName,entry.playerAvatar,'Played just now');
  LAST.entry=entry;LAST.saved=!G.from&&!G.m.test; // practice runs are not stored; their replay stays watchable from this results screen
  if(!G.from&&!G.m.test){
   entry.uid=playUid(entry);
@@ -3559,6 +3641,7 @@ addEventListener('paste',e=>{ // paste a rhythia.com link anywhere on the menu (
  getRhythiaMap(t)});
 $('imp').onclick=()=>$('file').click();
 {const pb=$('pauseBtn');pb.onmousedown=e=>e.preventDefault();pb.onclick=e=>{e.stopPropagation();pb.blur();if(G&&!G.paused&&!G.over)pause()}}
+$('profileNameInput').value=PLAYER_PROFILE.name;$('profilePfpBtn').onclick=()=>$('profilePfpFile').click();$('profilePfpFile').onchange=e=>{setPlayerAvatarFile(e.target.files?.[0]);e.target.value=''};$('profileSaveBtn').onclick=savePlayerProfile;$('profilePfpClear').onclick=()=>{PLAYER_PROFILE.avatar='';try{localStorage.setItem(PROFILE_KEY,JSON.stringify(PLAYER_PROFILE))}catch{}applyPlayerIdentity();$('profileEditMsg').textContent='Profile picture removed.'};applyPlayerIdentity();
 $('profileBtn').onclick=openProfile;$('profileBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProfile()}};$('pClose').onclick=closeProfile;$('profileModal').onclick=e=>{if(e.target===$('profileModal'))closeProfile()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('profileModal').classList.contains('open'))closeProfile()});
 $('file').onchange=e=>{importFiles([...e.target.files]).then(()=>e.target.value='')};let testPrev=null,testBack=null;
 // Test play from the map editor: runs the map straight from the file and never adds it to All Maps. A modifiers screen comes first; the results
