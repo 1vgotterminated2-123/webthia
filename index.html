@@ -2320,7 +2320,7 @@ async function rhSearchByName(name,mapper){
  rhSearchByName.why='';
  const want=normTitle(name);if(!want||want==='unknown map'){rhSearchByName.why='map has no usable name';return null}
  // try the full name first, then a version without (…) / […] suffixes
- const qs=[...new Set([String(name).trim(),String(name).replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g,' ').replace(/\s+/g,' ').trim()].filter(Boolean))];
+ const base=String(name).replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g,' ').replace(/\s+/g,' ').trim(),qs=[...new Set([String(name).trim(),base,base.includes(' - ')?base.split(' - ').slice(1).join(' - ').trim():''].filter(q=>q&&q.length>=2))];
  const cand=new Map();let lastErr=null,answered=false;
  for(const q of qs){
   let j;try{j=await rhApi('getBeatmaps',{page:1,textFilter:q});answered=true}catch(e){lastErr=e;continue}
@@ -2506,9 +2506,10 @@ function rhythiaMapId(m){
 }
 // ID hidden in the map's own key or file name (e.g. 12345.sspm, rhythia-12345.sspm)
 function rhLocalId(m){
- const num=x=>{const a=/^(?:rhythia[-_ ]?)?(\d{2,9})$/i.exec(String(x||'').replace(/\.[^.]+$/,'').trim());return a?+a[1]:null};
+ const num=x=>{const a=/^(?:rhythia[-_ ]?)?(\d{2,9})(?:[-_ ].*)?$/i.exec(String(x||'').replace(/\.[^.]+$/,'').trim());return a?+a[1]:null};
  return num(String(m.id||'').replace(/^s:/,''))??num(m.file&&m.file.name);
 }
+window.__rh={rhApi,getOneRhythiaMap,has:id=>library.some(m=>rhythiaMapId(m)===id)};
 async function exportSelectedRhythiaIds(ids){
  const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
  const save1=async m=>{if(db)try{await req(store('readwrite').put(m))}catch{}};
@@ -3759,6 +3760,8 @@ function renderProfile(){
 window.renderProfile=renderProfile; // lets the account script refresh the card (Refresh button, leaderboard result)
 function openProfile(){$('profileNameInput').value=PLAYER_PROFILE.name||'Player';renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
+// Expose the local profile opener: this script is wrapped in an IIFE, and the leaderboard calls window.openProfile() when a player clicks their own row.
+window.openProfile=openProfile;window.closeProfile=closeProfile;
 
 function finish(failed,endAt){setPB(false);
  G.over=true;try{source?.stop()}catch{}
@@ -4275,7 +4278,7 @@ const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.place
 ml.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=ml.value;ml.value='';ml.hidden=true;getRhythiaMap(v)}else if(e.key==='Escape'){ml.value='';ml.hidden=true}};
 $('search').after(ml);
 const icons=document.createElement('div');icons.id='hicons';
-icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5.3 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z',()=>$(onlyMarks?'allTab':'colTab').click()),
+icons.append(mk('hWorkshop','Map workshop (browse rhythia.com)','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z',()=>window.openWorkshop&&window.openWorkshop()),
  mk('opt','Settings','M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
  mk('hLink','Download a map from a rhythia.com link or ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
  mk('imp','Import maps','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
@@ -6328,7 +6331,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const info=el('div','lbinfo'),nm=el('div','lbname');nm.append(el('span',null,p.name),rankIcon(tierFor(p.rp,pos)));
   info.append(nm,el('div','lbmeta','RP: '+Math.round(p.rp)+(p.plays!=null?'  -  Plays: '+p.plays:'')));
   r.append(el('div','lbpos','#'+pos),el('div','lbsep'),avatar(p.name,p.avatar),info);
-  const go=()=>openProfile(p,pos);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
+  const go=()=>openProfile(p,pos,me);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
   return r;
  }
  async function load(force){
@@ -6349,7 +6352,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   }
  }
  /* ---- profile view ---- */
- async function openProfile(p,pos){
+ async function openProfile(p,pos,isMeRow){
   // A click on the signed-in player's own leaderboard row opens the real local profile.
   const ownUid=window.webthiaCloud?.uid?.();
   const ownName=String((typeof PLAYER_PROFILE!=='undefined'&&PLAYER_PROFILE?.name)||'').trim().toLocaleLowerCase();
@@ -6357,7 +6360,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   const clickedName=String(p?.name||'').trim().toLocaleLowerCase();
   // Match by auth UID when available, but also by the locally saved username.
   // A UID mismatch must not prevent the signed-in player from opening their own profile.
-  const isOwnProfile=!!((ownUid&&clickedUid&&clickedUid===String(ownUid))||
+  const isOwnProfile=!!(isMeRow||(ownUid&&clickedUid&&clickedUid===String(ownUid))||
     (ownName&&ownName!=='player'&&clickedName===ownName));
   if(isOwnProfile){
    // Keep the normal profile opener separate from this leaderboard viewer.
@@ -6583,6 +6586,166 @@ html body #menu header #profileBtn,html body header #profileBtn{
 #lbModal .lbprof .viewed-rank>div>i{position:absolute!important;inset:0 auto 0 0!important;display:block!important;height:100%!important;background:color-mix(in srgb,var(--tc) 40%,#0d0d0f)!important;transition:width .3s!important}
 #lbModal .lbprof .viewed-rank>div>span{position:relative!important;display:block!important;padding:0 6px!important;font-size:11.5px!important;line-height:22px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;color:#f2f2f4!important}
 </style>
+<style>
+/* ---- Map workshop: browse rhythia.com maps (opened from the top bar) ---- */
+#wsModal{position:fixed;inset:0;z-index:45;display:none;background:#000c;overflow:hidden;color:#f2f2f4;font-family:inherit}
+#wsModal.open{display:block}
+#wsModal .wswrap{position:absolute;inset:3vh max(12px,6vw);display:flex;flex-direction:column;gap:10px;min-height:0}
+#wsModal .wshead,#wsModal .wsbody{background:#0d0d0f;border:2px solid #ffffff1f;border-radius:14px}
+#wsModal .wshead{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px}
+#wsModal .wshead h2{margin:0;font-size:22px;line-height:1.1;margin-right:6px}
+#wsModal .wshead h2 small{display:block;color:#aaa;font-size:13px;font-weight:700;margin-top:2px}
+#wsModal .wshead input,#wsModal .wshead select{background:#151517;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:9px 11px;font:700 14px inherit;font-family:inherit;min-width:0}
+#wsModal .wshead input[type=search]{flex:1;min-width:160px}
+#wsModal .wshead input[type=number]{width:78px}
+#wsModal .wshead label{display:flex;align-items:center;gap:6px;color:#b9b9c0;font:700 13px inherit;font-family:inherit}
+#wsModal .wsx{width:42px;height:42px;border:0;border-radius:8px;background:#1a1a1d;color:#fff;font-size:22px;cursor:pointer;margin-left:auto}
+#wsModal .wsx:hover{background:#2a2a2e}
+#wsModal .wsbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px;gap:12px}
+#wsModal .wsgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-rows:190px;gap:12px;scrollbar-width:thin;align-content:start}
+#wsModal .wscard{position:relative;border-radius:10px;overflow:hidden;background:#17171b;border:2px solid #ffffff1c;cursor:default}
+#wsModal .wscard:hover{border-color:#ffffff55}
+#wsModal .wscard>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#wsModal .wscard .shade{position:absolute;inset:0;background:linear-gradient(#0000 35%,#000d 100%)}
+#wsModal .wscard .bd{position:absolute;top:8px;left:8px;font:900 10px inherit;font-family:inherit;letter-spacing:.04em;padding:3px 7px;border-radius:5px;background:#1d4fd8;color:#fff}
+#wsModal .wscard .st{position:absolute;top:8px;right:8px;font:800 12px inherit;font-family:inherit;padding:2px 8px;border-radius:6px;background:#0009;color:#e9a6ff}
+#wsModal .wscard .tx{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:2px}
+#wsModal .wscard .tt{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsModal .wscard .mp,#wsModal .wscard .mt{font-size:11px;color:#d0d0d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wsModal .wscard .dl{margin-top:6px;border:0;border-radius:7px;padding:7px 10px;font:800 13px inherit;font-family:inherit;cursor:pointer;background:#fff;color:#111}
+#wsModal .wscard .dl:disabled{cursor:default;background:#2c2c31;color:#bbb}
+#wsModal .wscard .dl.ok{background:#1f6f3a;color:#fff}
+#wsModal .wsmsg{margin:auto;text-align:center;color:#b9b9c0;font-weight:800;font-size:18px;line-height:1.4;padding:20px;max-width:560px}
+#wsModal .wsmsg small{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#8e8e96;word-break:break-word}
+#wsModal .wsmsg button{margin-top:12px;padding:9px 18px;border:0;border-radius:8px;background:#2a2a2d;color:#fff;font:800 14px inherit;font-family:inherit;cursor:pointer}
+#wsModal .wspage{flex:none;display:flex;align-items:center;justify-content:center;gap:12px}
+#wsModal .wspage button{padding:8px 16px;border:0;border-radius:8px;background:#2a2a2d;color:#fff;font:800 14px inherit;font-family:inherit;cursor:pointer}
+#wsModal .wspage button:disabled{opacity:.4;cursor:default}
+#wsModal .wspage span{font-weight:800;color:#b9b9c0;min-width:90px;text-align:center}
+@media(max-width:900px){#wsModal .wswrap{inset:8px}#wsModal .wsgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:170px}}
+</style>
+<script>
+(()=>{
+ const RH=()=>window.__rh;
+ let modal,grid,pageLbl,prevB,nextB,qIn,statusSel,sortSel,minIn,maxIn,page=1,seq=0,raw=[],lastQ='',timer=0,lastFocus=null;
+ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+ const STATIC='https://static.rhythia.com/';
+ // The Rhythia API's field names aren't documented, so read the common spellings.
+ const first=(o,keys)=>{for(const k of keys){const v=o[k];if(v!=null&&v!=='')return v}return null};
+ const strOf=v=>typeof v==='string'?v:(v&&typeof v==='object'?first(v,['username','name','displayName','nickname']):null);
+ function norm(v){
+  let cover=first(v,['image','imageUrl','cover','coverUrl','thumbnail','thumbnailUrl','artwork','bg']);
+  if(typeof cover!=='string')cover='';else if(cover&&!/^(https?:|data:)/i.test(cover))cover=STATIC+cover.replace(/^\/+/,'');
+  const st=first(v,['starRating','stars','star','difficulty','sr','rating']);
+  let len=Number(first(v,['length','duration','songLength','time']));if(!Number.isFinite(len))len=0;if(len>3600)len/=1000;
+  const status=String(first(v,['status','ranked','rankedStatus','state'])??'');
+  return{id:+v.id,title:String(v.title??v.name??v.songName??v.song??'Map '+v.id),
+   mapper:strOf(first(v,['ownerUsername','ownerName','mapper','mapperName','creator','owner','author','uploader']))||'',
+   stars:Number.isFinite(Number(st))?Number(st):null,len,cover,
+   ranked:/^(ranked|true|1|approved)$/i.test(status)||v.ranked===true,
+   plays:Number(first(v,['playcount','plays','playCount']))||null};
+ }
+ function collect(j){
+  const out=new Map(),walk=x=>{
+   if(Array.isArray(x))return x.forEach(walk);
+   if(x&&typeof x==='object'){
+    const t=x.title??x.name??x.songName??x.song;
+    if(Number.isFinite(+x.id)&&+x.id>0&&typeof t==='string'){out.set(+x.id,norm(x));return}
+    Object.values(x).forEach(walk);
+   }};
+  walk(j);return[...out.values()];
+ }
+ const fmtLen=s=>s?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
+ function msg(t,sub,retry){
+  grid.replaceChildren();const m=el('div','wsmsg',t);if(sub)m.append(el('small',null,sub));
+  if(retry){const b=el('button',null,'Try again');b.onclick=retry;m.append(b)}grid.append(m);
+ }
+ function card(m){
+  const c=el('div','wscard');
+  if(m.cover){const im=document.createElement('img');im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';im.src=m.cover;im.onerror=()=>im.remove();c.append(im)}
+  c.append(el('div','shade'));
+  if(m.ranked)c.append(el('div','bd','RANKED'));
+  if(m.stars!=null)c.append(el('div','st','\u2605 '+m.stars.toFixed(2)));
+  const tx=el('div','tx');tx.append(el('div','tt',m.title),el('div','mp',m.mapper?'Mapped by '+m.mapper:''),
+   el('div','mt',[m.stars!=null?m.stars.toFixed(2)+' stars':'',fmtLen(m.len),m.plays?m.plays+' plays':''].filter(Boolean).join(' - ')));
+  const b=el('button','dl');b.type='button';
+  const mark=()=>{b.textContent='In your library';b.disabled=true;b.classList.add('ok')};
+  if(RH()?.has(m.id))mark();else{
+   b.textContent='Download';
+   b.onclick=async()=>{b.disabled=true;b.textContent='Downloading\u2026';
+    let ok=false;try{ok=await RH().getOneRhythiaMap({id:m.id})}catch(e){console.error(e)}
+    if(ok)mark();else{b.disabled=false;b.textContent='Failed \u2014 retry'}};
+  }
+  tx.append(b);c.append(tx);return c;
+ }
+ function show(){
+  // The site's own paging is kept; stars / status / sort are applied to the page that came back.
+  const mn=parseFloat(minIn.value),mx=parseFloat(maxIn.value);
+  let rows=raw.filter(m=>(statusSel.value!=='ranked'||m.ranked)&&(isNaN(mn)||(m.stars!=null&&m.stars>=mn))&&(isNaN(mx)||(m.stars!=null&&m.stars<=mx)));
+  const s=sortSel.value;
+  if(s==='stars-d')rows.sort((a,b)=>(b.stars??-1)-(a.stars??-1));
+  else if(s==='stars-a')rows.sort((a,b)=>(a.stars??99)-(b.stars??99));
+  else if(s==='title')rows.sort((a,b)=>a.title.localeCompare(b.title));
+  if(!rows.length)return msg(raw.length?'No maps on this page match your filters':'No maps found','Try another search or page.');
+  grid.replaceChildren(...rows.map(card));grid.scrollTop=0;
+ }
+ async function load(p){
+  const my=++seq;page=Math.max(1,p||1);lastQ=qIn.value.trim();
+  pageLbl.textContent='Page '+page;prevB.disabled=true;nextB.disabled=true;
+  msg('Loading maps from rhythia.com\u2026');
+  try{
+   if(!RH())throw new Error('The map downloader is not available in this build.');
+   let j;
+   try{j=await RH().rhApi('getBeatmaps',{page,textFilter:lastQ})}
+   catch(e){if(lastQ)throw e;j=await RH().rhApi('getBeatmaps',{page})} // some servers reject an empty filter
+   if(my!==seq)return;
+   raw=collect(j);
+   if(!raw.length&&j&&typeof j==='object'){console.warn('[Webthia] workshop: unreadable getBeatmaps response',j)}
+   prevB.disabled=page<=1;nextB.disabled=!raw.length;
+   if(!raw.length)return msg(lastQ?'No maps found for \u201c'+lastQ+'\u201d':'No maps found',page>1?'That is the end of the list.':'If you expected results, open the browser console: the raw response is logged there.');
+   show();
+  }catch(e){
+   if(my!==seq)return;console.warn('[Webthia] workshop',e);
+   prevB.disabled=page<=1;
+   msg('Couldn\u2019t load rhythia.com maps',String(e&&e.message||e).slice(0,220)+' \u2014 browsers can block this; run rhythia_helper.py or open the page from your site.',()=>load(page));
+  }
+ }
+ function build(){
+  modal=el('div');modal.id='wsModal';modal.setAttribute('aria-hidden','true');
+  const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2','','Map workshop');title.append(el('small',null,'Browse and download maps from rhythia.com'));
+  qIn=document.createElement('input');qIn.type='search';qIn.placeholder='Search maps';qIn.setAttribute('aria-label','Search rhythia.com maps');qIn.autocomplete='off';
+  qIn.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){clearTimeout(timer);load(1)}else if(e.key==='Escape'){e.preventDefault();close()}};
+  qIn.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load(1),450)};
+  statusSel=document.createElement('select');statusSel.setAttribute('aria-label','Status');for(const[v,t]of[['all','All maps'],['ranked','Ranked only']])statusSel.append(new Option(t,v));
+  sortSel=document.createElement('select');sortSel.setAttribute('aria-label','Sort');for(const[v,t]of[['site','Site order'],['stars-d','Stars: high to low'],['stars-a','Stars: low to high'],['title','Title A\u2013Z']])sortSel.append(new Option(t,v));
+  minIn=document.createElement('input');minIn.type='number';minIn.min='0';minIn.step='0.1';minIn.placeholder='min';minIn.setAttribute('aria-label','Minimum stars');
+  maxIn=document.createElement('input');maxIn.type='number';maxIn.min='0';maxIn.step='0.1';maxIn.placeholder='max';maxIn.setAttribute('aria-label','Maximum stars');
+  for(const i of[minIn,maxIn])i.onkeydown=e=>e.stopPropagation();
+  for(const i of[statusSel,sortSel,minIn,maxIn])i.onchange=()=>raw.length&&show();
+  const stars=el('label',null,'\u2605');stars.append(minIn,el('span',null,'\u2013'),maxIn);
+  const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();
+  head.append(title,qIn,statusSel,stars,sortSel,x);
+  const body=el('div','wsbody');grid=el('div','wsgrid');
+  const pg=el('div','wspage');prevB=el('button',null,'\u2039 Prev');nextB=el('button',null,'Next \u203A');pageLbl=el('span',null,'Page 1');
+  prevB.onclick=()=>load(page-1);nextB.onclick=()=>load(page+1);pg.append(prevB,pageLbl,nextB);
+  body.append(grid,pg);wrap.append(head,body);modal.append(wrap);document.body.append(modal);
+  modal.onclick=e=>{if(e.target===modal)close()};
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){e.stopPropagation();close()}},true);
+ }
+ function open(){
+  if(!modal)build();
+  lastFocus=document.activeElement;modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+  if(!raw.length||grid.querySelector('.wsmsg'))load(page);
+  setTimeout(()=>qIn.focus(),0);
+ }
+ function close(){
+  if(!modal)return;seq++;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+  try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
+ }
+ window.openWorkshop=open;window.closeWorkshop=close;
+})();
+</script>
+
 </body>
 </html>
 
