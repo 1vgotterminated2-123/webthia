@@ -2004,7 +2004,13 @@ async function carryMapHistoryIntoBuiltIn(oldIds,rec){
   const oldPlays=hist[oldId]||[];
   if(oldPlays.length){
    const dest=hist[rec.id]||(hist[rec.id]=[]);
-   for(const play of oldPlays){play.mapId=rec.id;play.mapName=rec.name;play.mapper=rec.mapper||'Unknown';play.diff=rec.diff||play.diff; if(!dest.some(x=>x.uid&&x.uid===play.uid))dest.push(play);if(play.uid)playsOnDisk.delete(play.uid)}
+   for(const play of oldPlays){
+    play.mapId=rec.id;play.mapName=rec.name;play.mapper=rec.mapper||'Unknown';play.diff=rec.diff||play.diff;
+    const duplicate=dest.some(x=>(x.uid&&play.uid&&x.uid===play.uid)||
+     (String(x.date||'')===String(play.date||'')&&Number(x.score||0)===Number(play.score||0)&&Number(x.acc||0)===Number(play.acc||0)));
+    if(!duplicate)dest.push(play);
+    if(play.uid)playsOnDisk.delete(play.uid);
+   }
    delete hist[oldId];changed=true;
   }
   if(Array.isArray(scores[oldId])&&scores[oldId].length){const dest=scores[rec.id]||(scores[rec.id]=[]);for(const play of scores[oldId]){const q={...play,mapId:rec.id,mapName:rec.name,mapper:rec.mapper||'Unknown',diff:rec.diff||play.diff};if(!dest.some(x=>Number(x.score||0)===Number(q.score||0)&&Number(x.acc||0)===Number(q.acc||0)))dest.push(q)}delete scores[oldId];changed=true}
@@ -2065,7 +2071,9 @@ async function loadRepositoryBuiltIns(){
      // Match the map's embedded identity, never its disk filename or repository path.
      // Difficulty is included when both files provide it; older imports may lack this field.
      const oldCopies=library.filter(x=>{
-      if(isBuiltIn(x)||x.kind!=='sspm')return false;
+      if(x.id===id||x.kind!=='sspm')return false;
+      // Prefer the embedded map identity. Also reconcile older copies and previous
+      // repository paths by matching their displayed map metadata.
       if(m.key&&String(x.id)==='s:'+String(m.key))return true;
       const sameTitle=normBuiltInMatch(x.name)===titleKey;
       const sameMapper=normBuiltInMatch(x.mapper||'Unknown')===mapperKey;
@@ -3051,6 +3059,7 @@ function hud(t){
 }
 // In-game leaderboard (left of the stats column): live run ranked against your saved runs on this map.
 const boardTilesCache=new Map();
+const hudAvatarImages=new Map();
 // Mod tiles for a leaderboard row (speed tile only when the speed isn't 1x, like Rhythia's leaderboard).
 function boardTiles(sp,nf,m){const k=sp+'|'+nf+'|'+JSON.stringify(m||{});let t=boardTilesCache.get(k);if(!t){t=activeMods(sp,nf,m||{}).map(svg=>({svg,speed:isSpTile(svg)}));if(Math.abs(sp-1)<.001)t=t.filter(x=>!x.speed);if(boardTilesCache.size>200)boardTilesCache.clear();boardTilesCache.set(k,t)}return t}
 function drawHudBoard(u,lx){
@@ -3064,12 +3073,19 @@ function drawHudBoard(u,lx){
  if(!below&&!corner)ub=Math.min(ub,H*.9/(6*Math.max(46,30*S.fontSize+10))); // six rows must fit the screen height
  const judged=G.hits+G.miss,acc=judged?G.hits/judged*100:100;
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
-  G.boardOld=(savedPlays()[G.m.id]||[]).filter(p=>!(Number(p.from)>0)&&!p.failed).map((p,i)=>({k:'o'+i,speed:Number(p.speed)||1,tiles:boardTiles(Number(p.speed)||1,!!p.noFail,p.mods),name:nm(p.playerName)||nm(p.username)||name,rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
+  const replayEntry=(G.viewer||G.replay)&&G.from==='results'?LAST?.entry:null;
+  G.boardOld=(savedPlays()[G.m.id]||[]).filter(p=>{
+   if(Number(p.from)>0||p.failed)return false;
+   // The replay being watched is already represented by the live row.
+   if(replayEntry&&(p.uid&&replayEntry.uid?p.uid===replayEntry.uid:
+      (String(p.date||'')===String(replayEntry.date||'')&&Number(p.score||0)===Number(replayEntry.score||0))))return false;
+   return true;
+  }).map((p,i)=>({k:'o'+i,speed:Number(p.speed)||1,tiles:boardTiles(Number(p.speed)||1,!!p.noFail,p.mods),name:nm(p.playerName)||nm(p.username)||name,avatar:p.playerAvatar||'',rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
   G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
  const auto=G.from==='menu'; // the Auto viewer is a no-fail run, but it still earns RP like a normal play
  const eligible=(auto||!G.noFail)&&!G.pauses&&(G.viewer||G.replay||isRanked(G.m));
  if(!(G.stars>0))G.stars=rate(G.notes,1); // saved replays can carry 0 stars
- const live={k:'live',none:!judged,name:G.boardName,rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
+ const live={k:'live',none:!judged,name:G.boardName,avatar:G.boardName==='You'?(LAST?.entry?.playerAvatar||PLAYER_PROFILE.avatar||''):(G.boardName===name?PLAYER_PROFILE.avatar||'':''),rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
  const nr=below?3:6;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
@@ -3088,8 +3104,19 @@ function drawHudBoard(u,lx){
  for(const e of [...A.values()].sort((a,b)=>a.on-b.on||a.s-b.s)){
   const r=e.row,y=yOf(e.s),ay=y-11.5*ub*fs,al=S.hudOpacity*clamp(e.a,0,1);
   ctx.globalAlpha=al;
-  rr(x0,ay,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
-  tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,ay+av*.7,av*.55,'#2a2a2a','center',900);
+  const avatarUrl=typeof r.avatar==='string'&&r.avatar.startsWith('data:image/')?r.avatar:'';
+  let avatarImage=avatarUrl?hudAvatarImages.get(avatarUrl):null;
+  if(avatarUrl&&!avatarImage){
+   avatarImage=new Image();hudAvatarImages.set(avatarUrl,avatarImage);
+   avatarImage.onload=()=>{if(G)draw(now())};avatarImage.onerror=()=>hudAvatarImages.delete(avatarUrl);
+   avatarImage.src=avatarUrl;
+  }
+  if(avatarImage?.complete&&avatarImage.naturalWidth){
+   ctx.save();ctx.beginPath();ctx.arc(x0+av/2,ay+av/2,av*.5,0,Math.PI*2);ctx.clip();ctx.drawImage(avatarImage,x0,ay,av,av);ctx.restore();
+  }else{
+   rr(x0,ay,av,av,av*.3,r.live?'#e9e9e9':'#8f8f8f');
+   tx(String(r.name||'P').slice(0,1).toUpperCase(),x0+av/2,ay+av*.7,av*.55,'#2a2a2a','center',900);
+  }
   const tl=r.tiles||[],mz=20*ub*fs,mg=3*ub*fs;
   let nm='#'+r.rank+' '+r.name;const maxW=x0+345*ub-tl.length*(mz+mg)-tx0-8*ub;ctx.font=`900 ${16*ub*fs}px Nunito,system-ui`;
   if(ctx.measureText(nm).width>maxW){while(nm.length>4&&ctx.measureText(nm+'…').width>maxW)nm=nm.slice(0,-1);nm+='…'}
@@ -3326,7 +3353,10 @@ function renderLocalPlays(){
  const allPlays=(savedPlays()[selected.id]||[]).filter(p=>!(Number(p.from)>0));
  // A legacy (rhythiaScores) entry has no date, so it never matched the saved play it was copied from -> duplicate row without replay. Drop legacy rows that match a saved play by score + accuracy.
  const legacyOnly=legacy.filter(l=>!allPlays.some(p=>Number(p.score||0)===Number(l.score||0)&&Math.abs(Number(p.acc||0)-Number(l.acc||0))<0.005));
- const entries=[...plays,...legacyOnly].filter((p,i,a)=>a.findIndex(q=>String(q.date||'')===String(p.date||'')&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0))===i);
+ const entries=[...plays,...legacyOnly].filter((p,i,a)=>a.findIndex(q=>
+  (p.uid&&q.uid&&p.uid===q.uid)||
+  (String(q.date||'')===String(p.date||'')&&Number(q.score||0)===Number(p.score||0)&&Number(q.acc||0)===Number(p.acc||0))
+ )===i);
  const sort=document.createElement('div');sort.className='lpsort';
  const label=document.createElement('span');label.textContent=entries.length?'Local scores':'No local scores yet';
  const toggle=document.createElement('button');toggle.textContent='Sort: '+(localPlaySort==='rp'?'RP ↓':'Accuracy ↓');
@@ -3825,22 +3855,41 @@ $('sImp').onclick=()=>$('sfile').click();$('sfile').onchange=async e=>{const f=e
 /* .whs = "WHS settings" file: a JSON document with a magic header, version and the complete settings object (images included) */
 const WHS_MAGIC='WHS-SETTINGS';
 function exportWhs(){
- const data={magic:WHS_MAGIC,version:1,exported:new Date().toISOString(),settings:JSON.parse(JSON.stringify(S))};
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/octet-stream'}));
- a.download='settings.whs';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- $('sMsg').textContent='Exported settings.whs ('+Object.keys(S).length+' settings, including images).';
+ try{
+  // S is the canonical store for every Webthia setting, including the extra
+  // Rhythia-compatible values in S.x and all image data URLs.
+  const settings=JSON.parse(JSON.stringify(S));
+  const customColorSchemes=(()=>{try{return JSON.parse(localStorage.getItem('webthiaCustomColorSchemes')||'{}')||{}}catch{return{}}})();
+  const data={magic:WHS_MAGIC,version:2,exported:new Date().toISOString(),settings,customColorSchemes,
+   manifest:{settingKeys:Object.keys(settings),extraSettingKeys:Object.keys(settings.x||{}),includesImages:true}};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='settings.whs';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  $('sMsg').textContent='Exported '+Object.keys(settings).length+' settings ('+Object.keys(settings.x||{}).length+' extra settings), custom color schemes, and saved images.';
+ }catch(e){$('sMsg').textContent='Export failed: '+(e?.message||'could not package settings');}
 }
 function importWhs(text){
  const out=m=>{$('sMsg').textContent=m;say(m)};
  let j;try{j=JSON.parse(text.replace(/^\uFEFF/,''))}catch{return out('That is not a valid .whs file.')}
- if(!j||j.magic!==WHS_MAGIC||!j.settings||typeof j.settings!=='object')return out('That is not a valid .whs settings file.');
- if(j.version>1)return out('That .whs file was made by a newer version, so nothing was imported.');
- Object.assign(S,j.settings);
- setCurImg(S.cursorImg||'');
- for(const w of['combo','hit','miss'])setFxImg(w,S[CFXKEY[w]]||'');
- loadBg();save('rhythiaSettings',S);
- syncUI();syncMods();resize();drawPreview();
- out('Imported '+Object.keys(j.settings).length+' settings from .whs file.');
+ if(!j||j.magic!==WHS_MAGIC||!j.settings||typeof j.settings!=='object'||Array.isArray(j.settings))return out('That is not a valid .whs settings file.');
+ if(Number(j.version)>2)return out('That .whs file was made by a newer version, so nothing was imported.');
+ try{
+  // Start from current defaults so older WHS files remain compatible, then
+  // restore every saved/unknown key from the archive.
+  const defaults=Object.fromEntries(DEFS.map(([k,,v])=>[k,v]));defaults.speed=1;defaults.x={};
+  for(const k of Object.keys(S))delete S[k];
+  Object.assign(S,defaults,j.settings);
+  S.x={...(j.settings.x&&typeof j.settings.x==='object'&&!Array.isArray(j.settings.x)?j.settings.x:{})};
+  if(j.customColorSchemes&&typeof j.customColorSchemes==='object'&&!Array.isArray(j.customColorSchemes)){
+   localStorage.setItem('webthiaCustomColorSchemes',JSON.stringify(j.customColorSchemes));
+   window.importCustomColorSchemes?.(j.customColorSchemes);
+  }
+  curImg=S.cursorImg?Object.assign(new Image(),{src:S.cursorImg}):null;
+  for(const w of['combo','hit','miss'])CFX[w]=S[CFXKEY[w]]?Object.assign(new Image(),{src:S[CFXKEY[w]]}):null;
+  loadBg();save('rhythiaSettings',S);
+  syncUI();drawExtra();window.syncSets?.();window.fxMark?.();syncMods();resize();drawPreview();
+  out('Imported '+Object.keys(j.settings).length+' settings, '+Object.keys(S.x).length+' extra settings, custom color schemes, and saved images.');
+ }catch(e){out('Import stopped: '+(e?.message||'the settings could not be applied'));}
 }
 $('sExp').onclick=exportWhs;
 $('bClr').onclick=()=>{S.bgImgs=[];loadBg();save('rhythiaSettings',S);drawPreview();$('sMsg').textContent='Background image removed.'};
@@ -3936,6 +3985,7 @@ window.syncSets=()=>picks.forEach(f=>f());syncSets();
  const apply=()=>{S.colors=colors.join(',');save('rhythiaSettings',S);syncUI();drawPreview();};
  const draw=()=>{rows.replaceChildren();colors.forEach((c,i)=>{const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 7px;background:#ffffff0a;border-radius:8px';const sw=document.createElement('input');sw.type='color';sw.value=c;sw.setAttribute('aria-label','Color '+(i+1));sw.style.cssText='width:48px;height:34px;padding:2px;flex:none';sw.oninput=()=>{colors[i]=sw.value;apply()};const label=document.createElement('span');label.textContent='Color '+(i+1);label.style.cssText='flex:1;font-size:12px';const del=btn('Remove',()=>{if(colors.length<=1){msg.textContent='A scheme needs at least one color.';return}colors.splice(i,1);draw();apply()});del.style.cssText='padding:5px 9px';line.append(sw,label,del);rows.append(line)});};
  const refresh=()=>{const old=choose.value;choose.replaceChildren(new Option('Saved schemes',''));Object.keys(schemes).sort((a,b)=>a.localeCompare(b)).forEach(n=>choose.add(new Option(n,n)));if(schemes[old])choose.value=old};
+ window.importCustomColorSchemes=next=>{schemes=next&&typeof next==='object'&&!Array.isArray(next)?next:{};refresh()};
  choose.onchange=()=>{const n=choose.value;if(!n||!schemes[n])return;name.value=n;colors=schemes[n].slice();draw();apply();msg.textContent='Loaded '+n+'.'};
  const add=btn('+ Add color',()=>{colors.push('#ffffff');draw();apply()});
  const saveBtn=btn('Save scheme',()=>{const n=name.value.trim();if(!n){msg.textContent='Give your scheme a name first.';name.focus();return}schemes[n]=colors.slice();localStorage.setItem(STORE,JSON.stringify(schemes));refresh();choose.value=n;msg.textContent='Saved '+n+'.'});
