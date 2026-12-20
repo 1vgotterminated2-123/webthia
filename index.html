@@ -2048,7 +2048,7 @@ async function initDB(){
 async function put(rec){
  cache.delete(rec.id);P.id=null;
  const i=library.findIndex(m=>m.id===rec.id);
- if(i<0&&autoRankOn()){const r=load('rhythiaRanked');r[rec.id]=1;save('rhythiaRanked',r)} // admin: auto rank every newly added map
+ if(i<0&&autoRankOn()&&!(rec.wid!=null&&rec.rhId==null)){const r=load('rhythiaRanked');r[rec.id]=1;save('rhythiaRanked',r)} // admin: auto rank every newly added map
  i<0?library.push(rec):library[i]=rec;
  if(db)try{await req(store('readwrite').put(rec))}catch{say('Could not save “'+rec.name+'” (storage may be full). It works until you close the page.')}
 }
@@ -2061,7 +2061,7 @@ async function importFiles(files,opts={}){
   let rec;
   if(/\.(sspm|rhm|whm)$/i.test(f.name)){
    const m=await parseMapBuf(await f.arrayBuffer()),id='s:'+(m.key||f.name),old=library.find(x=>x.id===id);if(m.warn)warn.push(f.name+': '+m.warn);
-   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId};
+   rec={id,kind:'sspm',name:m.name||f.name,mapper:m.mapper,diff:m.diff,count:m.notes.length,len:m.notes.at(-1).t/1000,file:f,cover:m.cover,audio:m.audio?null:old?.audio,embedded:!!m.audio,rhId:opts.rhId??old?.rhId,wid:opts.wid??old?.wid};
   }else{
    const b=await audioCtx().decodeAudioData(await f.arrayBuffer());
    const bpm=clamp(+prompt('BPM of '+f.name+'?',128)||128,40,300);
@@ -2222,6 +2222,8 @@ const RH_API='https://production.rhythia.com/api/',rhSeen=new Map();
 // Accepts https://www.rhythia.com/maps/20706, "20706", or a direct .sspm/.rhm file link.
 function parseRhythiaRef(t){
  t=String(t||'').trim();if(!t)return null;
+ {const w=t.match(/^#?w[-_]?(\d{3,9})$/i)||t.match(/#(?:workshop|w|wid)[=\/]w[-_]?(\d{3,9})\b/i);if(w)return{wid:+w[1]}; // WebthiaID: W1042, or a Webthia link ending in #workshop=W1042
+  const lk=t.match(/#workshop[=\/](\d{1,9})\b/i);if(lk)return{id:+lk[1]}}
  let m=t.match(/rhythia\.com\/(?:maps?|beatmaps?)\/(\d+)/i)||(/rhythia\.com\//i.test(t)&&t.match(/[?&](?:id|map|beatmap)=(\d+)/i))||t.match(/^#?(\d{1,9})$/);
  if(m)return{id:+m[1]};
  if(/^(?:https?:\/\/)?\S+$/i.test(t)&&/^https?:\/\//i.test(t)&&(/rhythia\.com\//i.test(t)||/\.(sspm|rhm)(\?.*)?$/i.test(t)))return{file:t};
@@ -2230,7 +2232,7 @@ function parseRhythiaRef(t){
 // every link/ID in a pasted blob (spaces, commas or new lines between them), de-duplicated
 function parseRhythiaRefs(t){
  const out=[],seen=new Set();
- for(const p of String(t||'').split(/[\s,;]+/)){const r=parseRhythiaRef(p);if(!r)continue;const k=r.id!=null?'i'+r.id:'f'+r.file;if(!seen.has(k)){seen.add(k);out.push(r)}}
+ for(const p of String(t||'').split(/[\s,;]+/)){const r=parseRhythiaRef(p);if(!r)continue;const k=r.id!=null?'i'+r.id:r.wid!=null?'w'+r.wid:'f'+r.file;if(!seen.has(k)){seen.add(k);out.push(r)}}
  return out;
 }
 // browsers sometimes block direct cross-site requests; retry through a public CORS relay
@@ -2281,11 +2283,11 @@ async function rhFindMap(id){
 }
 async function getRhythiaMap(text){
  const refs=parseRhythiaRefs(text);
- if(!refs.length){say('Paste a rhythia.com map link or a map ID.');return false}
+ if(!refs.length){say('Paste a rhythia.com map link, a Rhythia map ID or a WebthiaID (like W1042).');return false}
  let okAll=true;
  for(let i=0;i<refs.length;i++){
   if(refs.length>1)say('Map '+(i+1)+' of '+refs.length+'…');
-  if(!await getOneRhythiaMap(refs[i]))okAll=false;
+  if(!await (refs[i].wid!=null?getOneWebthiaMap:getOneRhythiaMap)(refs[i]))okAll=false;
  }
  if(refs.length>1&&okAll)say('Downloaded '+refs.length+' maps.');
  return okAll;
@@ -2318,6 +2320,134 @@ async function getOneRhythiaMap(ref){
   if(!got.length)throw new Error('the downloaded file could not be read as a map');
   ref.rec=got[0];return true;
  }catch(e){ref.err=e;console.error('Rhythia map download failed',ref,e);say('Could not get '+(ref.id!=null?'map '+ref.id:'that file')+': '+(e.message||e)+(e instanceof TypeError?' — browsers block this. Run rhythia_helper.py (see instructions) or download the file on rhythia.com and drop it on this page':''));return false}
+}
+
+/* ---------- WebthiaIDs ----------
+   Every shared map has a WebthiaID (W1042). Only maps that are posted on rhythia.com or in the Webthia workshop can have one:
+   importing a file is not enough. */
+const saveRec=async m=>{if(db)try{await req(store('readwrite').put(m))}catch{}};
+const wtApi=()=>window.webthiaCloud&&window.webthiaCloud.wt;
+const fmtWid=n=>'W'+n;
+async function sha256Hex(buf){
+ if(!(globalThis.crypto&&crypto.subtle))throw new Error('this page has to be opened over https to read map files');
+ return [...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function wtCoverThumb(blob){
+ if(!blob)return '';
+ try{
+  const bm=await createImageBitmap(blob),k=Math.min(1,320/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(bm.width*k));c.height=Math.max(1,Math.round(bm.height*k));c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  let q=.78,u=c.toDataURL('image/jpeg',q);while(u.length>90000&&q>.4){q-=.12;u=c.toDataURL('image/jpeg',q)}
+  return u.length>150000?'':u;
+ }catch{return ''}
+}
+// reads a map file without adding it to your maps
+async function wtAnalyze(file){
+ const buf=await file.arrayBuffer();
+ const pm=await parseMapBuf(buf);
+ if(!pm.notes||!pm.notes.length)throw new Error('this map has no notes');
+ const h4=new Uint8Array(buf,0,Math.min(4,buf.byteLength));
+ const ext=((String(file.name||'').match(/\.(sspm|rhm|whm)$/i)||[])[1]||(h4[0]===0x50&&h4[1]===0x4b?'rhm':'sspm')).toLowerCase();
+ const stars=await rateAsync(pm.notes).catch(()=>0);
+ return{buf,ext,title:String(pm.name||String(file.name||'map').replace(/\.[^.]+$/,'')).slice(0,120),mapper:String(pm.mapper||'').slice(0,80),diff:String(pm.diff||''),
+  stars:Number(stars)||0,len:pm.notes[pm.notes.length-1].t/1000,count:pm.notes.length,cover:await wtCoverThumb(pm.cover),hash:await sha256Hex(buf)};
+}
+// Post a map file. Maps already on rhythia.com are not copied: they get a WebthiaID that points at rhythia.com.
+async function publishMapFile(file,form,rec){
+ form=form||{};
+ const wt=wtApi();if(!wt)throw new Error('the online service is still loading. Try again in a moment');
+ if(!wt.uid())throw new Error('sign in to your Webthia account to post maps');
+ const a=await wtAnalyze(file);
+ const title=String(form.title||'').trim().slice(0,120)||a.title,mapper=String(form.mapper||'').trim().slice(0,80)||a.mapper;
+ let rh=rec?(rhythiaMapId(rec)??rhLocalId(rec)):rhLocalId({id:'',file});
+ if(rh==null){try{rh=await rhSearchByName(title,mapper)}catch{}}
+ if(rh!=null){
+  let n=await wt.byRhythia(rh);if(n==null)n=await wt.registerRhythia(rh,{title,mapper});
+  if(rec){rec.wid=n;rec.rhId=rh;await saveRec(rec)}
+  return{n,kind:'rhythia',rhId:rh};
+ }
+ const tags=(Array.isArray(form.tags)?form.tags:String(form.tags||'').split(/[,;]/)).map(t=>String(t).trim().slice(0,24)).filter(Boolean).slice(0,10);
+ let n,dup=false;
+ try{n=await wt.publish({bytes:new Uint8Array(a.buf),hash:a.hash,ext:a.ext,title,mapper,diff:a.diff,stars:a.stars,len:a.len,count:a.count,cover:a.cover,tags,
+  desc:String(form.desc||'').slice(0,1000),explicit:!!form.explicit,uploader:String((PLAYER_PROFILE&&PLAYER_PROFILE.name)||'').slice(0,24),onProgress:form.onProgress})}
+ catch(e){if(e&&e.wid){n=e.wid;dup=true}else throw e}
+ if(rec){rec.wid=n;await saveRec(rec)}
+ return{n,kind:'workshop',dup};
+}
+// Download a map by WebthiaID (Rhythia-backed ids come from rhythia.com, workshop ids from the workshop)
+async function getOneWebthiaMap(ref){
+ try{
+  const wt=wtApi();if(!wt)throw new Error('the online service is still loading');
+  say('Looking up '+fmtWid(ref.wid)+'…');
+  const info=await wt.resolve(ref.wid);
+  if(!info)throw new Error('no map has that WebthiaID');
+  if(info.deleted)throw new Error('that map was removed from the workshop');
+  if(info.kind==='rhythia'){
+   const r={id:info.rhId};
+   if(!await getOneRhythiaMap(r))throw new Error((r.err&&r.err.message)||'the Rhythia download failed');
+   if(r.rec&&r.rec.wid!==ref.wid){r.rec.wid=ref.wid;await saveRec(r.rec)}
+   ref.rec=r.rec;return true;
+  }
+  say('Downloading '+(info.title||'map')+' from the Webthia workshop…');
+  const got=await wt.file(ref.wid),ext=/^(sspm|rhm|whm)$/.test(got.meta.ext)?got.meta.ext:'sspm';
+  const recs=await importFiles([new File([got.bytes],safeFileName(got.meta.title)+'.'+ext)],{wid:ref.wid});
+  if(!recs.length)throw new Error('the downloaded file could not be read as a map');
+  ref.rec=recs[0];return true;
+ }catch(e){ref.err=e;console.error('WebthiaID download failed',ref,e);say('Could not get '+fmtWid(ref.wid)+': '+(e.message||e));return false}
+}
+const copyIds=ids=>{try{navigator.clipboard&&navigator.clipboard.writeText(ids.join('\n')).catch(()=>{})}catch{}};
+// Share button: hand out WebthiaIDs for the selected maps
+async function getWebthiaIds(ids){
+ const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
+ const wt=wtApi();
+ if(!wt){say('The online service is still loading. Try again in a moment.');return}
+ const out=[],notPosted=[],errs=[];let needSignIn=0;
+ for(let i=0;i<found.length;i++){
+  const m=found[i];say('Getting WebthiaIDs… '+(i+1)+'/'+found.length);
+  try{
+   if(m.wid==null){
+    let n=await wt.byHash(await sha256Hex(await m.file.arrayBuffer())); // posted in the workshop?
+    if(n==null){ // on rhythia.com?
+     let rh=rhythiaMapId(m)??rhLocalId(m);
+     if(rh==null){try{rh=await rhSearchByName(m.name,m.mapper)}catch{}}
+     if(rh!=null){
+      n=await wt.byRhythia(rh);
+      if(n==null){if(!wt.uid()){needSignIn++;continue}n=await wt.registerRhythia(rh,{title:m.name,mapper:m.mapper})}
+      m.rhId=rh;
+     }
+    }
+    if(n==null){notPosted.push(m);continue}
+    m.wid=n;await saveRec(m);
+   }
+   out.push(m);
+  }catch(e){console.error('WebthiaID failed',m.name,e);errs.push(m.name+': '+(e.message||e))}
+ }
+ const tail=(notPosted.length?' '+notPosted.length+' map'+(notPosted.length===1?' isn’t':'s aren’t')+' on rhythia.com or in the Webthia workshop, so '+(notPosted.length===1?'it has':'they have')+' no WebthiaID yet — use Post to workshop. ('+notPosted.slice(0,2).map(m=>m.name).join(', ')+(notPosted.length>2?'…':'')+')':'')
+  +(needSignIn?' Sign in to your Webthia account to get WebthiaIDs for '+needSignIn+' Rhythia map'+(needSignIn===1?'':'s')+'.':'')+(errs.length?' '+errs.length+' failed: '+errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more, see the console)':''):'');
+ if(!out.length){say('No WebthiaIDs to share.'+tail);return}
+ const list=out.map(m=>fmtWid(m.wid));
+ copyIds(list);
+ download(new Blob([list.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}),'Webthia_Map_IDs.txt');
+ setShareMode(false);
+ say('WebthiaID'+(list.length===1?'':'s')+': '+list.slice(0,4).join(', ')+(list.length>4?' (+'+(list.length-4)+' more)':'')+' — copied and saved to Webthia_Map_IDs.txt.'+tail);
+}
+// Share button: post the selected maps to the Webthia workshop (always unranked)
+async function postToWorkshop(ids){
+ const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
+ const wt=wtApi();
+ if(!wt){say('The online service is still loading. Try again in a moment.');return}
+ if(!wt.uid()){say('Sign in to your Webthia account to post maps to the workshop.');return}
+ const ok=[],errs=[];let onRh=0;
+ for(let i=0;i<found.length;i++){
+  const m=found[i];say('Posting “'+m.name+'”… '+(i+1)+'/'+found.length);
+  try{
+   const r=await publishMapFile(m.file,{title:m.name,mapper:m.mapper,onProgress:(a,b)=>say('Posting “'+m.name+'”… part '+a+'/'+b)},m);
+   ok.push(fmtWid(r.n));if(r.kind==='rhythia')onRh++;
+  }catch(e){console.error('Workshop post failed',m.name,e);errs.push(m.name+': '+(e.message||e))}
+ }
+ if(ok.length){copyIds(ok);setShareMode(false)}
+ say((ok.length?'Done: '+ok.slice(0,4).join(', ')+(ok.length>4?' (+'+(ok.length-4)+' more)':'')+' (copied).'+(onRh?' '+onRh+' of them already live on rhythia.com, so they got a WebthiaID instead of a workshop copy.':''):'Nothing was posted.')
+  +(errs.length?' '+errs.length+' failed: '+errs[0]+(errs.length>1?' (+'+(errs.length-1)+' more, see the console)':''):''));
 }
 
 /* ---------- a replay was loaded on a map you don't have: fetch it from rhythia.com, alert if it isn't there ---------- */
@@ -2359,6 +2489,7 @@ const rhReplayJobs=new Map(),rhReplayFailed=new Map(),rhRemap=new Map();
 async function fetchReplayMap(p){
  const id=p.mapId,nm=p.mapName||'this map';
  if(/^a:/.test(id))return{fail:'it was played on a custom audio file, which isn’t on rhythia.com.'};
+ if(p.wid!=null&&p.rhId==null&&rhmOnlineId(id)==null){const wr={wid:+p.wid};say('Replay map “'+nm+'” isn’t in your library — downloading it from Webthia…');if(!await getOneWebthiaMap(wr))return{fail:'the download failed ('+((wr.err&&wr.err.message)||wr.err||'unknown error')+').'};return{rec:wr.rec}}
  let rid=p.rhId!=null?+p.rhId:rhmOnlineId(id);
  if(!Number.isFinite(rid)||rid==null){
   say('Replay map “'+nm+'” isn’t in your library — searching rhythia.com…');
@@ -2495,7 +2626,8 @@ function drawShareBar(){
   shareBar.textContent='';shareBar.append(info,
   btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),
   btn('Export map files ('+n+')',()=>exportSelectedMaps([...shareSel]),!n),
-  btn('Export Rhythia IDs ('+n+')',()=>exportSelectedRhythiaIds([...shareSel]),!n),
+  btn('Get WebthiaIDs ('+n+')',()=>getWebthiaIds([...shareSel]),!n),
+  btn('Post to workshop ('+n+')',()=>postToWorkshop([...shareSel]),!n),
   btn('Cancel',()=>setShareMode(false)));
 }
 function setShareMode(on){
@@ -2518,13 +2650,17 @@ function rhLocalId(m){
  const num=x=>{const a=/^(?:rhythia[-_ ]?)?(\d{2,9})(?:[-_ ].*)?$/i.exec(String(x||'').replace(/\.[^.]+$/,'').trim());return a?+a[1]:null};
  return num(String(m.id||'').replace(/^s:/,''))??num(m.file&&m.file.name);
 }
-window.__rh={rhApi,getOneRhythiaMap,has:id=>library.some(m=>rhythiaMapId(m)===id),preview:(...a)=>wsPreview(...a)};
+window.__rh={rhApi,getOneRhythiaMap,has:id=>library.some(m=>rhythiaMapId(m)===id),preview:(...a)=>wsPreview(...a),
+ hasWid:n=>library.some(m=>m.wid===n),importWid:n=>getOneWebthiaMap({wid:n}),
+ tagWid:async(rhId,n)=>{const m=library.find(x=>rhythiaMapId(x)===rhId);if(m&&m.wid!==n){m.wid=n;await saveRec(m)}},
+ analyze:wtAnalyze,publishFile:publishMapFile};
 /* ---------- workshop preview: plays any rhythia.com map inside the Map workshop without adding it to your maps ---------- */
-const wsBufs=new Map();
+const wsBufs=new Map(),wsWid=id=>{const m=/^W(\d+)$/.exec(String(id));return m?+m[1]:null}; // workshop ids look like 'W1042'; rhythia.com ids are plain numbers
 async function wsMapBuf(id){
- const lib=library.find(m=>rhythiaMapId(m)===id);
+ const wn=wsWid(id),lib=library.find(m=>wn!=null?m.wid===wn:rhythiaMapId(m)===id);
  if(lib&&lib.file)return lib.file.arrayBuffer(); // already in your maps: no download needed
  if(wsBufs.has(id))return wsBufs.get(id).slice(0);
+ if(wn!=null){const r=await window.webthiaCloud.wt.file(wn),b=r.bytes.buffer;if(wsBufs.size>=3)wsBufs.delete(wsBufs.keys().next().value);wsBufs.set(id,b.slice(0));return b.slice(0)}
  let buf;const h=await rhHelperGet(id).catch(()=>null);
  if(h)buf=h.buf;
  else{
@@ -2542,7 +2678,7 @@ async function wsPreview(id,cv){
  if(!notes.length)throw new Error('this map has no notes');
  const stars=await rateAsync(notes).catch(()=>0),end=notes.at(-1).t+1000;
  // If this map is already in your maps, borrow its id so the leaderboard HUD lists your saved runs on it; otherwise it is just the live Auto row.
- const lib=library.find(m=>rhythiaMapId(m)===id);
+ const wn2=wsWid(id),lib=library.find(m=>wn2!=null?m.wid===wn2:rhythiaMapId(m)===id);
  const g=mkState({id:lib?lib.id:'ws:'+id,name:pm.name||''},notes,{stars,speed:S.speed,diffMode:curDiffMode(),end,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:await botAsync(notes),perfect:true,label:pm.name||''});
  g.ws=true; // workshop preview: the HUD shows the RP counter and the leaderboard like the menu viewer does (both still obey the RP counter / Hide leaderboard settings)
  let abuf=null;try{if(pm.audio)abuf=await decodeBytes(await pm.audio.arrayBuffer())}catch{}
@@ -3892,7 +4028,7 @@ function finish(failed,endAt){setPB(false);
   setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
  if(!failed&&!G.noFail&&!G.from&&!G.m.test&&!G.pauses&&countsTop){const v=rpFor(G.stars,accForRP,G.speed,dm),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
  if(!failed&&!G.noFail&&!G.from&&!G.m.test){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses&&countsTop){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed,dm),dm});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
- const entry={playerName:PLAYER_PROFILE.name||'Player',playerAvatar:PLAYER_PROFILE.avatar||'',mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
+ const entry={playerName:PLAYER_PROFILE.name||'Player',playerAvatar:PLAYER_PROFILE.avatar||'',mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,wid:G.m.wid??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
    score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,diffMode:dm,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endAt:clamp(endAt,G.from||0,G.end),from:G.from||0,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
@@ -4068,7 +4204,7 @@ addEventListener('paste',e=>{ // paste a rhythia.com link anywhere on the menu (
  if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&!inBox)return;
  const t=e.clipboardData?.getData('text')||'';
  if(!parseRhythiaRefs(t).length)return;
- if(!inBox&&!/rhythia\.com\//i.test(t))return; // bare numbers only count inside the link box
+ if(!inBox&&!/rhythia\.com\/|#workshop[=\/]/i.test(t))return; // bare numbers only count inside the link box
  e.preventDefault();
  if(inBox){const b=$('mapLink');b.value='';b.hidden=true}
  getRhythiaMap(t)});
@@ -4380,13 +4516,13 @@ const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',n
 const mk=(id,title,d,fn)=>{const b=$(id)||document.createElement('button');b.id=id;b.className='hic';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=ic(d);if(fn)b.onclick=fn;return b};
 const SORTS=['default','name','mapper','difficulty','stars'];
 const av=document.createElement('span');av.id='av';hd.prepend(av);
-const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.placeholder='Paste Rhythia map ID(s) or rhythia.com link(s), separated by spaces or new lines';ml.setAttribute('aria-label','Import Rhythia map IDs or links');ml.autocomplete='off';
+const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.placeholder='Paste WebthiaID(s) like W1042, Rhythia map ID(s) or rhythia.com link(s), separated by spaces or new lines';ml.setAttribute('aria-label','Import maps by WebthiaID, Rhythia map ID or link');ml.autocomplete='off';
 ml.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=ml.value;ml.value='';ml.hidden=true;getRhythiaMap(v)}else if(e.key==='Escape'){ml.value='';ml.hidden=true}};
 $('search').after(ml);
 const icons=document.createElement('div');icons.id='hicons';
-icons.append(mk('hWorkshop','Map workshop (browse rhythia.com)','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z',()=>window.openWorkshop&&window.openWorkshop()),
+icons.append(mk('hWorkshop','Map workshop (Rhythia and Webthia maps)','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z',()=>window.openWorkshop&&window.openWorkshop()),
  mk('opt','Settings','M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
- mk('hLink','Download a map from a rhythia.com link or ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
+ mk('hLink','Download a map from a WebthiaID, rhythia.com link or Rhythia ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
  mk('imp','Import maps','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
  mk('hSort','Sort maps','M4 4v16M1 17l3 3 3-3M12 5h9M12 12h6M12 19h3',()=>{S.sort=SORTS[(SORTS.indexOf(S.sort||'default')+1)%SORTS.length];save('rhythiaSettings',S);render();say('Sorted by '+S.sort)}),
  mk('hMark','Add to collection','M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6',()=>$('mark').click()),
@@ -6410,6 +6546,112 @@ window.webthiaCloud={ready:()=>!!fb,uid:()=>user?.uid||null,
   if(!r||!Array.isArray(r.notes)||!Array.isArray(r.rec))throw new Error('This replay could not be read.');
   return r;
  }};
+/* ---- WebthiaIDs + Webthia workshop (Firestore) ----
+   webthiaIds/{n}        one per WebthiaID: kind 'rhythia' (with rhId) or 'workshop'
+   webthiaRh/{rhId}      rhythia.com map id -> its WebthiaID
+   webthiaHash/{sha256}  workshop upload de-duplication
+   webthiaMaps/{n}       workshop map details, plus /chunks/{i} holding the map file (base64)
+   webthiaMeta/counter   the next WebthiaID to hand out */
+const WT=(()=>{
+ const START=1000,CH=700000,MAXC=20,MAXB=MAXC*(CH/4*3); // ~10 MB per map
+ const ref=(...p)=>F().doc(fb.db,...p);
+ const need=()=>{if(!user)throw new Error('Sign in to your Webthia account first.')};
+ const toN=x=>{const n=Number(x);return Number.isSafeInteger(n)&&n>0?n:null};
+ const wtErr=e=>{
+  if(e&&e.code==='permission-denied')return new Error(user?'The online service refused this. Make sure the Webthia workshop rules (webthia_workshop.firestore.rules.txt) are published in Firestore.':'Sign in to your Webthia account first.');
+  return e instanceof Error?e:new Error(String(e));
+ };
+ const withMs=(d,id)=>({...d,n:Number(id),dateMs:d.date&&d.date.toMillis?d.date.toMillis():null});
+ async function resolve(n){
+  await whenFb();n=toN(n);if(!n)return null;
+  const s=await F().getDoc(ref('webthiaIds',String(n))).catch(e=>{throw wtErr(e)});
+  return s.exists()?{...s.data(),n}:null;
+ }
+ async function byRhythia(rhId){
+  await whenFb();rhId=toN(rhId);if(!rhId)return null;
+  const s=await F().getDoc(ref('webthiaRh',String(rhId))).catch(e=>{throw wtErr(e)});
+  return s.exists()?toN(s.data().n):null;
+ }
+ async function byHash(h){
+  await whenFb();
+  const s=await F().getDoc(ref('webthiaHash',String(h))).catch(e=>{throw wtErr(e)});
+  return s.exists()?toN(s.data().n):null;
+ }
+ // a map that is on rhythia.com gets one WebthiaID, handed out the first time anybody asks
+ async function registerRhythia(rhId,info){
+  await whenFb();need();rhId=toN(rhId);if(!rhId)throw new Error('That is not a Rhythia map ID.');
+  info=info||{};
+  const rhRef=ref('webthiaRh',String(rhId)),cRef=ref('webthiaMeta','counter');
+  return F().runTransaction(fb.db,async tx=>{
+   const ex=await tx.get(rhRef);if(ex.exists())return toN(ex.data().n);
+   const c=await tx.get(cRef),n=c.exists()?Number(c.data().next):START;
+   tx.set(cRef,{next:n+1});
+   tx.set(ref('webthiaIds',String(n)),{n,kind:'rhythia',rhId,title:String(info.title||'').slice(0,120),mapper:String(info.mapper||'').slice(0,80),uid:user.uid,date:F().serverTimestamp()});
+   tx.set(rhRef,{n});
+   return n;
+  }).catch(e=>{throw wtErr(e)});
+ }
+ async function meta(n){
+  await whenFb();n=toN(n);if(!n)return null;
+  const s=await F().getDoc(ref('webthiaMaps',String(n))).catch(e=>{throw wtErr(e)});
+  return s.exists()?withMs(s.data(),n):null;
+ }
+ // o: bytes, hash, ext, title, mapper, diff, stars, len, count, cover, tags, desc, explicit, uploader, onProgress
+ async function publish(o){
+  await whenFb();need();
+  if(o.bytes.length>MAXB)throw new Error('this map is '+(o.bytes.length/1e6).toFixed(1)+' MB; the workshop limit is '+(MAXB/1e6).toFixed(1)+' MB');
+  const hRef=ref('webthiaHash',o.hash),cRef=ref('webthiaMeta','counter');
+  let n=null,mine=false;
+  await F().runTransaction(fb.db,async tx=>{
+   const h=await tx.get(hRef);
+   if(h.exists()){n=toN(h.data().n);mine=h.data().uid===user.uid;return}
+   const c=await tx.get(cRef);n=c.exists()?Number(c.data().next):START;
+   tx.set(cRef,{next:n+1});
+   tx.set(ref('webthiaIds',String(n)),{n,kind:'workshop',title:o.title,mapper:o.mapper,uid:user.uid,date:F().serverTimestamp()});
+   tx.set(hRef,{n,uid:user.uid});mine=true;
+  }).catch(e=>{throw wtErr(e)});
+  if(!n)throw new Error('could not reserve a WebthiaID');
+  const done=await meta(n);
+  if(done||!mine){const e=new Error('this exact map is already in the workshop as W'+n);e.wid=n;throw e}
+  const b=b64(o.bytes),cn=Math.ceil(b.length/CH);
+  try{
+   for(let i=0;i<cn;i++){
+    await F().setDoc(ref('webthiaMaps',String(n),'chunks',String(i)),{d:b.slice(i*CH,(i+1)*CH)});
+    if(o.onProgress)o.onProgress(i+1,cn);
+   }
+   await F().setDoc(ref('webthiaMaps',String(n)),{n,uid:user.uid,uploader:String(o.uploader||'').slice(0,24),title:o.title,mapper:o.mapper,diff:o.diff||'',stars:o.stars||0,len:o.len||0,count:o.count||0,cover:o.cover||'',tags:o.tags||[],desc:o.desc||'',explicit:!!o.explicit,ranked:false,ext:o.ext||'sspm',chunks:cn,size:o.bytes.length,hash:o.hash,date:F().serverTimestamp()});
+  }catch(e){throw wtErr(e)}
+  return n;
+ }
+ async function list(o){
+  o=o||{};await whenFb();
+  const parts=[F().orderBy('date','desc')];
+  if(o.after)parts.push(F().startAfter(o.after));
+  const lim=o.limit||24;parts.push(F().limit(lim));
+  const s=await F().getDocs(F().query(F().collection(fb.db,'webthiaMaps'),...parts)).catch(e=>{throw wtErr(e)});
+  return{docs:s.docs.map(d=>withMs(d.data(),d.id)),cursor:s.docs.length?s.docs[s.docs.length-1]:null,done:s.docs.length<lim};
+ }
+ async function file(n){
+  await whenFb();n=toN(n);
+  const m=await meta(n);if(!m)throw new Error('That workshop map no longer exists.');
+  const docs=await Promise.all(Array.from({length:m.chunks},(_,i)=>F().getDoc(ref('webthiaMaps',String(n),'chunks',String(i))))).catch(e=>{throw wtErr(e)});
+  let s='';for(let i=0;i<m.chunks;i++){if(!docs[i].exists())throw new Error('This map could not be read in full. Try again soon.');s+=docs[i].data().d}
+  return{bytes:unb64(s),meta:m};
+ }
+ async function remove(n){
+  await whenFb();need();n=toN(n);
+  const m=await meta(n);if(!m)throw new Error('That map is already gone.');
+  if(m.uid!==user.uid)throw new Error('Only the person who uploaded this map can delete it.');
+  try{
+   for(let i=0;i<m.chunks;i++)await F().deleteDoc(ref('webthiaMaps',String(n),'chunks',String(i)));
+   await F().deleteDoc(ref('webthiaMaps',String(n)));
+   if(m.hash)await F().deleteDoc(ref('webthiaHash',m.hash));
+   await F().updateDoc(ref('webthiaIds',String(n)),{deleted:true});
+  }catch(e){throw wtErr(e)}
+ }
+ return{MAXB,uid:()=>user?user.uid:null,resolve,byRhythia,byHash,registerRhythia,publish,list,meta,file,remove};
+})();
+window.webthiaCloud.wt=WT;
 boot();
 })();
 </script>
@@ -7031,6 +7273,19 @@ html body #menu header #profileBtn,html body header #profileBtn{
 @keyframes wpNote{0%,100%{opacity:.55}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#wsPick,#wsPick .dbox,#wsPick .wpt{animation:none}}
 @media(max-width:900px){#wsPick .dgrid{grid-template-columns:1fr}#wsPick .dbox{padding:18px 14px 14px;width:min(520px,100%)}#wsPick h2{font-size:22px}#wsPick .dpre{height:104px}}
+#wsModal [hidden]{display:none!important}
+#wsUp{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#000b;overflow:auto}
+#wsUp .wsupbox{width:min(520px,100%);display:flex;flex-direction:column;gap:12px;padding:20px;border:2px solid #ffffff22;border-radius:14px;background:#0d0d0f;color:#f2f2f4}
+#wsUp h3{margin:0;font-size:20px}
+#wsUp .wsupnote{margin:0;color:#a9a9b3;font-size:13px;line-height:1.45}
+#wsUp input[type=text],#wsUp textarea{width:100%;padding:10px 12px;border:1px solid #ffffff2a;border-radius:8px;background:#17171c;color:#fff;font:inherit}
+#wsUp input[type=file]{color:#ddd;max-width:100%}
+#wsUp label{display:flex;flex-direction:column;gap:5px;font-weight:800;font-size:13px;color:#cfcfd6}
+#wsUp label.wsupchk{flex-direction:row;align-items:center;gap:8px;font-weight:700}
+#wsUp .wsupinfo{color:#b9b9c0;font-size:13px;font-weight:700;min-height:1em}
+#wsUp .wsupstat{font-size:13px;font-weight:700;color:#b9b9c0;min-height:1.2em}
+#wsUp .wsupstat.err{color:#ff9aa6}
+#wsUp .wsupbtns{display:flex;gap:10px;justify-content:flex-end}
 </style>
 <script>
 (()=>{
@@ -7040,6 +7295,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
  let F={...DEF};try{Object.assign(F,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
  const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(F))}catch{}};
  let modal,gridEl,countEl,moreB,advEl,ui={},all=[],nextPage=1,done=false,seq=0,busy=false,failed='',timer=0,lastFocus=null,presetPop=null;
+ let SRC='rhythia',cursor=null,routeSeq=0; // SRC: which source the workshop is browsing ('rhythia' or 'webthia')
+ const WT=()=>window.webthiaCloud&&window.webthiaCloud.wt,srcName=()=>SRC==='webthia'?'Webthia':'rhythia.com';
  let bodyEl,detEl,detM=null,listScroll=0,detSeq=0;const pageCache=new Map();
  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
  const first=(o,keys)=>{for(const k of keys){const v=o[k];if(v!=null&&v!=='')return v}return null};
@@ -7060,6 +7317,13 @@ html body #menu header #profileBtn,html body header #profileBtn{
    stars:Number.isFinite(Number(st))&&st!==null?Number(st):null,len,cover,ranked,explicit:typeof ex==='boolean'?ex:null,tags,
    date:Number.isFinite(dt)?dt:null,plays:Number(first(v,['playcount','plays','playCount']))||0,likes:Number(first(v,['likes','likeCount','favorites','favourites','favoriteCount']))||0};
  }
+ // a map from the Webthia workshop (stored by WebthiaID); always unranked
+ function normW(d,idx){
+  const st=Number(d.stars);
+  return{id:+d.n,src:'webthia',wid:+d.n,idx,title:String(d.title||'Map W'+d.n),mapper:String(d.mapper||''),stars:Number.isFinite(st)&&st>0?st:null,len:Number(d.len)||0,
+   cover:typeof d.cover==='string'&&/^data:image\//.test(d.cover)?d.cover:'',ranked:false,explicit:!!d.explicit,tags:Array.isArray(d.tags)?d.tags.map(String):[],date:d.dateMs??null,plays:0,likes:0,
+   uid:d.uid||'',uploader:String(d.uploader||''),desc:String(d.desc||''),notes:Number(d.count)||0,ext:d.ext||'sspm',diff:String(d.diff||'')};
+ }
  function collect(j,base){
   const out=new Map(),walk=x=>{
    if(Array.isArray(x))return x.forEach(walk);
@@ -7073,8 +7337,10 @@ html body #menu header #profileBtn,html body header #profileBtn{
  const fmtLen=s=>s?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'';
  const num=(v,d)=>{const n=parseFloat(v);return Number.isFinite(n)?n:d};
  function matches(m){
-  if(F.status==='ranked'&&m.ranked===false)return false;
-  if(F.status==='unranked'&&m.ranked===true)return false;
+  const W=m.src==='webthia';
+  if(!W&&F.status==='ranked'&&m.ranked===false)return false;
+  if(!W&&F.status==='unranked'&&m.ranked===true)return false;
+  if(W){const q=F.q.trim().toLowerCase();if(q&&!q.split(/\s+/).every(w=>(m.title+' '+m.mapper+' '+m.tags.join(' ')+' w'+m.id+' '+m.uploader).toLowerCase().includes(w)))return false}
   if(!F.explicit&&m.explicit===true)return false;
   const mn=num(F.min,0),mx=num(F.max,20);
   if(m.stars!=null){if(m.stars<mn||m.stars>mx)return false}else if(mn>0||mx<20)return false;
@@ -7099,22 +7365,22 @@ html body #menu header #profileBtn,html body header #profileBtn{
  function dlBtn(m){
   const b=el('button','dl');b.type='button';
   const mark=()=>{b.textContent='In your library';b.disabled=true;b.classList.add('ok');b.dataset.s='ok'};
-  if(RH()?.has(m.id))mark();else{
+  if(m.src==='webthia'?RH()?.hasWid(m.id):RH()?.has(m.id))mark();else{
    b.textContent='Download';b.dataset.s='idle';
    b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent='Downloading\u2026';b.dataset.s='busy';
-    let ok=false;try{ok=await RH().getOneRhythiaMap({id:m.id})}catch(e){console.error(e)}
+    let ok=false;try{ok=m.src==='webthia'?await RH().importWid(m.id):await RH().getOneRhythiaMap({id:m.id})}catch(e){console.error(e)}
     if(ok)mark();else{b.disabled=false;b.textContent='Failed \u2014 retry';b.dataset.s='bad'}};
   }
   return b;
  }
- const meta=m=>[m.stars!=null?m.stars.toFixed(2)+' stars':'',fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' - ');
+ const meta=m=>[m.src==='webthia'?'W'+m.id:'',m.stars!=null?m.stars.toFixed(2)+' stars':'',fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' - ');
  function img(m){const im=document.createElement('img');im.className='cover';im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';if(m.cover){im.src=m.cover;im.onerror=()=>im.remove()}else im.hidden=true;return im}
  // same colours the library uses: border = difficulty tier, star pill = hue by rating
  const TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
  const tierName=r=>r==null?'':r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
  const tierCol=r=>r==null?'#555':TIER_COL[tierName(r)];
  const hue=r=>'hsl('+((150-Math.min(9,Math.max(1,r))*30+360)%360)+' 85% 62%)';
- const cardMeta=m=>[fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' \u2022 ');
+ const cardMeta=m=>[m.src==='webthia'?'W'+m.id:'',fmtLen(m.len),m.plays?m.plays+' plays':'',m.likes?m.likes+' likes':''].filter(Boolean).join(' \u2022 ');
  const openOn=(node,m)=>{node.onclick=()=>showDetail(m);node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',m.title+' \u2014 view map details');
   node.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===node){e.preventDefault();showDetail(m)}}};
  function card(m){
@@ -7138,9 +7404,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
   countEl.textContent=all.length?rows.length+' of '+all.length+' loaded maps':'';
   moreB.hidden=done||!all.length;moreB.disabled=busy;moreB.textContent=busy?'Loading\u2026':'Load more maps';
   if(!rows.length){
-   if(busy)return msg('Loading maps from rhythia.com\u2026');
-   if(failed&&!all.length)return msg('Couldn\u2019t load rhythia.com maps',failed+' \u2014 browsers can block this; run rhythia_helper.py or open the page from your site.',()=>reload());
-   return msg(all.length?'No loaded maps match these filters':'No maps found',all.length&&!done?'Press \u201cLoad more maps\u201d to search further.':'Try different filters or search.');
+   if(busy)return msg('Loading maps from '+srcName()+'\u2026');
+   if(failed&&!all.length)return msg('Couldn\u2019t load '+srcName()+' maps',failed+(SRC==='webthia'?'':' \u2014 browsers can block this; run rhythia_helper.py or open the page from your site.'),()=>reload());
+   return msg(all.length?'No loaded maps match these filters':'No maps found',all.length&&!done?'Press \u201cLoad more maps\u201d to search further.':(SRC==='webthia'&&!all.length?'Nobody has uploaded a map yet. Press \u201cUpload map\u201d to post the first one.':'Try different filters or search.'));
   }
   gridEl.replaceChildren(...rows.map(F.view==='detailed'?row:card));
  }
@@ -7148,6 +7414,18 @@ html body #menu header #profileBtn,html body header #profileBtn{
  // and more pages are fetched automatically until enough maps match.
  async function fetchNext(){
   const my=seq,p=nextPage;
+  if(SRC==='webthia'){
+   try{
+    const wt=WT();if(!wt)throw new Error('The online service is still loading.');
+    const wm=/^w?-?(\d{3,9})$/i.exec(F.q.trim());
+    let items,fin=false,cur=cursor;
+    if(wm&&p===1){const d=await wt.meta(+wm[1]);items=d?[normW(d,0)]:[];fin=true} // a WebthiaID in the search box opens that map
+    else{const r=await wt.list({after:cursor,limit:24});items=r.docs.map((d,i)=>normW(d,all.length+i));cur=r.cursor;fin=r.done}
+    if(my!==seq)return false;
+    const have=new Set(all.map(m=>m.id)),fresh=items.filter(m=>!have.has(m.id));
+    all.push(...fresh);cursor=cur;nextPage=p+1;failed='';if(fin||!fresh.length)done=true;return true;
+   }catch(e){if(my===seq){failed=String(e&&e.message||e).slice(0,200);console.warn('[Webthia] workshop',e)}return false}
+  }
   let j;
   try{
    try{j=await RH().rhApi('getBeatmaps',{page:p,textFilter:F.q.trim()})}
@@ -7164,7 +7442,13 @@ html body #menu header #profileBtn,html body header #profileBtn{
   finally{if(my===seq)busy=false}
   if(my===seq)render();
  }
- function reload(){seq++;busy=false;all=[];nextPage=1;done=false;failed='';fill()}
+ function reload(){seq++;busy=false;all=[];nextPage=1;cursor=null;done=false;failed='';fill()}
+ function setSrc(k){
+  if(SRC===k)return;
+  SRC=k;seq++;busy=false;all=[];nextPage=1;cursor=null;done=false;failed='';
+  if(detM)leaveDetail();
+  if(modal){syncUI();if(modal.classList.contains('open'))fill()}
+ }
  function syncUI(){
   ui.gives.checked=F.gives;ui.expl.checked=F.explicit;
   for(const b of ui.tiles)b.classList.toggle('on',b.dataset.k===F.diff);
@@ -7175,6 +7459,12 @@ html body #menu header #profileBtn,html body header #profileBtn{
   for(const b of ui.sorts){const on=b.dataset.k===F.sort;b.classList.toggle('on',on);
    if(b.dataset.k==='difficulty'||b.dataset.k==='length')b.textContent=b.dataset.t+(on?(F.dir==='asc'?' \u2191':' \u2193'):'')}
   ui.sortNewest.classList.toggle('on',F.sort==='newest');
+  const W=SRC==='webthia';
+  ui.givesL.hidden=W;ui.statusL.hidden=W;ui.upB.hidden=!W; // every Webthia workshop map is unranked, so the ranked filters don't apply
+  ui.srcB.textContent='Source: '+(W?'Webthia':'Rhythia')+' \u25BE';
+  ui.sub.textContent=W?'Browse, install and upload community maps on Webthia':'Browse and install community maps from rhythia.com';
+  ui.q.placeholder=W?'Search Webthia maps by name, mapper, tag or WebthiaID...':'Search maps by name, author, or genre...';
+  ui.q.setAttribute('aria-label',W?'Search Webthia workshop maps':'Search rhythia.com maps');
  }
  const refilter=()=>{persist();syncUI();render();fill()};
  function diffFromRange(){const mn=num(F.min,0),mx=num(F.max,20);const t=TIERS.find(t=>t[3]===mn&&t[4]===mx);F.diff=t?t[0]:'custom'}
@@ -7210,14 +7500,17 @@ html body #menu header #profileBtn,html body header #profileBtn{
  }
  function build(){
   modal=el('div');modal.id='wsModal';modal.setAttribute('aria-hidden','true');
-  const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2',null,'Map workshop');title.append(el('small',null,'Browse and install community maps from rhythia.com'));
-  const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();head.append(title,x);
+  const wrap=el('div','wswrap'),head=el('div','wshead'),title=el('h2',null,'Map workshop');ui.sub=el('small',null,'Browse and install community maps from rhythia.com');title.append(ui.sub);
+  const x=el('button','wsx','\u2715');x.type='button';x.setAttribute('aria-label','Close workshop');x.onclick=()=>close();
+  ui.srcB=el('button','btn');ui.srcB.type='button';ui.srcB.onclick=()=>showPicker();
+  ui.upB=el('button','btn','\u2191 Upload map');ui.upB.type='button';ui.upB.onclick=()=>openUpload();
+  const gap=el('div');gap.style.flex='1';head.append(title,gap,ui.upB,ui.srcB,x);
   const body=bodyEl=el('div','wsbody');detEl=el('div','wsdet');detEl.hidden=true;
   // toggles + view
   const r1=el('div','wsrow sp'),tgs=el('div','wsrow');
   const[gl,gi]=toggle('Gives RP','Show ranked maps only','gives',()=>{F.status=F.gives?'ranked':'all';refilter()});
   const[el2,ei]=toggle('Show explicit','Include explicit maps','explicit',refilter);
-  ui.gives=gi;ui.expl=ei;tgs.append(gl,el2);
+  ui.gives=gi;ui.expl=ei;ui.givesL=gl;tgs.append(gl,el2);
   const seg=el('div','seg');ui.views=[['detailed','\u2630 Detailed'],['grid','\u25A6 Grid']].map(([k,t])=>{const b=el('button',null,t);b.type='button';b.dataset.k=k;b.onclick=()=>{F.view=k;persist();syncUI();render()};seg.append(b);return b});
   r1.append(tgs,seg);
   // difficulty tiles
@@ -7236,7 +7529,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   ui.status.onchange=()=>{F.status=ui.status.value;F.gives=F.status==='ranked';refilter();ui.gives.checked=F.gives};
   ui.min=input('number','0','min',()=>{diffFromRange();refilter()});ui.max=input('number','20','max',()=>{diffFromRange();refilter()});
   ui.maxLen=input('number','Any length','maxLen',refilter);ui.author=input('text','Specific author','author',refilter);ui.tag=input('text','Specific tags','tag',refilter);
-  advEl.append(field('Ranked status',ui.status),field('Minimum stars',ui.min),field('Maximum stars',ui.max),field('Max length (sec)',ui.maxLen),field('Author',ui.author),field('Tag',ui.tag));
+  ui.statusL=field('Ranked status',ui.status);advEl.append(ui.statusL,field('Minimum stars',ui.min),field('Maximum stars',ui.max),field('Max length (sec)',ui.maxLen),field('Author',ui.author),field('Tag',ui.tag));
   // sort tabs
   const so=el('div','sorts');
   ui.sortNewest=document.createElement('select');ui.sortNewest.setAttribute('aria-label','Newest or oldest');ui.sortNewest.append(new Option('Newest','newest'),new Option('Oldest','oldest'));
@@ -7251,9 +7544,50 @@ html body #menu header #profileBtn,html body header #profileBtn{
   addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open')){e.stopPropagation();detM?backToList():close()}},true);
   diffFromRange();syncUI();
  }
+ // ---- upload dialog (Webthia source): uploaded maps are always unranked ----
+ let upEl=null;
+ function closeUpload(){if(upEl){upEl.remove();upEl=null}}
+ function openUpload(){
+  if(!modal||upEl)return;
+  const ov=upEl=el('div');ov.id='wsUp';ov.onclick=e=>{if(e.target===ov)closeUpload()};
+  const box=el('div','wsupbox');
+  box.append(el('h3',null,'Upload a map to the Webthia workshop'),
+   el('p','wsupnote','Uploaded maps are always unranked and get their own WebthiaID. A map that is already on rhythia.com isn\u2019t copied here; it gets a WebthiaID pointing at rhythia.com instead. You need to be signed in to your Webthia account. Max '+(WT()?(WT().MAXB/1e6).toFixed(1):'10')+' MB.'));
+  const inp=(t,p)=>{const i=document.createElement('input');i.type=t;i.placeholder=p;i.autocomplete='off';i.onkeydown=e=>e.stopPropagation();return i};
+  const file=inp('file','');file.accept='.sspm,.rhm,.whm';
+  const f={title:inp('text','Map title'),mapper:inp('text','Mapper'),tags:inp('text','e.g. electronic, fast'),desc:document.createElement('textarea')};
+  f.desc.placeholder='Description (optional)';f.desc.maxLength=1000;f.desc.rows=3;f.desc.onkeydown=e=>e.stopPropagation();
+  const ex=document.createElement('input');ex.type='checkbox';const exl=el('label','wsupchk');exl.append(ex,document.createTextNode('Contains explicit content'));
+  const info=el('div','wsupinfo'),status=el('div','wsupstat'),btns=el('div','wsupbtns');
+  const go=el('button','btn','Upload');go.type='button';go.disabled=true;
+  const cancel=el('button','btn','Cancel');cancel.type='button';cancel.onclick=closeUpload;btns.append(cancel,go);
+  let picked=null;
+  file.onchange=async()=>{
+   picked=null;go.disabled=true;status.className='wsupstat';status.textContent='';info.textContent='';
+   const fl=file.files[0];if(!fl)return;
+   status.textContent='Reading map\u2026';
+   try{
+    const a=await RH().analyze(fl);picked=fl;
+    f.title.value=a.title;f.mapper.value=a.mapper;
+    info.textContent=[a.stars?'\u2605 '+a.stars.toFixed(2):'',fmtLen(a.len),a.count+' notes',(fl.size/1e6).toFixed(1)+' MB'].filter(Boolean).join(' \u2022 ');
+    status.textContent='';go.disabled=false;
+   }catch(e){status.className='wsupstat err';status.textContent='Couldn\u2019t read that file: '+String(e&&e.message||e).slice(0,160)}
+  };
+  go.onclick=async()=>{
+   if(!picked)return;go.disabled=true;file.disabled=true;status.className='wsupstat';status.textContent='Uploading\u2026';
+   try{
+    const r=await RH().publishFile(picked,{title:f.title.value,mapper:f.mapper.value,tags:f.tags.value,desc:f.desc.value,explicit:ex.checked,onProgress:(i,n)=>{status.textContent='Uploading\u2026 part '+i+' of '+n}});
+    closeUpload();
+    if(SRC==='webthia')reload();
+    location.hash='#workshop=W'+r.n; // opens the new map's page
+   }catch(e){file.disabled=false;go.disabled=false;status.className='wsupstat err';status.textContent='Upload failed: '+String(e&&e.message||e).slice(0,200)}
+  };
+  box.append(el('label',null,'Map file'),file,info,field('Title',f.title),field('Mapper',f.mapper),field('Tags',f.tags),field('Description',f.desc),exl,status,btns);
+  ov.append(box);modal.append(ov);
+ }
  // ---- map detail page (opens when a map is clicked) ----
- const hashId=()=>{const x=/^#workshop[=\/](\d+)$/.exec(location.hash);return x?+x[1]:null};
- const clearHash=()=>{if(hashId()!=null)try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
+ const hashRef=()=>{const x=/^#workshop[=\/](w[-_]?)?(\d+)$/i.exec(location.hash);return x?(x[1]?{w:+x[2]}:{id:+x[2]}):null}; // #workshop=W1042 is a WebthiaID; #workshop=20706 is a rhythia.com map
+ const clearHash=()=>{if(hashRef())try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
  const rhLink=id=>'https://www.rhythia.com/maps/'+id;
  // a link back into Webthia only makes sense when this page is actually served over http(s)
  const webLink=id=>/^https?:$/.test(location.protocol)?location.origin+location.pathname+location.search+'#workshop='+id:'';
@@ -7303,9 +7637,9 @@ html body #menu header #profileBtn,html body header #profileBtn{
   let starting=false,was=false;
   const toggle=()=>{if(!pvCtl)return;pvCtl.on?pvCtl.pause():pvCtl.play()};
   async function start(){
-   if(starting||pvCtl)return;starting=true;fit();go.disabled=true;go.textContent='Loading map\u2026';note.className='wdpvnote';note.textContent='Downloading the map from rhythia.com\u2026';
+   if(starting||pvCtl)return;starting=true;fit();go.disabled=true;go.textContent='Loading map\u2026';note.className='wdpvnote';note.textContent='Downloading the map from '+(m.src==='webthia'?'the Webthia workshop':'rhythia.com')+'\u2026';
    try{
-    const c=await RH().preview(m.id,cv);
+    const c=await RH().preview(m.src==='webthia'?'W'+m.id:m.id,cv);
     if(sec.dead){c.destroy();return}
     pvCtl=c;cv.hidden=false;go.hidden=true;bar.hidden=false;
     c.onState=on=>{pb.textContent=on?'\u275A\u275A':'\u25B6'};
@@ -7325,7 +7659,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
   return sec;
  }
  function renderDet(m0,state,pg,keepDl){
-  const m=withPage(m0,pg),ex=extras(pg),id=m.id;
+  const m=withPage(m0,pg),ex=extras(pg),id=m.id,isW=m.src==='webthia';
+  if(isW){ex.desc=m.desc;ex.notes=m.notes||null;ex.version=m.diff&&m.diff!=='N/A'?m.diff:''}
   const back=el('button','btn wdback','\u2190 Back to maps');back.type='button';back.onclick=backToList;
   const hero=el('div','wdhero');hero.style.setProperty('--d',tierCol(m.stars));
   if(m.cover){const bg=img(m);bg.className='wdbg';bg.alt='';hero.append(bg)}
@@ -7338,8 +7673,17 @@ html body #menu header #profileBtn,html body header #profileBtn{
   for(const[l,v]of[['Length',fmtLen(m.len)],['Plays',m.plays?String(m.plays):''],['Likes',m.likes?String(m.likes):''],['BPM',ex.bpm?String(Math.round(ex.bpm*10)/10):''],['Notes',ex.notes?String(ex.notes):''],['Uploaded',m.date?new Date(m.date).toLocaleDateString():'']])
    if(v){const c=el('div','wdchip');c.append(el('small',null,l),el('b',null,v));chips.append(c)}
   const acts=el('div','wdacts'),dl=keepDl||dlBtn(m);
-  const view=el('a','btn','View on rhythia.com \u2197');view.href=rhLink(id);view.target='_blank';view.rel='noopener noreferrer';
-  acts.append(dl,view);
+  acts.append(dl);
+  if(!isW){const view=el('a','btn','View on rhythia.com \u2197');view.href=rhLink(id);view.target='_blank';view.rel='noopener noreferrer';acts.append(view)}
+  else if(WT()&&WT().uid()&&m.uid===WT().uid()){
+   const del=el('button','btn','Delete from workshop');del.type='button';
+   del.onclick=async()=>{
+    let yes=false;try{yes=confirm('Delete \u201c'+m.title+'\u201d from the Webthia workshop? Its WebthiaID W'+id+' will stop working.')}catch{}
+    if(!yes)return;del.disabled=true;del.textContent='Deleting\u2026';
+    try{await WT().remove(id);backToList();reload()}catch(e){del.disabled=false;del.textContent='Delete failed \u2014 retry';console.warn('[Webthia] delete',e)}
+   };
+   acts.append(del);
+  }
   inf.append(bad,el('h3','wdtitle',m.title),el('div','wdmap',m.mapper?'Mapped by '+m.mapper:''));
   if(chips.children.length)inf.append(chips);
   inf.append(acts);inner.append(cov,inf);hero.append(inner);
@@ -7352,20 +7696,22 @@ html body #menu header #profileBtn,html body header #profileBtn{
    b.onclick=async()=>{const ok=await copyText(val);b.textContent=ok?'Copied!':'Press Ctrl+C';if(!ok)i.select();setTimeout(()=>{b.textContent='Copy'},1600)};
    w.append(i,b);r.append(el('label',null,label),w);return r;
   };
-  const wl=webLink(id);
+  const tok=isW?'W'+id:(m.wid!=null?'W'+m.wid:String(id)),wl=webLink(tok);
+  if(isW||m.wid!=null)sp.append(row('WebthiaID \u2014 paste it into Webthia\u2019s link box','W'+(isW?id:m.wid)));
   if(wl)sp.append(row('Webthia link \u2014 opens this map here',wl));
-  sp.append(row('Rhythia page',rhLink(id)),row('Map ID',String(id)));
+  if(!isW)sp.append(row('Rhythia page',rhLink(id)),row('Rhythia map ID',String(id)));
   if(navigator.share){
-   const sb=el('button','btn','Share\u2026');sb.type='button';sb.onclick=()=>{navigator.share({title:m.title,text:'Check out \u201c'+m.title+'\u201d'+(m.mapper?' by '+m.mapper:''),url:wl||rhLink(id)}).catch(()=>{})};
+   const sb=el('button','btn','Share\u2026');sb.type='button';sb.onclick=()=>{navigator.share({title:m.title,text:'Check out \u201c'+m.title+'\u201d'+(m.mapper?' by '+m.mapper:''),url:wl||(isW?tok:rhLink(id))}).catch(()=>{})};
    sp.append(sb);
   }
-  if(!wl)sp.append(el('div','wdnote','Webthia links need this page to be hosted online. For now, share the Rhythia page or map ID \u2014 anyone can paste either into Webthia\u2019s link box.'));
+  if(!wl)sp.append(el('div','wdnote','Webthia links need this page to be hosted online. For now, share the WebthiaID \u2014 anyone can paste it into Webthia\u2019s link box.'));
+  if(!isW&&m.wid==null)sp.append(el('div','wdnote',WT()&&WT().uid()?'Getting this map\u2019s WebthiaID\u2026':'Sign in to your Webthia account to get this map\u2019s WebthiaID.'));
   // info panel
   const ip=el('section','wdpanel');ip.append(el('h4',null,'Map info'));
   if(m.tags.length){const t=el('div','wdtags');for(const x of m.tags)t.append(el('span','wdtag',x));ip.append(t)}
   if(ex.desc)ip.append(el('div','wddesc',ex.desc));
   const kv=el('div','wdkv');
-  for(const[k,v]of[['Map ID',String(id)],['Status',m.ranked===true?'Ranked':m.ranked===false?'Unranked':''],['Difficulty',m.stars!=null?tierName(m.stars)+' ('+m.stars.toFixed(2)+'\u2605)':''],['Version',ex.version],['BPM',ex.bpm?String(Math.round(ex.bpm*10)/10):''],['Notes',ex.notes?String(ex.notes):''],['Mapper',m.mapper]])
+  for(const[k,v]of[...(isW?[['WebthiaID','W'+id]]:[['WebthiaID',m.wid!=null?'W'+m.wid:''],['Rhythia ID',String(id)]]),['Status',m.ranked===true?'Ranked':m.ranked===false?'Unranked':''],['Difficulty',m.stars!=null?tierName(m.stars)+' ('+m.stars.toFixed(2)+'\u2605)':''],['Version',ex.version],['BPM',ex.bpm?String(Math.round(ex.bpm*10)/10):''],['Notes',ex.notes?String(ex.notes):''],['Mapper',m.mapper],['Uploaded by',isW?m.uploader:'']])
    if(v){kv.append(el('span',null,k),el('b',null,v))}
   ip.append(kv);
   if(state==='loading')ip.append(el('div','wdnote','Loading more details from rhythia.com\u2026'));
@@ -7377,28 +7723,70 @@ html body #menu header #profileBtn,html body header #profileBtn{
  async function showDetail(m){
   if(!detM)listScroll=bodyEl.scrollTop;
   const my=++detSeq;detM=m;destroyPv();pvEl=pvPanel(m);bodyEl.classList.add('indet');detEl.hidden=false;
-  let pg=pageCache.get(m.id);
-  renderDet(m,pg?'ok':'loading',pg);bodyEl.scrollTop=0;
-  try{history.replaceState(null,'','#workshop='+m.id)}catch{}
+  const isW=m.src==='webthia';
+  let pg=isW?null:pageCache.get(m.id);
+  renderDet(m,isW||pg?'ok':'loading',pg);bodyEl.scrollTop=0;
+  try{history.replaceState(null,'','#workshop='+(isW?'W'+m.id:(m.wid!=null?'W'+m.wid:m.id)))}catch{}
   detEl.querySelector('.wdback').focus({preventScroll:true});
-  if(pg)return;
+  if(isW)return; // workshop maps already carry all their details
   let st='ok';
-  try{const j=await RH().rhApi('getBeatmapPage',{id:m.id});pg=(j&&(j.beatmap||j.beatmapPage))||j;pageCache.set(m.id,pg)}
-  catch(e){st='fail';console.warn('[Webthia] workshop detail',e)}
-  if(my===detSeq&&detM)renderDet(m,st,pg,detEl.querySelector('.wdacts .dl'));
+  if(!pg){
+   try{const j=await RH().rhApi('getBeatmapPage',{id:m.id});pg=(j&&(j.beatmap||j.beatmapPage))||j;pageCache.set(m.id,pg)}
+   catch(e){st='fail';console.warn('[Webthia] workshop detail',e)}
+   if(my===detSeq&&detM)renderDet(m,st,pg,detEl.querySelector('.wdacts .dl'));
+  }
+  loadWid(m,my,st==='ok');
+ }
+ // every rhythia.com map gets a WebthiaID: show the existing one, or hand one out the first time (needs sign-in)
+ async function loadWid(m,my,canRegister){
+  const wt=WT();if(!wt)return;
+  let n=m.wid!=null?m.wid:null;
+  try{
+   if(n==null)n=await wt.byRhythia(m.id);
+   if(n==null&&canRegister&&wt.uid())n=await wt.registerRhythia(m.id,{title:m.title,mapper:m.mapper});
+  }catch(e){console.warn('[Webthia] WebthiaID',e)}
+  if(n==null||my!==detSeq||!detM||detM.id!==m.id||detM.src==='webthia')return;
+  m.wid=n;try{RH().tagWid(m.id,n)}catch{}
+  try{history.replaceState(null,'','#workshop=W'+n)}catch{}
+  renderDet(m,'ok',pageCache.get(m.id),detEl.querySelector('.wdacts .dl'));
  }
  function leaveDetail(){
   if(!detM)return;detM=null;detSeq++;destroyPv();bodyEl.classList.remove('indet');detEl.hidden=true;detEl.replaceChildren();clearHash();
  }
  function backToList(){if(!detM)return;leaveDetail();render();bodyEl.scrollTop=listScroll}
  // opening a #workshop=ID link (on load, or pasted into this tab) jumps straight to that map
- function route(){
-  const id=hashId();
-  if(id==null){if(detM)backToList();return}
-  if(detM&&detM.id===id)return;
-  closePicker(false);
-  if(!modal||!modal.classList.contains('open'))openModal(true);
-  showDetail(all.find(x=>x.id===id)||{id,idx:0,title:'Map '+id,mapper:'',stars:null,len:0,cover:'',ranked:null,explicit:null,tags:[],date:null,plays:0,likes:0});
+ const blank=id=>({id,idx:0,title:'Map '+id,mapper:'',stars:null,len:0,cover:'',ranked:null,explicit:null,tags:[],date:null,plays:0,likes:0});
+ async function route(){
+  const r=hashRef();
+  if(!r){if(detM)backToList();return}
+  if(r.w==null){ // a rhythia.com map id
+   if(detM&&detM.src!=='webthia'&&detM.id===r.id)return;
+   closePicker(false);if(SRC!=='rhythia')setSrc('rhythia');
+   if(!modal||!modal.classList.contains('open'))openModal(true);
+   showDetail(all.find(x=>x.src!=='webthia'&&x.id===r.id)||blank(r.id));
+   return;
+  }
+  const n=r.w; // a WebthiaID
+  if(detM&&(detM.wid===n||(detM.src==='webthia'&&detM.id===n)))return;
+  const my=++routeSeq;closePicker(false);
+  let info=null,err='';
+  try{if(!WT())throw new Error('The online service is still loading. Open the link again in a moment.');info=await WT().resolve(n)}catch(e){err=String(e&&e.message||e)}
+  if(my!==routeSeq)return;
+  const unavailable=(t,sub)=>{if(!modal||!modal.classList.contains('open'))openModal(true);if(detM)leaveDetail();msg(t,sub)};
+  if(err)return unavailable('Couldn\u2019t look up W'+n,err);
+  if(!info)return unavailable('No map has the WebthiaID W'+n,'Check the ID and try again.');
+  if(info.deleted)return unavailable('W'+n+' was removed','The person who uploaded it deleted it from the Webthia workshop.');
+  if(info.kind==='rhythia'){
+   setSrc('rhythia');if(!modal||!modal.classList.contains('open'))openModal(true);
+   const base=all.find(x=>x.src!=='webthia'&&x.id===info.rhId)||{...blank(info.rhId),title:info.title||'Map '+info.rhId,mapper:info.mapper||''};
+   showDetail({...base,wid:n});
+   return;
+  }
+  let d=null;try{d=await WT().meta(n)}catch(e){err=String(e&&e.message||e)}
+  if(my!==routeSeq)return;
+  if(!d)return unavailable(err?'Couldn\u2019t load W'+n:'W'+n+' isn\u2019t available yet',err||'The map file may still be uploading. Try again in a moment.');
+  setSrc('webthia');if(!modal||!modal.classList.contains('open'))openModal(true);
+  showDetail(normW(d,0));
  }
  // ---- source picker (shown every time the workshop is opened) ----
  let pick=null;
@@ -7414,10 +7802,10 @@ html body #menu header #profileBtn,html body header #profileBtn{
    icon:sv('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/>',22),
    pts:['Browse and install community maps','Filter by stars, status, author and tags','Download straight into your library'],
    stats:[['Source','rhythia.com'],['Maps','Community'],['Status','Live']],cta:'Browse Rhythia maps'},
-  {k:'webthia',c:'#b45cff',tag:'COMING SOON',name:'Webthia\u2019s Maps',sub:'Maps made on Webthia',cols:['#b45cff'],
+  {k:'webthia',c:'#b45cff',live:1,tag:'AVAILABLE',name:'Webthia\u2019s Maps',sub:'Maps made on Webthia',cols:['#b45cff'],
    icon:sv('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',22),
-   pts:['Maps shared by the Webthia community','Install them with one click'],
-   stats:[['Source','Webthia'],['Maps','Community'],['Status','Soon']],cta:'Coming soon'},
+   pts:['Maps shared by the Webthia community','Every map gets its own WebthiaID','Upload your own (always unranked)'],
+   stats:[['Source','Webthia'],['Maps','Unranked'],['Status','Live']],cta:'Browse Webthia maps'},
   {k:'hybrid',c:'#3ddcc0',tag:'COMING SOON',name:'Hybrid',sub:'Both at the same time',cols:['#4d8dff','#b45cff'],
    icon:sv('<path d="m12 2 10 5-10 5L2 7l10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',22),
    pts:['Rhythia and Webthia maps in one list','Search both sources together'],
@@ -7438,7 +7826,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   pick.querySelector('.dclose').onclick=()=>closePicker();
   document.body.append(pick);
   addEventListener('keydown',e=>{
-   if(!pick||pick.hidden)return;e.stopPropagation();
+   if(!pick||pick.hidden)return;e.stopImmediatePropagation();
    if(e.key==='Escape'){e.preventDefault();closePicker()}
    else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     const cs=[...pick.querySelectorAll('.dcard')],i=cs.indexOf(document.activeElement);
@@ -7454,8 +7842,8 @@ html body #menu header #profileBtn,html body header #profileBtn{
   if(restore)try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
  }
  function choose(k){
-  if(k!=='rhythia')return; // Webthia and Hybrid are not available yet
-  closePicker(false);openModal();
+  if(k!=='rhythia'&&k!=='webthia')return; // Hybrid is not available yet
+  closePicker(false);setSrc(k);openModal();
  }
  function openModal(noFocus){
   if(!modal)build();
@@ -7468,7 +7856,7 @@ html body #menu header #profileBtn,html body header #profileBtn{
   showPicker();
  }
  function close(){
-  closePicker(false);
+  closePicker(false);closeUpload();
   if(!modal)return;leaveDetail();closePresets();modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
   try{lastFocus&&lastFocus.focus&&lastFocus.focus()}catch{}
  }
