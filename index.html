@@ -1707,7 +1707,7 @@ function diffInfo(m){
   if(!tier){tier=tierFromStars(stars);if(n.length){store[m.id]=tier;save('rhythiaTiers7',store)}}
   // Recalculate RP saved under earlier star ratings.
   const r=load('rhythiaRP4b'),h=load('rhythiaScores');
-  if(n.length&&(m.id in r||m.id in load('rhythiaRP3b'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4b',r);showRP()}
+  if(n.length&&(m.id in r||m.id in load('rhythiaRP3b'))&&h[m.id]?.length){for(const x of h[m.id])x.rp=rpFor(stars,+x.acc,x.speed||1,x.dm);r[m.id]=Math.max(...h[m.id].map(x=>x.rp));save('rhythiaScores',h);save('rhythiaRP4b',r);showRP()}
   const info={tier,stars,fresh:true};DI.set(m.id,info);return info});DIP.set(m.id,p)}
  return p;
 }
@@ -1860,7 +1860,12 @@ const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
 const RP_STRICT=0.55;
 // Setting "RP calculation": 'web' = the tuned curve above (Webthia, default); 'rhythia' = the unmodified server curve e = max(5, 100 - 12*S), which is far harsher on missed accuracy.
 const rpE=s=>S.rpMode==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
-function rpFor(stars,acc,speed=1){if(!officialSpeed(speed))return 0;const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
+// Difficulty mode a play was made on: Casual earns 0.75x RP (so Competitive is rewarded more); Custom plays never count toward top plays / total RP.
+const DIFF_MULT={casual:.75},DIFF_LABEL={casual:'Casual',competitive:'Competitive',custom:'Custom'};
+const diffMult=m=>DIFF_MULT[m]||1;
+const curDiffMode=()=>{try{return window.webthiaDiffMode?.()||''}catch{return''}};
+const diffText=m=>(DIFF_LABEL[m]||'')+(DIFF_MULT[m]?' ('+DIFF_MULT[m]+'x RP)':m==='custom'?' (not counted)':'');
+function rpFor(stars,acc,speed=1,mode=''){if(!officialSpeed(speed))return 0;const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000*diffMult(mode))*2}
 // Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
 const RP_DECAY=.97;
@@ -1885,9 +1890,9 @@ async function recalcRP(){
   if(!p)continue;const mid=p.mapId||id;
   if(Number(p.stars)>0&&!starsOf.has(mid))starsOf.set(mid,Number(p.stars));
   if(p.failed||!(Number(p.rp)>0)||!(Number(p.stars)>0)||p.acc==null)continue;
-  const v=rpFor(Number(p.stars),+p.acc,p.speed||1);
+  const v=rpFor(Number(p.stars),+p.acc,p.speed||1,p.diffMode);
   if(v!==p.rp){p.rp=v;changed.push(p)}
-  byMap.set(mid,Math.max(byMap.get(mid)||0,v));
+  if(p.diffMode!=='custom')byMap.set(mid,Math.max(byMap.get(mid)||0,v));
  }
  if(changed.length){for(const p of changed)playsOnDisk.delete(p.uid);persistPlays(hist)} // re-write the changed summaries
  for(const id of new Set([...Object.keys(best),...Object.keys(legacy)])){
@@ -1895,7 +1900,7 @@ async function recalcRP(){
   if(!(stars>0)){const m=[...DEMOS,...library].find(x=>x.id===id);if(m)try{stars=(await diffInfo(m)).stars}catch{}}
   if(seq!==rpRecalcSeq)return; // mode changed again while working
   let top=byMap.get(id)||0;
-  if(stars>0&&Array.isArray(legacy[id]))for(const x of legacy[id]){x.rp=rpFor(stars,+x.acc,x.speed||1);top=Math.max(top,x.rp)}
+  if(stars>0&&Array.isArray(legacy[id]))for(const x of legacy[id]){x.rp=rpFor(stars,+x.acc,x.speed||1,x.dm);top=Math.max(top,x.rp)}
   else if(Array.isArray(legacy[id]))for(const x of legacy[id])top=Math.max(top,Number(x.rp)||0);
   if(stars>0||byMap.has(id))best[id]=top;
  }
@@ -1976,7 +1981,7 @@ function showDetail(){
   if(name){const s=document.createElement('span');s.textContent='< '+name+' >';if(tier)s.style.color=TIER_COL[tier]||'';dm.append(s)}
   if(m.mapper)dm.append((dm.childNodes.length?'\n':'')+'Mapped by '+m.mapper)};
  meta(knownTier(m));diffInfo(m).then(i=>{if(selected===m)meta(i.tier)}).catch(()=>{});$('dRank').innerHTML='<svg class="lu" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /> </svg>  '+(isRanked(m)?'Ranked':'Unranked');$('play').textContent='PLAY';
- if(isRanked(m))diffInfo(m).then(i=>{if(selected!==m)return;const x=document.createElement('small');x.textContent='MAX '+rpFor(i.stars,100,S.speed)+' RP';$('play').replaceChildren(START&&startFor===m.id?'PRACTICE':'PLAY',x)}).catch(()=>{});
+ if(isRanked(m))diffInfo(m).then(i=>{if(selected!==m)return;const x=document.createElement('small');x.textContent='MAX '+rpFor(i.stars,100,S.speed,curDiffMode())+' RP';$('play').replaceChildren(START&&startFor===m.id?'PRACTICE':'PLAY',x)}).catch(()=>{});
  $('dNotes').textContent=m.count?m.count+' notes':'';
  $('mark').classList.toggle('on',marks().includes(m.id));
  $('dBest').textContent=b?`${b.score.toLocaleString()} points, ${b.acc}%, ${modName(b.speed||1)}`:'No passes yet. Press PLAY to set one.';
@@ -2581,7 +2586,7 @@ async function begin(noFail,quick=false){
   master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=plBuf?1:S.speed;source.connect(master);source.start(at,from/1000/(plBuf?S.speed:1))}
   G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(hp).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
-   end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(',')};
+   end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(','),diffMode:curDiffMode()};
   Object.assign(G,{from,at:at-from/1000/S.speed,nextLog:from,beat:m.kind==='demo'?Math.ceil(from/1000*m.bpm/60):0});
   cur.x=cur.y=0;trail=[];
   $('menu').style.display=$('pause').style.display=$('results').style.display='none';canvas.style.display='block';document.activeElement?.blur();
@@ -2690,7 +2695,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{diffMode:o.diffMode||o.entry?.diffMode||'',m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpOf(g.hp).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
@@ -3176,7 +3181,7 @@ function hud(t){
  if(S.showGrade)L.push(gradeItem);
  if(S.showAcc)L.push(cell('ACCURACY',!judged?'--':(acc===100?'100':acc.toFixed(2))+'%'));
  if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':!officialSpeed(G.speed)?'N/A':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed)*(G.hits?1:0)+''));
+ if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':!officialSpeed(G.speed)?'N/A':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed,G.diffMode)*(G.hits?1:0)+''));
  if(S.showMisses)R.push(cell('MISSES',G.miss+''));
  if(S.showScore)R.push(cell('SCORE',G.score.toLocaleString()));
  if(S.showNotes)R.push(cell('NOTES',G.hits+'/'+judged));
@@ -3231,7 +3236,7 @@ function drawHudBoard(u,lx){
  if(!G.boardOld){const nm=v=>typeof v==='string'&&v.trim()?v.trim():(v&&typeof v==='object'&&typeof v.name==='string'&&v.name.trim()?v.name.trim():(typeof v==='number'?String(v):'')),name=nm(load('rhythiaUsername'))||nm(load('username'))||'You';
   const replayEntry=(G.viewer||G.replay)&&G.from==='results'?LAST?.entry:null;
   G.boardOld=(savedPlays()[G.m.id]||[]).filter(p=>{
-   if(Number(p.from)>0||p.failed)return false;
+   if(Number(p.from)>0||p.failed||p.diffMode==='custom')return false;
    // The replay being watched is already represented by the live row.
    if(replayEntry&&(p.uid&&replayEntry.uid?p.uid===replayEntry.uid:
       (String(p.date||'')===String(replayEntry.date||'')&&Number(p.score||0)===Number(replayEntry.score||0))))return false;
@@ -3241,7 +3246,7 @@ function drawHudBoard(u,lx){
  const auto=G.from==='menu'; // the Auto viewer is a no-fail run, but it still earns RP like a normal play
  const eligible=(auto||!G.noFail)&&!G.pauses&&(G.viewer||G.replay||isRanked(G.m));
  if(!(G.stars>0))G.stars=rate(G.notes,1); // saved replays can carry 0 stars
- const live={k:'live',none:!judged,name:G.boardName,avatar:G.boardName==='You'?(LAST?.entry?.playerAvatar||PLAYER_PROFILE.avatar||''):(G.boardName===name?PLAYER_PROFILE.avatar||'':''),rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
+ const live={k:'live',none:!judged,name:G.boardName,avatar:G.boardName==='You'?(LAST?.entry?.playerAvatar||PLAYER_PROFILE.avatar||''):(G.boardName===name?PLAYER_PROFILE.avatar||'':''),rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed,G.diffMode):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
  const liveIdx=all.indexOf(live);
  const nr=below?3:6;let rows=all.slice(0,nr).map((r,i)=>({...r,rank:i+1}));
@@ -3543,7 +3548,7 @@ function renderLocalPlays(){
  });
 }
 // RP shown on a saved play's end screen: failed plays earn nothing toward your profile, but still show what the run was worth
-const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1):(Number(p.rp)||0)):(p.rp||0);
+const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1,p.diffMode):(Number(p.rp)||0)):(p.rp||0);
 function showRunIdentity(name,avatar,label){
  const root=$('rPlayed');if(!root)return;root.textContent='';avatar=pfpOf(avatar);
  if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
@@ -3561,7 +3566,7 @@ async function showSavedPlay(p,loud,imported=false){
  const gd=$('rGrade'),savedHasHits=Number(p.hits)>0,savedGrade=savedHasHits?(p.grade||gradeOf(Number(p.acc||0))):'';gd.textContent=savedGrade;gd.hidden=!savedGrade;gd.style.color=GRADE_COL[savedGrade]||'#fff';
  $('rCover').src=cover||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=cover?`url(${cover})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of [['Score',(Number(p.score)||0).toLocaleString()],['Accuracy',Number(p.hits)>0?(Number(p.acc)||0).toFixed(2)+'%':'--'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',savedShownRP(p)+' RP']]){
+ for(const[a,b]of [['Score',(Number(p.score)||0).toLocaleString()],['Accuracy',Number(p.hits)>0?(Number(p.acc)||0).toFixed(2)+'%':'--'],['Hits',p.hits??'—'],['Misses',p.miss??'—'],['Max Combo',(p.max??0)+'x'],['RP',savedShownRP(p)+' RP'+(p.diffMode==='custom'?' (not counted)':'')],...(p.diffMode?[['Difficulty',diffText(p.diffMode)]]:[])]){
   const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)
  }
  syncResBtns();
@@ -3609,7 +3614,7 @@ function deletePlay(p,skipConfirm){
  // if this was the play holding the map's RP, fall back to the best remaining play (or none)
  const rp=load('rhythiaRP4b'),cur=Number(rp[id])||0,gone=Math.max(0,...removed,Number(p.rp)||0);
  if(cur>0&&gone>=cur-.5){
-  const left=[...(hist[id]||[]),...(sc[id]||[])].map(q=>Number(q.rp)||0).filter(v=>v>0);
+  const left=[...(hist[id]||[]),...(sc[id]||[])].filter(q=>q.diffMode!=='custom'&&q.dm!=='custom').map(q=>Number(q.rp)||0).filter(v=>v>0);
   if(left.length)rp[id]=Math.max(...left);else delete rp[id];
   save('rhythiaRP4b',rp);
  }
@@ -3692,13 +3697,13 @@ function renderProfile(){
   b.append(g,d,rp);if(!p.synthetic)b.append(delPlayBtn(p));if(p.synthetic){b.disabled=true;b.style.cursor='default'}else b.onclick=()=>{closeProfile();showSavedPlay(p)};root.append(b)})};
  const board=rpBoard(),mapOf=id=>[...DEMOS,...library].find(m=>m.id===id),bestPlay=new Map();
  // the play that currently counts for each ranked map = its highest-RP saved play
- for(const e of board){const c=scores.filter(q=>q.mapId===e.id&&(Number(q.rp)||0)>0).sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0))[0];if(c)bestPlay.set(e.id,c)}
+ for(const e of board){const c=scores.filter(q=>q.mapId===e.id&&q.diffMode!=='custom'&&(Number(q.rp)||0)>0).sort((a,b)=>(Number(b.rp)||0)-(Number(a.rp)||0)||Number(b.acc||0)-Number(a.acc||0))[0];if(c)bestPlay.set(e.id,c)}
  const topItems=board.slice(0,10).map(e=>{const m=mapOf(e.id);return{...(bestPlay.get(e.id)||{mapId:e.id,mapName:m?.name||'Unknown map',grade:'?',synthetic:true}),rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}});
  rows('pTopScores',topItems,'No ranked scores yet. Play a ranked map to earn RP.');
  {const h=$('pTopScores').parentElement.querySelector('h3');if(h&&!h.querySelector('small')){const sm=document.createElement('small');sm.textContent='best play per ranked map \u00b7 RP \u00d7 0.97^(rank-1)';sm.style.cssText='margin-left:8px;color:#999;font-weight:700;font-size:11px;text-transform:none;letter-spacing:0';h.append(sm)}}
  const entryOf=new Map(board.map(e=>[e.id,e]));
  rows('pRecentScores',[...scores].filter(p=>p.date).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,10).map(p=>{
-  const e=entryOf.get(p.mapId);if(!e||(Number(p.rp)||0)<=0)return p;
+  if(p.diffMode==='custom'&&(Number(p.rp)||0)>0)return{...p,rpNote:'custom difficulty'};const e=entryOf.get(p.mapId);if(!e||(Number(p.rp)||0)<=0)return p;
   return bestPlay.get(p.mapId)===p?{...p,rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}:{...p,rpNote:'below your best'}}),'Play a map to start building your recent scores.');
 }
 window.renderProfile=renderProfile; // lets the account script refresh the card (Refresh button, leaderboard result)
@@ -3713,7 +3718,8 @@ function finish(failed,endAt){setPB(false);
  const accForRP=acc??0;
  const grade=!hasHits?null:(failed?'F':gradeOf(accForRP));
  // Failed runs earn no RP (runRP is what gets saved/counted), but the end screen still shows what the run was worth (shownRP).
- const shownRP=(!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed):0,runRP=failed?0:shownRP;
+ const dm=G.diffMode||'',countsTop=dm!=='custom';
+ const shownRP=(!G.noFail&&!G.from&&!G.pauses&&isRanked(G.m))?rpFor(G.stars,accForRP,G.speed,dm):0,runRP=failed?0:shownRP;
  let earnedRP=(!failed)?runRP:0;
  
  $('rTitle').textContent=G.m.name;{const d=$('rDiff'),n=G.m.diff&&G.m.diff!=='N/A'?G.m.diff:G.tier;d.textContent=n?'< '+n+' >':'';d.style.color=TIER_COL[G.tier]||''}$('rBy').textContent='by '+(G.m.mapper||'Unknown');
@@ -3722,15 +3728,15 @@ function finish(failed,endAt){setPB(false);
  if(G.rUrl)URL.revokeObjectURL(G.rUrl);G.rUrl=G.m.cover?URL.createObjectURL(G.m.cover):'';
  $('rCover').src=G.rUrl||'data:image/gif;base64,R0lGODlhAQABAAAAACw=';$('rBg').style.backgroundImage=G.rUrl?`url(${G.rUrl})`:'';
  const st=$('rStats');st.textContent='';
- for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',shownRP?shownRP+' RP'+(G.m.test?' (test)':''):((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')]]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
+ for(const[a,b]of[['Score',G.score.toLocaleString()],['Accuracy',acc===null?'--':acc.toFixed(2)+'%'],['Hits',G.hits],['Misses',G.miss],['Max Combo',G.max+'x'],['RP',shownRP?shownRP+' RP'+(G.m.test?' (test)':dm==='custom'?' (not counted)':''):((!G.noFail&&!G.from&&isRanked(G.m))?(G.pauses?'DQ (paused)':'0 RP'):'—')],...(dm?[['Difficulty',diffText(dm)]]:[])]){const r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('i'),v=document.createElement('span');r.className='srow';l.textContent=a;v.textContent=b;if(a==='RP')v.style.color='#fff';r.append(l,i,v);st.append(r)}
  $('rMods').innerHTML=activeMods(G.speed,G.noFail,G.mods).join(' ');
  // health graph
  {const from=G.from||0,to=clamp(endAt,from,G.end);
   setRGraph({from,to,speed:G.speed,hlog:[...G.hlog,[clamp(endAt,0,G.end),failed?0:G.health]],alog:accSeries(G.notes.filter(n=>n.t>=from&&n.t<=to))})}
- if(!failed&&!G.noFail&&!G.from&&!G.m.test&&!G.pauses){const v=rpFor(G.stars,accForRP,G.speed),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
- if(!failed&&!G.noFail&&!G.from&&!G.m.test){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed)});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
+ if(!failed&&!G.noFail&&!G.from&&!G.m.test&&!G.pauses&&countsTop){const v=rpFor(G.stars,accForRP,G.speed,dm),r=load('rhythiaRP4b');if(v>(r[G.m.id]||0)){r[G.m.id]=v;save('rhythiaRP4b',r);showRP()}}
+ if(!failed&&!G.noFail&&!G.from&&!G.m.test){const b=load('rhythiaBest'),o=b[G.m.id],top=Math.max(acc,+(o?.top??o?.acc??0));if(!o||G.score>o.score)b[G.m.id]={score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed};b[G.m.id].top=top.toFixed(2);save('rhythiaBest',b);if(!G.pauses&&countsTop){const h=load('rhythiaScores');(h[G.m.id]??=[]).push({score:G.score,acc:acc===null?null:acc.toFixed(2),speed:G.speed,rp:rpFor(G.stars,accForRP,G.speed,dm),dm});h[G.m.id]=h[G.m.id].sort((x,y)=>y.score-x.score).slice(0,20);save('rhythiaScores',h)}}
  const entry={playerName:PLAYER_PROFILE.name||'Player',playerAvatar:PLAYER_PROFILE.avatar||'',mapId:G.m.id,rhId:G.m.rhId??rhmOnlineId(G.m.id)??undefined,mapName:G.m.name,mapper:G.m.mapper,diff:G.m.diff,tier:G.tier,date:new Date().toISOString(),
-   score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,
+   score:G.score,acc:acc===null?null:acc.toFixed(2),hits:G.hits,miss:G.miss,max:G.max,grade,rp:runRP,speed:G.speed,diffMode:dm,
    mods:G.mods,noFail:G.noFail,pauses:G.pauses,stars:G.stars,win:G.win,early:G.early,half:G.half,off:G.off,
    end:G.end,endAt:clamp(endAt,G.from||0,G.end),from:G.from||0,endT:LAST.endT,notes:LAST.notes,rec:LAST.rec,breaks:[...(G.breaks||[])],hlog:G.hlog,failed,ranked:isRanked(G.m),
    modsText:activeMods(G.speed,G.noFail,G.mods).join(' ')};
@@ -3972,7 +3978,7 @@ function testMods(rec,go){
   for(const[b,v]of spBtns)b.classList.toggle('on',Math.abs(v-S.speed)<.001);
   if(document.activeElement!==cs)cs.value=+S.speed.toFixed(2);
   for(const[b,id,get]of tgBtns){const on=!!get();b.innerHTML=$(id).innerHTML;b.title=$(id).title||'';b.setAttribute('aria-label',b.title);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
-  q('#tpRp').textContent=S.noFail?'No Fail: no RP':!officialSpeed(S.speed)?'Custom speed: no RP':stars==null?'':'Max RP: '+rpFor(stars,100,S.speed);
+  q('#tpRp').textContent=S.noFail?'No Fail: no RP':!officialSpeed(S.speed)?'Custom speed: no RP':stars==null?'':'Max RP: '+rpFor(stars,100,S.speed,curDiffMode());
  }
  let done=false;
  const close=()=>{done=true;removeEventListener('keydown',guard,true);el.remove()};
@@ -4260,6 +4266,7 @@ const same=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<1e-9:a=
 const matches=mode=>Object.entries(MODE_SET[mode]).every(([k,v])=>same(S[k],v));
 const liveMode=()=>chosen()&&(matches('casual')?'casual':matches('competitive')?'competitive':'custom');
 const LABEL={casual:'Casual',competitive:'Competitive',custom:'Custom'};
+window.webthiaDiffMode=liveMode;
 function applyMode(mode){
  const set=MODE_SET[mode];if(!set)return;
  const rpChanged=S.rpMode!==set.rpMode;
@@ -4338,7 +4345,7 @@ const stat=(l,v)=>`<div class="dstat"><small>${l}</small><b>${v}</b></div>`;
 const meter=lv=>`<div class="dmeter"><small>CHALLENGE</small><div class="dpips">${[1,2,3,4,5].map(i=>'<i'+(i<=lv?' class="on"':'')+'></i>').join('')}</div></div>`;
 const card=(mode,color,name,sub,tag,level,pts,stats,notes,dur,cta)=>`<button type="button" class="dcard" data-mode="${mode}" style="--c:${color}"><span class="dtag">${tag}</span><div class="dpre">${field(notes,dur)}</div><div class="dhead"><span class="dico">${ICON[mode]}</span><div class="dtitle"><span class="dname">${name}</span><span class="dsub">${sub}</span></div></div>${meter(level)}<ul>${pts.map(t=>'<li>'+CHECK+'<span>'+t+'</span></li>').join('')}</ul><div class="dstats">${stats.join('')}</div><span class="dpick">${cta}${ARROW}</span></button>`;
 pop.innerHTML=`<div class="dbox"><div class="dhero"><h2 id="diffTitle"><span>Difficulty Selection</span></h2></div><div class="dgrid">`+
- card('casual','#82a0f9','Casual','Relaxed &amp; forgiving','BEGINNER FRIENDLY',2,['Forgiving note timings','Lenient RP calculation','Great for learning maps and new players'],
+ card('casual','#82a0f9','Casual','Relaxed &amp; forgiving','BEGINNER FRIENDLY',2,['Forgiving note timings','Lenient RP calculation','0.75x RP multiplier on every play','Great for learning maps and new players'],
   [stat('Hit window',MODE_SET.casual.window+' ms'),stat('Early hit',MODE_SET.casual.early+' ms'),stat('RP','Lenient')],[[0,0,.95],[2,1,.8],[1,2,.65]],3.6,'Play Casual')+
  card('competitive','#ff2a6d','Competitive','Strict &amp; authentic','FOR PROS',5,['Rhythia’s note timings','Rhythia’s RP calculation','Made for competitive play'],
   [stat('Hit window',MODE_SET.competitive.window+' ms'),stat('Early hit',MODE_SET.competitive.early+' ms'),stat('RP','Rhythia')],[[0,0,.95],[2,0,.85],[1,1,.75],[0,2,.65],[2,2,.55]],3.0,'Play Competitive')+
