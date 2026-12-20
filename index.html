@@ -4098,6 +4098,7 @@ function persistPlays(history){
 async function hydratePlay(p){ // summary -> full play (adds notes + cursor recording)
  if(!p||(p.notes?.length&&p.rec?.length)||!playsDB||!p.uid)return p;
  try{const d=await req(playsDB.transaction('replays','readonly').objectStore('replays').get(p.uid));if(d?.notes&&d.rec)return{...p,notes:d.notes,rec:d.rec}}catch{}
+ if(p.hasReplay){try{const C=window.webthiaCloud;if(C&&C.fetchReplay){const r=await C.fetchReplay(p);if(r&&r.notes&&r.rec)return{...p,notes:r.notes,rec:r.rec}}}catch{}} // synced from the account: download the replay now
  return p;
 }
 async function initPlays(){
@@ -6376,10 +6377,17 @@ function errText(e){
 
 /* =====================  CLOUD SYNC  ===================== */
 const chunks=s=>Math.max(1,Math.ceil(s.length/KV_CH));
+// run fn over items a few at a time (instead of one by one); waits for everything, then rethrows the first error
+async function pool(items,limit,fn){
+ let i=0,err=null;
+ const run=async()=>{while(i<items.length&&!err){const it=items[i++];try{await fn(it)}catch(e){err=err||e}}};
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},run));
+ if(err)throw err;
+}
 async function pushKey(k,val,oldN){
  const n=chunks(val);
- for(let i=0;i<n;i++)await F().setDoc(dref('kv',k+'~'+i),{k,i,n,d:val.slice(i*KV_CH,(i+1)*KV_CH),t:F().serverTimestamp()});
- for(let i=n;i<(oldN||0);i++)await F().deleteDoc(dref('kv',k+'~'+i));
+ await pool(Array.from({length:n},(_,i)=>i),6,i=>F().setDoc(dref('kv',k+'~'+i),{k,i,n,d:val.slice(i*KV_CH,(i+1)*KV_CH),t:F().serverTimestamp()}));
+ await pool(Array.from({length:Math.max(0,(oldN||0)-n)},(_,j)=>n+j),6,i=>F().deleteDoc(dref('kv',k+'~'+i)));
  return n;
 }
 async function pullKV(){
@@ -6392,28 +6400,45 @@ async function uploadPlay(p,d){
  const id=pid(p.uid);let rn=0,z=1;
  if(p.hasReplay){
   const r=await rq(d.transaction('replays').objectStore('replays').get(p.uid));
+  if(!(r&&r.notes&&r.rec)){try{if((await F().getDoc(dref('plays',id))).exists())return}catch{}} // replay not downloaded here: leave the account's copy alone
   if(r&&r.notes&&r.rec){
    const g=await gz(JSON.stringify({notes:r.notes,rec:r.rec})),n=Math.ceil(g.b.length/RCH);z=g.z;
-   if(n<=MAXR){for(let i=0;i<n;i++)await F().setDoc(dref('replays',id+'_'+i),{i,n,z:g.z,d:g.b.slice(i*RCH,(i+1)*RCH)});rn=n}
+   if(n<=MAXR){await pool(Array.from({length:n},(_,i)=>i),6,i=>F().setDoc(dref('replays',id+'_'+i),{i,n,z:g.z,d:g.b.slice(i*RCH,(i+1)*RCH)}));rn=n}
   }
  }
  await F().setDoc(dref('plays',id),{u:p.uid,m:JSON.stringify(p),rn,z,t:F().serverTimestamp()});
 }
-async function downloadPlay(c,d){
- const meta=JSON.parse(c.v.m);let rep=null;
- if(c.v.rn>0){
-  const parts=[];let z=1;
-  for(let i=0;i<c.v.rn;i++){const x=await F().getDoc(dref('replays',c.id+'_'+i));if(!x.exists())throw new Error('A replay is still uploading from another device.');const v=x.data();parts[i]=v.d;z=v.z}
-  rep=JSON.parse(await gunz(parts.join(''),z));
- }else meta.hasReplay=false;
- const tx=d.transaction(['plays','replays'],'readwrite');
+async function downloadPlay(c,d){ // only the play's summary: its replay is fetched from the account when someone opens it (fetchReplay)
+ const meta=JSON.parse(c.v.m);
+ if(!(c.v.rn>0))meta.hasReplay=false;else meta.hasReplay=true;
+ const tx=d.transaction('plays','readwrite');
  tx.objectStore('plays').put(meta);
- if(rep&&rep.notes&&rep.rec)tx.objectStore('replays').put({uid:meta.uid,notes:rep.notes,rec:rep.rec});
  await txDone(tx);
+}
+// download one play's replay from the account and keep it on this device; returns {notes,rec} or null
+const replayBusy=new Map();
+function fetchReplay(p){
+ if(!p||!p.uid||!user||!fb)return Promise.resolve(null);
+ if(replayBusy.has(p.uid))return replayBusy.get(p.uid);
+ const job=(async()=>{
+  try{
+   const id=pid(p.uid),x=await F().getDoc(dref('plays',id));
+   if(!x.exists())return null;
+   const rn=Number(x.data().rn)||0;if(!rn)return null;
+   const parts=[];let z=1;
+   await pool(Array.from({length:rn},(_,i)=>i),6,async i=>{const y=await F().getDoc(dref('replays',id+'_'+i));if(!y.exists())throw new Error('A replay is still uploading from another device.');const v=y.data();parts[i]=v.d;z=v.z});
+   const rep=JSON.parse(await gunz(parts.join(''),z));
+   if(!(rep&&rep.notes&&rep.rec))return null;
+   try{const d=await idb(),tx=d.transaction('replays','readwrite');tx.objectStore('replays').put({uid:p.uid,notes:rep.notes,rec:rep.rec});await txDone(tx)}catch{}
+   return{notes:rep.notes,rec:rep.rec};
+  }catch(e){console.warn('[Webthia cloud] replay download',e);return null}
+  finally{replayBusy.delete(p.uid)}
+ })();
+ replayBusy.set(p.uid,job);return job;
 }
 async function deleteCloudPlay(id){
  let rn=0;try{const x=await F().getDoc(dref('plays',id));if(x.exists())rn=x.data().rn||0}catch{}
- for(let i=0;i<rn;i++)await F().deleteDoc(dref('replays',id+'_'+i));
+ await pool(Array.from({length:rn},(_,i)=>i),6,i=>F().deleteDoc(dref('replays',id+'_'+i)));
  await F().deleteDoc(dref('plays',id));
 }
 /* full=true: compare with the cloud list (login / Sync now). full=false: only push what changed on this device. */
@@ -6434,9 +6459,9 @@ async function syncPlays(s,full){
  const total=up.length+down.length+delCloud.length+delLocal.length;let n=0;
  const tick=()=>{progress='Plays & replays '+(++n)+'/'+total;render()};
  try{
-  for(const id of delCloud){await deleteCloudPlay(id);tick()}
-  for(const p of up){await uploadPlay(p,d);base.add(p.uid);tick()}
-  for(const c of down){await downloadPlay(c,d);base.add(c.v.u);tick()}
+  await pool(delCloud,4,async id=>{await deleteCloudPlay(id);tick()});
+  await pool(up,4,async p=>{await uploadPlay(p,d);base.add(p.uid);tick()});
+  await pool(down,4,async c=>{await downloadPlay(c,d);base.add(c.v.u);tick()});
   for(const u of delLocal){const tx=d.transaction(['plays','replays'],'readwrite');tx.objectStore('plays').delete(u);tx.objectStore('replays').delete(u);await txDone(tx);base.delete(u);tick()}
   if(!full)for(const u of [...base])if(!lmap.has(u))base.delete(u);
   if(full)for(const c of delCloud)for(const u of [...base])if(pid(u)===c)base.delete(u);
@@ -6456,12 +6481,12 @@ const mapTooBig=m=>(m.kind==='sspm'&&m.wid==null&&m.file&&m.file.size>MAP_MAXB)|
 const mapSig=()=>{const M=window.webthiaMaps;if(!M)return'';const l=M.list();return h53(l.map(m=>m.id).sort().join('|'))+':'+l.length};
 async function upMapBlob(k,part,blob){
  const b=b64(new Uint8Array(await blob.arrayBuffer())),n=Math.max(1,Math.ceil(b.length/MAP_CH));
- for(let i=0;i<n;i++)await F().setDoc(dref('mapfiles',k+'_'+part+'_'+i),{i,n,d:b.slice(i*MAP_CH,(i+1)*MAP_CH)});
+ await pool(Array.from({length:n},(_,i)=>i),4,i=>F().setDoc(dref('mapfiles',k+'_'+part+'_'+i),{i,n,d:b.slice(i*MAP_CH,(i+1)*MAP_CH)}));
  return n;
 }
 async function downMapBlob(k,part,n){
  const parts=[];
- for(let i=0;i<n;i++){const x=await F().getDoc(dref('mapfiles',k+'_'+part+'_'+i));if(!x.exists())throw new Error('A map is still uploading from another device.');parts[i]=x.data().d}
+ await pool(Array.from({length:n},(_,i)=>i),4,async i=>{const x=await F().getDoc(dref('mapfiles',k+'_'+part+'_'+i));if(!x.exists())throw new Error('A map is still uploading from another device.');parts[i]=x.data().d});
  return unb64(parts.join(''));
 }
 async function delCloudMap(k,v){
@@ -6592,7 +6617,8 @@ async function publishPlays(){
    if(st[p.uid])continue;
    const id=pid(p.uid);let rn=0,z=1;
    if(p.hasReplay){
-    const r=await rq(d.transaction('replays').objectStore('replays').get(p.uid));
+    let r=await rq(d.transaction('replays').objectStore('replays').get(p.uid));
+    if(!(r&&r.notes&&r.rec))r=await fetchReplay(p); // not downloaded on this device yet
     if(r&&r.notes&&r.rec){const g=await gz(JSON.stringify({notes:r.notes,rec:r.rec})),n=Math.ceil(g.b.length/RCH);z=g.z;
      if(n<=MAXR){for(let i=0;i<n;i++)await F().setDoc(pubDoc('replays',id+'_'+i),{i,n,z,d:g.b.slice(i*RCH,(i+1)*RCH)});rn=n}}
    }
@@ -7041,7 +7067,7 @@ async function boot(){
 // Reading the leaderboard needs no account: wait for the online service to load instead of failing when it is opened right away.
 async function whenFb(){for(let i=0;i<50&&!fb;i++)await sleep(200);if(!fb)throw new Error('The online service is still loading. Try again in a moment.')}
 const readErr=e=>e&&e.code==='permission-denied'?new Error('The leaderboard is private. Allow public reads of leaderboard in your Firestore rules.'):e;
-window.webthiaCloud={ready:()=>!!fb,uid:()=>user?.uid||null,
+window.webthiaCloud={ready:()=>!!fb,uid:()=>user?.uid||null,fetchReplay,
  async top(n){
   await whenFb();
   const lb=F().collection(fb.db,'leaderboard');
