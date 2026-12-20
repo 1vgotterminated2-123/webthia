@@ -762,6 +762,21 @@ header #search::placeholder{color:#929298}
   main{width:100%!important;max-width:none!important;padding:12px!important}
 }
 
+
+/* Profile avatar fix: use one header avatar and always show the name initial
+   when the player has not uploaded a custom picture. */
+header>#av{display:none!important}
+header #profileBtn #headerAvatar{
+  display:grid!important;place-items:center!important;flex:0 0 40px!important;
+  width:40px!important;height:40px!important;border-radius:50%!important;
+  overflow:hidden!important;background:#bdbdbd!important;color:#202020!important;
+  font-size:19px!important;font-weight:900!important;line-height:1!important;
+}
+header #profileBtn #headerAvatar img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+
 </style>
 
 <style>
@@ -3379,10 +3394,22 @@ const PROFILE_KEY='webthiaPlayerProfile1';
 function readPlayerProfile(){let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}return{name:String(p.name||'Player').trim().slice(0,24)||'Player',avatar:typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:''}}
 let PLAYER_PROFILE=readPlayerProfile();
 function applyPlayerIdentity(){
- const name=PLAYER_PROFILE.name||'Player',avatar=PLAYER_PROFILE.avatar;
+ const name=PLAYER_PROFILE.name||'Player',initial=Array.from(name.trim())[0]?.toLocaleUpperCase()||'P',avatar=PLAYER_PROFILE.avatar;
  $('who').textContent=name;
- const ha=$('headerAvatar');if(ha){ha.textContent=name[0].toUpperCase();ha.replaceChildren();if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';ha.append(im)}}
- const a=$('pAvatar');if(a){a.textContent=name[0].toUpperCase();a.replaceChildren();if(avatar){const im=document.createElement('img');im.src=avatar;im.alt=name+"'s profile picture";a.append(im)}else a.textContent=name[0].toUpperCase()}
+ // Keep a visible initial when no custom picture is set. Clearing the avatar
+ // before assigning text previously removed the fallback letter as well.
+ const setAvatar=(node,alt)=>{
+  if(!node)return;
+  node.replaceChildren();
+  if(avatar){
+   const im=document.createElement('img');
+   im.src=avatar;im.alt=alt;
+   im.onerror=()=>{node.replaceChildren();node.textContent=initial};
+   node.append(im);
+  }else node.textContent=initial;
+ };
+ setAvatar($('headerAvatar'),'');
+ setAvatar($('pAvatar'),name+"'s profile picture");
 }
 function savePlayerProfile(){
  const field=$('profileNameInput'),name=String(field?.value||'').trim();
