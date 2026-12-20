@@ -1623,15 +1623,16 @@ const knownTier=m=>TIERS.includes(m.diff)?m.diff:DI.get(m.id)?.tier||load('rhyth
 
 /* ---------- ranked status (admin panel can override) ---------- */
 const autoRankOn=()=>!!load('rhythiaAdmin').autoRank;
-const isRanked=m=>{if(m.test)return true;const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
-function setRanked(list,v){const r=load('rhythiaRanked');for(const m of list)r[m.id]=v?1:0;save('rhythiaRanked',r);showRP();render()}
+const isBuiltIn=m=>!!m?.builtIn||String(m?.id||'').startsWith('builtin:');
+const isRanked=m=>{if(m.test||isBuiltIn(m))return true;const o=load('rhythiaRanked')[m.id];return o===undefined?m.kind==='demo':!!o};
+function setRanked(list,v){const r=load('rhythiaRanked');for(const m of list)if(!isBuiltIn(m))r[m.id]=v?1:0;save('rhythiaRanked',r);showRP();render()}
 function openAdmin(){
  const box=$('admin'),list=$('aList'),q=$('aSearch'),all=()=>[...DEMOS,...library];
  const draw=()=>{list.textContent='';const f=q.value.toLowerCase();
   for(const m of all()){if(f&&!(m.name+' '+(m.mapper||'')).toLowerCase().includes(f))continue;
    const row=document.createElement('div'),nm=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small'),t=document.createElement('button'),on=isRanked(m);
-   row.className='arow';nm.className='an';b.textContent=m.name;s.textContent='Mapped by '+(m.mapper||'Unknown')+(m.kind==='demo'?' (built-in)':'');nm.append(b,s);
-   t.className='tg'+(on?' on':'');t.textContent=on?'RANKED':'UNRANKED';t.onclick=()=>{setRanked([m],!isRanked(m));draw()};row.append(nm,t);list.append(row)}
+   row.className='arow';nm.className='an';b.textContent=m.name;s.textContent='Mapped by '+(m.mapper||'Unknown')+(isBuiltIn(m)?' · repository built-in · always ranked':m.kind==='demo'?' (built-in)':'');nm.append(b,s);
+   t.className='tg'+(on?' on':'');t.textContent=on?'RANKED':'UNRANKED';t.disabled=isBuiltIn(m);if(isBuiltIn(m))t.title='Built-in repository maps are always ranked';else t.onclick=()=>{setRanked([m],!isRanked(m));draw()};row.append(nm,t);list.append(row)}
   if(!list.children.length){const e=document.createElement('small');e.textContent='No maps match.';list.append(e)}};
  $('aClose').onclick=()=>{box.hidden=true};box.onclick=e=>{if(e.target===box)box.hidden=true};
  $('aRankAll').onclick=()=>{setRanked(all(),true);draw()};$('aUnrankAll').onclick=()=>{setRanked(all(),false);draw()};
@@ -1923,6 +1924,51 @@ async function importFiles(files,opts={}){
  }catch(e){bad.push(f.name+': '+(e.message||'could not read'))}}
  if(ok||bad.length)say('Imported '+ok+' map(s). '+bad.join('; ')+(warn.length?' Loaded with warnings — '+warn.join('; '):''));render();return got;
 }
+/* ---------- repository built-in maps ----------
+   On GitHub Pages, discover the repository from the pages URL and load every
+   .sspm/.rhm/.whm file under /built-in (including subfolders). */
+function githubRepoFromPage(){
+ const host=location.hostname.toLowerCase(),parts=location.pathname.split('/').filter(Boolean);
+ if(!host.endsWith('.github.io'))return null;
+ const owner=host.slice(0,-'.github.io'.length),repo=owner+'.github.io'===host?(parts[0]||owner+'.github.io'):parts[0];
+ return {owner,repo};
+}
+async function loadRepositoryBuiltIns(){
+ const repo=githubRepoFromPage();if(!repo)return;
+ const base='https://api.github.com/repos/'+encodeURIComponent(repo.owner)+'/'+encodeURIComponent(repo.repo)+'/contents/';
+ const found=[];
+ async function walk(path){
+  const res=await fetch(base+path.split('/').map(encodeURIComponent).join('/'),{headers:{Accept:'application/vnd.github+json'}});
+  if(!res.ok)throw new Error('GitHub returned '+res.status+' for '+path);
+  const items=await res.json();if(!Array.isArray(items))return;
+  for(const item of items){
+   if(item.type==='dir')await walk(item.path);
+   else if(item.type==='file'&&/\.(sspm|rhm|whm)$/i.test(item.name)&&item.download_url)found.push(item);
+  }
+ }
+ try{
+  await walk('built-in');
+  const keep=[];
+  for(const item of found){
+   const id='builtin:'+item.path;
+   try{
+    const res=await fetch(item.download_url);if(!res.ok)throw new Error('download '+res.status);
+    const file=new File([await res.arrayBuffer()],item.name,{type:'application/octet-stream'});
+    const m=await parseMapBuf(await file.arrayBuffer());
+    const rec={id,kind:'sspm',builtIn:true,repoPath:item.path,name:m.name||item.name.replace(/\.(sspm|rhm|whm)$/i,''),mapper:m.mapper||'Unknown',diff:m.diff,count:m.notes.length,len:m.notes.at(-1)?.t/1000||0,file,cover:m.cover,audio:m.audio?null:undefined,embedded:!!m.audio};
+    // The map's embedded mapper metadata is retained exactly; never replace it with "built-in".
+    const old=library.find(x=>x.id===id);if(old?.audio&&!rec.audio)rec.audio=old.audio;
+    await put(rec);const r=load('rhythiaRanked');delete r[id];save('rhythiaRanked',r);keep.push(id);
+    cache.delete(id);sspmCache.delete(id);menuInfoCache?.delete(id);DIP.delete(id);DI.delete(id);
+   }catch(e){console.warn('Could not load built-in map',item.path,e)}
+  }
+  // Remove stale cached copies when files have been removed from the repository.
+  const stale=library.filter(m=>isBuiltIn(m)&&!keep.includes(m.id)).map(m=>m.id);
+  if(stale.length){if(db)try{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');stale.forEach(id=>st.delete(id))}catch{}library=library.filter(m=>!stale.includes(m.id))}
+  render();showRP();
+ }catch(e){console.warn('Built-in map sync failed:',e);say('Could not load repository built-in maps: '+(e?.message||'check that this is a public GitHub Pages repository with a built-in folder.'))}
+}
+
 /* ---------- download a map from a rhythia.com link or ID ---------- */
 const RH_API='https://production.rhythia.com/api/',rhSeen=new Map();
 // Accepts https://www.rhythia.com/maps/20706, "20706", or a direct .sspm/.rhm file link.
@@ -2126,7 +2172,7 @@ function observeMapCard(m,row,ln){
 //#region delete-mode
 /* ---------- delete maps: trash icon -> pick maps -> confirm ---------- */
 let delMode=false,delAsk=false,delBar=null;const delSel=new Set();
-const delVisible=()=>[...$('list').children].map(r=>r.dataset.id).filter(id=>library.some(x=>x.id===id));
+const delVisible=()=>[...$('list').children].map(r=>r.dataset.id).filter(id=>library.some(x=>x.id===id&&!isBuiltIn(x)));
 const syncDelRows=()=>{for(const r of $('list').children)r.classList.toggle('dsel',delSel.has(r.dataset.id))};
 function drawDelBar(){
  if(!delBar){delBar=document.createElement('div');delBar.id='delBar';delBar.setAttribute('role','region');delBar.setAttribute('aria-label','Delete maps');$('menu').append(delBar)}
@@ -2155,9 +2201,9 @@ function setDelMode(on){
  const t=$('hTrash');if(t){t.classList.toggle('on',delMode);t.setAttribute('aria-pressed',String(delMode))}
  drawDelBar();
 }
-function toggleDelSel(id,row){delSel.has(id)?delSel.delete(id):delSel.add(id);row.classList.toggle('dsel',delSel.has(id));delAsk=false;drawDelBar()}
+function toggleDelSel(id,row){if(isBuiltIn(library.find(m=>m.id===id)))return;delSel.has(id)?delSel.delete(id):delSel.add(id);row.classList.toggle('dsel',delSel.has(id));delAsk=false;drawDelBar()}
 async function deleteMaps(ids){
- if(!ids.length)return;
+ ids=ids.filter(id=>{const m=library.find(x=>x.id===id);return m&&!isBuiltIn(m)});if(!ids.length){say('Built-in repository maps cannot be deleted.');return}
  if(db)try{await new Promise((ok,no)=>{const tx=db.transaction('maps','readwrite'),st=tx.objectStore('maps');ids.forEach(id=>st.delete(id));tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(tx.error)})}
  catch{say('Could not delete the maps from browser storage.');return}
  const gone=new Set(ids);library=library.filter(x=>!gone.has(x.id));
@@ -2231,7 +2277,7 @@ function render(){
   const ln=document.createElement('span');ln.className='mline';ln.textContent='Loading map info…';
   const st=document.createElement('span');st.className='stars';showStars(st,m,row);
   info.append(title,sm,ln);row.append(info,st);
-  if(m.kind==='demo')row.classList.add('dlock');
+  if(m.kind==='demo'||isBuiltIn(m))row.classList.add('dlock');
   else{row.classList.toggle('dsel',delSel.has(m.id)||shareSel.has(m.id));const ck=document.createElement('span');ck.className='dchk';ck.textContent='\u2713';row.append(ck)}
   row.onclick=()=>{if(delMode||shareMode){if(m.kind!=='demo'){if(delMode)toggleDelSel(m.id,row);else toggleShareSel(m.id,row)}return}selected=m;want=true;list.querySelector('.map.on')?.classList.remove('on');row.classList.add('on');showDetail()};
   const btn=(text,fn)=>{const x=document.createElement('button');x.textContent=text;x.onclick=e=>{e.stopPropagation();fn()};row.append(x)};
@@ -3682,7 +3728,7 @@ function menuCursor(){
 menuCursor();
 loadBg();
 setSpeed(S.speed);
-initDB();initPlays();
+initDB().then(()=>loadRepositoryBuiltIns());initPlays();
 
 /* ---------- organised settings, Rhythia style ---------- */
 {const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
