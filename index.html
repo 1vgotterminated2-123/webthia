@@ -3697,6 +3697,28 @@ const load2=el('label','card2','Load note color set (.txt)<input type="file" acc
 const dImg=el('label','card2','Dodge note custom image<input type="file" accept="image/*">');dImg.lastChild.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const bmp=await createImageBitmap(f),k=Math.min(1,256/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);S.dodgeImg=c.toDataURL('image/png');S.dodgeShape='Custom';save('rhythiaSettings',S);syncUI();say('Dodge note image set.')}catch{say('Could not read that image.')}e.target.value=''};secs[0].append(dImg);
 const picks=[['Note skin','noteShape',SHAPES.map(n=>[n,n]),'Rounded'],['Color set','colors',Object.entries(COLORSETS),'']].map(([label,key,opts,def])=>{const row=el('label','card2',label),sel=document.createElement('select');sel.add(new Option('Custom',''));for(const[n,v]of opts)sel.add(new Option(n,v));sel.onchange=()=>{if(!sel.value)return;S[key]=sel.value;save('rhythiaSettings',S);syncUI();drawPreview()};row.append(sel);secs[0].prepend(row);const strip=key==='colors'?row.appendChild(el('div','cstrip')):null;return()=>{sel.value=S[key]||def;if(sel.selectedIndex<0)sel.value='';if(strip){const c=String(S.colors).split(',');strip.style.background='linear-gradient(90deg,'+c.map((v,i)=>v+' '+i*100/c.length+'% '+(i+1)*100/c.length+'%')+')'}}});
 window.syncSets=()=>picks.forEach(f=>f());syncSets();
+// Friendly custom note-color scheme editor: use native color pickers instead of typing hex strings.
+{
+ const STORE='webthiaCustomColorSchemes';let schemes={};
+ try{schemes=JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch{schemes={}}
+ const card=el('div','card2','<div class="csch-head"><b>Custom color schemes</b><small>Add, remove, and edit note colors with the color picker.</small></div>');
+ card.style.cssText='display:block;grid-column:1/-1';
+ const name=document.createElement('input');name.type='text';name.placeholder='Scheme name';name.maxLength=40;name.style.cssText='width:100%;margin:8px 0';
+ const choose=document.createElement('select');choose.style.cssText='width:100%;margin:0 0 8px';
+ const rows=el('div','csch-rows');rows.style.cssText='display:grid;gap:6px';
+ const actions=el('div','csch-actions');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:9px';
+ const msg=el('small','csch-msg');msg.style.cssText='display:block;opacity:.7;margin-top:7px';
+ const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b};
+ let colors=String(S.colors||'#ff3d8b,#4fe3ff').split(',').map(x=>/^#[0-9a-f]{6}$/i.test(x.trim())?x.trim():'#ffffff');
+ const apply=()=>{S.colors=colors.join(',');save('rhythiaSettings',S);syncUI();drawPreview();};
+ const draw=()=>{rows.replaceChildren();colors.forEach((c,i)=>{const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 7px;background:#ffffff0a;border-radius:8px';const sw=document.createElement('input');sw.type='color';sw.value=c;sw.setAttribute('aria-label','Color '+(i+1));sw.style.cssText='width:48px;height:34px;padding:2px;flex:none';sw.oninput=()=>{colors[i]=sw.value;apply()};const label=document.createElement('span');label.textContent='Color '+(i+1);label.style.cssText='flex:1;font-size:12px';const del=btn('Remove',()=>{if(colors.length<=1){msg.textContent='A scheme needs at least one color.';return}colors.splice(i,1);draw();apply()});del.style.cssText='padding:5px 9px';line.append(sw,label,del);rows.append(line)});};
+ const refresh=()=>{const old=choose.value;choose.replaceChildren(new Option('Saved schemes',''));Object.keys(schemes).sort((a,b)=>a.localeCompare(b)).forEach(n=>choose.add(new Option(n,n)));if(schemes[old])choose.value=old};
+ choose.onchange=()=>{const n=choose.value;if(!n||!schemes[n])return;name.value=n;colors=schemes[n].slice();draw();apply();msg.textContent='Loaded '+n+'.'};
+ const add=btn('+ Add color',()=>{colors.push('#ffffff');draw();apply()});
+ const saveBtn=btn('Save scheme',()=>{const n=name.value.trim();if(!n){msg.textContent='Give your scheme a name first.';name.focus();return}schemes[n]=colors.slice();localStorage.setItem(STORE,JSON.stringify(schemes));refresh();choose.value=n;msg.textContent='Saved '+n+'.'});
+ const delBtn=btn('Delete saved scheme',()=>{const n=choose.value;if(!n||!schemes[n]){msg.textContent='Choose a saved scheme to delete.';return}delete schemes[n];localStorage.setItem(STORE,JSON.stringify(schemes));refresh();name.value='';msg.textContent='Deleted '+n+'.'});
+ actions.append(add,saveBtn,delBtn);card.append(name,choose,rows,actions,msg);secs[0].append(card);refresh();draw();
+}
 const old=[...box.children].filter(e=>e.tagName!=='H2');
 {const f=el('button','sfiles','Import files');f.onclick=()=>$('imp').click();$('sExp').textContent='Export settings';$('sImp').textContent='Import settings';$('sMsg').textContent='';acts.append($('sExp'),$('sImp'),f,$('sMsg'))}{const ib=el('div','');ib.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b},btns={};
  ib.append($('cImg'),$('cClr'));
