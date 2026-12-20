@@ -1138,7 +1138,7 @@ html body #list.delmode .map.dsel,html body #list.delmode .map.dsel:hover{border
 #list.delmode .map.dsel .dchk{background:#ff4d6a;border-color:#ff4d6a;color:#fff}
 #delBar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:calc(100vw - 24px);padding:10px 14px;background:#14101ff5;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 34px #000c;color:#fff;font-weight:800;backdrop-filter:blur(8px)}
 #delBar[hidden]{display:none}
-#shareBar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:calc(100vw - 24px);padding:10px 14px;background:#14101ff5;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 34px #000c;color:#fff;font-weight:800;backdrop-filter:blur(8px)}#shareBar[hidden]{display:none}#shareBar .dinfo{margin-right:4px;font-size:14px}#shareBar button{height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff14;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}#shareBar button:hover:not(:disabled){background:#ffffff26}#shareBar button:disabled{opacity:.4;cursor:default}#list.sharemode .map.dsel{border-color:#b45cff!important;box-shadow:0 0 0 2px #b45cff,0 8px 22px #0009!important}#list.sharemode .map.dsel .dchk{background:#b45cff;border-color:#b45cff;color:#fff}
+#shareBar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:calc(100vw - 24px);padding:10px 14px;background:#14101ff5;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 34px #000c;color:#fff;font-weight:800;backdrop-filter:blur(8px)}#shareBar[hidden]{display:none}#shareBar .dinfo{margin-right:4px;font-size:14px}#shareBar button{height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff14;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}#shareBar button:hover:not(:disabled){background:#ffffff26}#shareBar button:disabled{opacity:.4;cursor:default}#list.sharemode .map:not(.dlock) .dchk{display:grid;position:absolute;right:10px;bottom:10px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:#000000a8;place-items:center;z-index:6;pointer-events:none;color:transparent;font:900 15px/1 system-ui,sans-serif}#list.rows.sharemode .map:not(.dlock) .dchk{top:50%;bottom:auto;right:16px;transform:translateY(-50%)}html body #list.sharemode .map.dsel,html body #list.sharemode .map.dsel:hover{border-color:#ff4d6a!important;box-shadow:0 0 0 2px #ff4d6a,0 8px 22px #0009!important;filter:brightness(1.12)}#list.sharemode .map.dsel .dchk{background:#ff4d6a;border-color:#ff4d6a;color:#fff}
 #delBar .dinfo{margin-right:4px;font-size:14px}
 #delBar button{height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff14;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}
 #delBar button:hover:not(:disabled){background:#ffffff26}
@@ -2169,36 +2169,40 @@ async function deleteMaps(ids){
 }
 /* ---------- share maps: select imported maps and export each in its original format ---------- */
 let shareMode=false,shareBar=null;const shareSel=new Set();
+const canShareMap=m=>m&&m.kind==='sspm'&&m.file&&typeof m.file.arrayBuffer==='function';
 const syncShareRows=()=>{for(const r of $('list').children)r.classList.toggle('dsel',shareSel.has(r.dataset.id))};
 function drawShareBar(){
  if(!shareBar){shareBar=document.createElement('div');shareBar.id='shareBar';shareBar.setAttribute('role','region');shareBar.setAttribute('aria-label','Share maps');$('menu').append(shareBar)}
  shareBar.hidden=!shareMode;if(!shareMode)return;
  const n=shareSel.size,info=document.createElement('span');info.className='dinfo';info.textContent=n?n+' selected':'Pick maps to export';
  const btn=(t,fn,off)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!off;b.onclick=e=>{e.stopPropagation();fn()};return b};
- const vis=delVisible().filter(id=>library.some(m=>m.id===id&&m.kind==='sspm'&&m.file)),all=vis.length>0&&vis.every(id=>shareSel.has(id));
+ const vis=delVisible().filter(id=>library.some(m=>m.id===id&&canShareMap(m))),all=vis.length>0&&vis.every(id=>shareSel.has(id));
  shareBar.textContent='';shareBar.append(info,btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),btn('Cancel',()=>setShareMode(false)),btn(n?'Export ('+n+')':'Export',()=>exportSelectedMaps([...shareSel]),!n));
 }
 function setShareMode(on){
  if(on&&delMode)setDelMode(false);
- if(on&&!library.some(m=>m.kind!=='demo')){say('There are no imported maps to export.');return}
+ if(on&&!library.some(canShareMap)){say('There are no imported map files available to export.');return}
  shareMode=!!on;if(!shareMode)shareSel.clear();
  $('list').classList.toggle('sharemode',shareMode);syncShareRows();
  const t=$('hShare');if(t){t.classList.toggle('on',shareMode);t.setAttribute('aria-pressed',String(shareMode))}
  drawShareBar();
 }
-function toggleShareSel(id,row){shareSel.has(id)?shareSel.delete(id):shareSel.add(id);row.classList.toggle('dsel',shareSel.has(id));drawShareBar()}
+function toggleShareSel(id,row){const m=library.find(x=>x.id===id);if(!canShareMap(m))return;shareSel.has(id)?shareSel.delete(id):shareSel.add(id);row.classList.toggle('dsel',shareSel.has(id));drawShareBar()}
 async function exportSelectedMaps(ids){
- const maps=ids.map(id=>library.find(m=>m.id===id)).filter(m=>m&&m.kind==='sspm'&&m.file);
- if(!maps.length){say('Select imported map files to export.');return}
- let done=0;
- for(const m of maps){
-  try{
-   const ext=(m.file.name.match(/\.(sspm|rhm|whm)$/i)||[])[0]||'.sspm';
-   download(m.file,safeFileName(m.name)+ext.toLowerCase());done++;
-   await new Promise(r=>setTimeout(r,180));
-  }catch(e){console.warn('Map export failed',m.name,e)}
- }
- setShareMode(false);say('Exported '+done+(done===1?' map.':' maps.')+' Original file formats preserved.');
+ const maps=ids.map(id=>library.find(m=>m.id===id)).filter(m=>m&&m.kind==='sspm'&&m.file&&typeof m.file.arrayBuffer==='function');
+ if(!maps.length){say('These maps no longer have their imported files available. Re-import the maps, then try Share again.');return}
+ try{
+  // Read the original bytes so .sspm, .rhm and .whm files remain byte-for-byte intact.
+  const files=[];
+  for(const m of maps){
+   const ext=(String(m.file.name||'').match(/\.(sspm|rhm|whm)$/i)||[])[0]||'.sspm';
+   files.push({name:safeFileName(m.name)+ext.toLowerCase(),data:new Uint8Array(await m.file.arrayBuffer())});
+  }
+  if(files.length===1)download(new Blob([files[0].data],{type:'application/octet-stream'}),files[0].name);
+  else download(zipStore(files.map(f=>[f.name,f.data])),'Webthia maps.zip');
+  setShareMode(false);
+  say(files.length===1?'Exported '+files[0].name+'.':'Exported '+files.length+' maps in Webthia maps.zip.');
+ }catch(e){console.error('Map export failed',e);say('Export failed: '+(e?.message||'could not create the download.'));}
 }
 function safeFileName(v){return String(v||'map').replace(/[\\/:*?"<>|\\r\\n]+/g,' ').trim().slice(0,80)||'map'}
 addEventListener('keydown',e=>{
