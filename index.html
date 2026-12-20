@@ -1138,6 +1138,7 @@ html body #list.delmode .map.dsel,html body #list.delmode .map.dsel:hover{border
 #list.delmode .map.dsel .dchk{background:#ff4d6a;border-color:#ff4d6a;color:#fff}
 #delBar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:calc(100vw - 24px);padding:10px 14px;background:#14101ff5;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 34px #000c;color:#fff;font-weight:800;backdrop-filter:blur(8px)}
 #delBar[hidden]{display:none}
+#shareBar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:calc(100vw - 24px);padding:10px 14px;background:#14101ff5;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 34px #000c;color:#fff;font-weight:800;backdrop-filter:blur(8px)}#shareBar[hidden]{display:none}#shareBar .dinfo{margin-right:4px;font-size:14px}#shareBar button{height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff14;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}#shareBar button:hover:not(:disabled){background:#ffffff26}#shareBar button:disabled{opacity:.4;cursor:default}#list.sharemode .map.dsel{border-color:#b45cff!important;box-shadow:0 0 0 2px #b45cff,0 8px 22px #0009!important}#list.sharemode .map.dsel .dchk{background:#b45cff;border-color:#b45cff;color:#fff}
 #delBar .dinfo{margin-right:4px;font-size:14px}
 #delBar button{height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#ffffff14;color:#fff;font:800 13px system-ui,sans-serif;cursor:pointer}
 #delBar button:hover:not(:disabled){background:#ffffff26}
@@ -2147,6 +2148,7 @@ function drawDelBar(){
  }
 }
 function setDelMode(on){
+ if(on&&shareMode)setShareMode(false);
  if(on&&!library.length){say('There are no imported maps to delete.');return}
  delMode=!!on;delAsk=false;if(!delMode)delSel.clear();
  $('list').classList.toggle('delmode',delMode);syncDelRows();
@@ -2165,16 +2167,52 @@ async function deleteMaps(ids){
  setDelMode(false);render();
  say('Deleted '+ids.length+(ids.length===1?' map.':' maps.'));
 }
+/* ---------- share maps: select imported maps and export each in its original format ---------- */
+let shareMode=false,shareBar=null;const shareSel=new Set();
+const syncShareRows=()=>{for(const r of $('list').children)r.classList.toggle('dsel',shareSel.has(r.dataset.id))};
+function drawShareBar(){
+ if(!shareBar){shareBar=document.createElement('div');shareBar.id='shareBar';shareBar.setAttribute('role','region');shareBar.setAttribute('aria-label','Share maps');$('menu').append(shareBar)}
+ shareBar.hidden=!shareMode;if(!shareMode)return;
+ const n=shareSel.size,info=document.createElement('span');info.className='dinfo';info.textContent=n?n+' selected':'Pick maps to export';
+ const btn=(t,fn,off)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!off;b.onclick=e=>{e.stopPropagation();fn()};return b};
+ const vis=delVisible().filter(id=>library.some(m=>m.id===id&&m.kind==='sspm'&&m.file)),all=vis.length>0&&vis.every(id=>shareSel.has(id));
+ shareBar.textContent='';shareBar.append(info,btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),btn('Cancel',()=>setShareMode(false)),btn(n?'Export ('+n+')':'Export',()=>exportSelectedMaps([...shareSel]),!n));
+}
+function setShareMode(on){
+ if(on&&delMode)setDelMode(false);
+ if(on&&!library.some(m=>m.kind!=='demo')){say('There are no imported maps to export.');return}
+ shareMode=!!on;if(!shareMode)shareSel.clear();
+ $('list').classList.toggle('sharemode',shareMode);syncShareRows();
+ const t=$('hShare');if(t){t.classList.toggle('on',shareMode);t.setAttribute('aria-pressed',String(shareMode))}
+ drawShareBar();
+}
+function toggleShareSel(id,row){shareSel.has(id)?shareSel.delete(id):shareSel.add(id);row.classList.toggle('dsel',shareSel.has(id));drawShareBar()}
+async function exportSelectedMaps(ids){
+ const maps=ids.map(id=>library.find(m=>m.id===id)).filter(m=>m&&m.kind==='sspm'&&m.file);
+ if(!maps.length){say('Select imported map files to export.');return}
+ let done=0;
+ for(const m of maps){
+  try{
+   const ext=(m.file.name.match(/\.(sspm|rhm|whm)$/i)||[])[0]||'.sspm';
+   download(m.file,safeFileName(m.name)+ext.toLowerCase());done++;
+   await new Promise(r=>setTimeout(r,180));
+  }catch(e){console.warn('Map export failed',m.name,e)}
+ }
+ setShareMode(false);say('Exported '+done+(done===1?' map.':' maps.')+' Original file formats preserved.');
+}
+function safeFileName(v){return String(v||'map').replace(/[\\/:*?"<>|\\r\\n]+/g,' ').trim().slice(0,80)||'map'}
 addEventListener('keydown',e=>{
  if(e.key!=='Escape'||!delMode)return;
  if($('profileModal')?.classList.contains('open')||(typeof settingsOpen!=='undefined'&&settingsOpen))return;
  e.preventDefault();e.stopImmediatePropagation();delAsk?(delAsk=false,drawDelBar()):setDelMode(false);
 },true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&shareMode){e.preventDefault();e.stopImmediatePropagation();setShareMode(false)}},true);
 //#endregion
 function render(){
  const list=$('list'),q=$('search').value.toLowerCase(),best=load('rhythiaBest'),markSet=onlyMarks?new Set(marks()):null;list.textContent='';showDetail();
  for(const id of [...delSel])if(!library.some(x=>x.id===id))delSel.delete(id);
- list.classList.toggle('delmode',delMode);
+ for(const id of [...shareSel])if(!library.some(x=>x.id===id))shareSel.delete(id);
+ list.classList.toggle('delmode',delMode);list.classList.toggle('sharemode',shareMode);
  const frag=document.createDocumentFragment();
  for(const m of [...DEMOS,...library]){
   if(!(m.name+m.mapper).toLowerCase().includes(q)||(markSet&&!markSet.has(m.id)))continue;
@@ -2190,8 +2228,8 @@ function render(){
   const st=document.createElement('span');st.className='stars';showStars(st,m,row);
   info.append(title,sm,ln);row.append(info,st);
   if(m.kind==='demo')row.classList.add('dlock');
-  else{row.classList.toggle('dsel',delSel.has(m.id));const ck=document.createElement('span');ck.className='dchk';ck.textContent='\u2713';row.append(ck)}
-  row.onclick=()=>{if(delMode){if(m.kind!=='demo')toggleDelSel(m.id,row);return}selected=m;want=true;list.querySelector('.map.on')?.classList.remove('on');row.classList.add('on');showDetail()};
+  else{row.classList.toggle('dsel',delSel.has(m.id)||shareSel.has(m.id));const ck=document.createElement('span');ck.className='dchk';ck.textContent='\u2713';row.append(ck)}
+  row.onclick=()=>{if(delMode||shareMode){if(m.kind!=='demo'){if(delMode)toggleDelSel(m.id,row);else toggleShareSel(m.id,row)}return}selected=m;want=true;list.querySelector('.map.on')?.classList.remove('on');row.classList.add('on');showDetail()};
   const btn=(text,fn)=>{const x=document.createElement('button');x.textContent=text;x.onclick=e=>{e.stopPropagation();fn()};row.append(x)};
   if(m.kind==='sspm'&&!m.embedded)btn('♫',()=>{const i=document.createElement('input');i.type='file';i.accept='audio/*';i.onchange=async()=>{await put({...m,audio:i.files[0]});selected=library.find(x=>x.id===m.id);menuInfoCache.delete(m.id);render()};i.click()});
   frag.append(row);
@@ -3709,6 +3747,7 @@ icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 
  mk('hSort','Sort maps','M4 4v16M1 17l3 3 3-3M12 5h9M12 12h6M12 19h3',()=>{S.sort=SORTS[(SORTS.indexOf(S.sort||'default')+1)%SORTS.length];save('rhythiaSettings',S);render();say('Sorted by '+S.sort)}),
  mk('hMark','Add to collection','M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6',()=>$('mark').click()),
  mk('hTrash','Delete maps','M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6',()=>setDelMode(!delMode)),
+ mk('hShare','Share maps','M12 16V4m0 0L7 9m5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5',()=>setShareMode(!shareMode)),
  mk('hView','Switch between grid and list','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',()=>{S.listView=S.listView===false;save('rhythiaSettings',S);render()}),
  mk('hAdmin','Admin panel (temporary)','M12 3l8 3v6c0 4.5-3 7.5-8 9-5-1.5-8-4.5-8-9V6zM9 12l2 2 4-4',()=>openAdmin()),
  mk('fs','Fullscreen (F)','M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5'));
