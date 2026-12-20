@@ -2124,8 +2124,7 @@ function applyRepoFavicon(url){
 }
 const REPO_IMG='https://raw.githubusercontent.com/1vgotterminated2-123/webthia/main/images/',REPO_FAVICON=REPO_IMG+'favicon.png';
 async function loadRepoAssets(){
- // Player avatars intentionally use transparent, per-player generated fallbacks;
- // never load the shared defaultpfp.jpg for every account.
+ // Players without a custom PFP use images/defaultpfp.jpg (see pfpOf).
  try{applyRepoFavicon(REPO_FAVICON)}catch{}
 }
 async function loadRepositoryBuiltIns(){
@@ -3568,7 +3567,7 @@ function renderLocalPlays(){
  rows.forEach((p,i)=>{
   const row=document.createElement('button');row.type='button';row.className='lbr'+(i<3?' g'+(i+1):'');
   const rank=document.createElement('b');rank.className='lrank';rank.textContent='#'+(i+1);
-  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();const pa=pfpOf(p.playerAvatar,p.playerName);if(pa){const im=document.createElement('img');im.src=pa;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
+  const avatar=document.createElement('span');avatar.className='lav';avatar.textContent=(p.playerName||'Player')[0].toUpperCase();const pa=pfpOf(p.playerAvatar,p.playerName);if(pa){const im=document.createElement('img');pfpImgFallback(im,p.playerName);im.src=pa;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';avatar.textContent='';avatar.append(im)}
   const mid=document.createElement('span');mid.className='lmid';
   const name=document.createElement('b');name.textContent=p.playerName||'Player';
   const detail=document.createElement('small');
@@ -3588,7 +3587,7 @@ function renderLocalPlays(){
 const savedShownRP=p=>p.failed?((p.ranked&&!p.noFail&&!p.pauses&&Number(p.stars)>0&&p.acc!=null)?rpFor(Number(p.stars),+p.acc,p.speed||1,p.diffMode):(Number(p.rp)||0)):(p.rp||0);
 function showRunIdentity(name,avatar,label){
  const root=$('rPlayed');if(!root)return;root.textContent='';avatar=pfpOf(avatar,name);
- if(avatar){const im=document.createElement('img');im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
+ if(avatar){const im=document.createElement('img');pfpImgFallback(im,name);im.src=avatar;im.alt='';im.style.cssText='width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:7px';root.append(im)}
  const span=document.createElement('span');span.textContent=(name||'Player')+' • '+label;root.append(span);
 }
 async function showSavedPlay(p,loud,imported=false){
@@ -3662,14 +3661,15 @@ function deletePlay(p,skipConfirm){
 
 const PROFILE_KEY='webthiaPlayerProfile1';
 function generatedPfp(name){
- const label=String(name||'Player').trim()||'Player';let h=2166136261;
- for(let i=0;i<label.length;i++){h^=label.charCodeAt(i);h=Math.imul(h,16777619)}
- const hue=(h>>>0)%360,initial=Array.from(label)[0]?.toLocaleUpperCase()||'P';
- const shapes=['M18 20 L34 8 L50 20 L34 32 Z','M14 14 L30 14 L30 30 L14 30 Z','M20 10 L48 38 L20 38 Z','M12 22 Q30 2 48 22 Q30 42 12 22 Z'];
- const shape=shapes[(h>>>8)%shapes.length],svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g fill="none" stroke="hsl(${hue} 78% 68%)" stroke-width="2.5" opacity=".9"><path d="${shape}"/><path d="M8 48 L18 38 M46 12 L56 22"/></g><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="800" fill="hsl(${hue} 88% 82%)">${initial.replace(/[&<>\"']/g,'')}</text></svg>`;
+ // Plain neutral placeholder (only shown if images/defaultpfp.jpg cannot be loaded)
+ const initial=(Array.from(String(name||'Player').trim())[0]||'P').toLocaleUpperCase().replace(/[&<>"']/g,'');
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#777"/><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="800" fill="#111">${initial}</text></svg>`;
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
-const pfpOf=(a,name='Player')=>typeof a==='string'&&(a.startsWith('data:image/')||a.startsWith('https://')||a.startsWith('http://'))?a:generatedPfp(name);
+const DEFAULT_PFP_URL=REPO_IMG+'defaultpfp.jpg';
+// No custom PFP -> use images/defaultpfp.jpg from the repo. If that image can't load, the img's onerror falls back to the generated one.
+const pfpOf=(a,name='Player')=>typeof a==='string'&&(a.startsWith('data:image/')||a.startsWith('https://')||a.startsWith('http://'))?a:DEFAULT_PFP_URL;
+const pfpImgFallback=(im,name)=>{im.onerror=()=>{im.onerror=null;im.src=generatedPfp(name)}};
 function readPlayerProfile(){let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}return{name:String(p.name||'Player').trim().slice(0,24)||'Player',avatar:typeof p.avatar==='string'&&p.avatar.startsWith('data:image/')?p.avatar:''}}
 let PLAYER_PROFILE=readPlayerProfile();
 function applyPlayerIdentity(){
@@ -3682,8 +3682,13 @@ function applyPlayerIdentity(){
   node.replaceChildren();
   if(avatar){
    const im=document.createElement('img');
-   im.src=avatar;im.alt=alt;
-   im.onerror=()=>{node.replaceChildren();node.textContent=initial};
+   im.alt=alt;
+   im.onerror=()=>{
+    // default image failed -> generated PFP -> finally the plain initial
+    im.onerror=()=>{node.replaceChildren();node.textContent=initial};
+    im.src=generatedPfp(name);
+   };
+   im.src=avatar;
    node.append(im);
   }else node.textContent=initial;
  };
