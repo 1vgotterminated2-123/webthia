@@ -809,8 +809,8 @@ header #profileBtn #headerAvatar:has(>img),#profileModal .pavatar:has(>img),#pAv
 #profileModal .pbody{overflow:auto!important;min-height:0;padding:16px!important}
 #profileModal .pstats,#profileModal .pavatar+*+*+*{margin-bottom:8px}
 #pRank{--tc:#c46c3c;display:grid;gap:10px;justify-items:center;border:2px solid color-mix(in srgb,var(--tc) 55%,#0d0d0f);border-radius:12px;padding:16px;margin-bottom:12px;flex:none}
-#pRank>img{width:56px;height:56px;object-fit:contain}#pRank>b{color:var(--tc);font-size:22px}#pRank div{position:relative;width:70%;height:24px;border:2px solid #ffffff22;border-radius:8px;overflow:hidden;text-align:center;font-size:12px}
-#pRank i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--tc) 40%,#0d0d0f);transition:width .3s}#pRank span{position:relative}#pRank button{width:100%;padding:10px}
+#pRank>img{width:56px;height:56px;object-fit:contain}#pRank>b{color:var(--tc);font-size:22px}#pRank div{position:relative;width:92%;height:26px;border:2px solid #ffffff22;border-radius:8px;overflow:hidden;text-align:center;font-size:12px}
+#pRank i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--tc) 40%,#0d0d0f);transition:width .3s}#pRank span{position:relative;display:block;padding:0 6px;font-size:11.5px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pRank button{width:100%;padding:10px}
 </style>
 <style>
 /* match Rhythia */
@@ -1163,7 +1163,7 @@ header #profileBtn #total{grid-column:2!important;grid-row:2!important;align-sel
 <small id="sMsg" style="margin-bottom:6px">Import a .rhs or .json file, or drop it anywhere.</small>
 <input type="file" id="sfile" accept=".whs,.rhs,.json,.txt,.cfg,.ini,application/json,text/plain" hidden><input type="file" id="cfile" accept="image/*" hidden><input type="file" id="bfile" accept="image/*" hidden></div>
 </div>
-<div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><section class="psection" id="profileEdit" style="padding:12px 16px;background:#101012;border:1px solid #ffffff20;border-radius:10px"><h3 style="margin:0 0 8px">Customize profile</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="profileNameInput" maxlength="16" placeholder="username" aria-label="Username" autocapitalize="none" autocomplete="off" spellcheck="false" style="flex:1;min-width:140px"><button type="button" id="profilePfpBtn">Change PFP</button><button type="button" id="profileSaveBtn">Save profile</button><button type="button" id="profilePfpClear">Remove PFP</button><input type="file" id="profilePfpFile" accept="image/*" hidden></div><small id="profileEditMsg" style="display:block;margin-top:7px;color:#aaa">Usernames are unique: 3–16 characters, lowercase a–z, 0–9 and _ only. Your name and picture are included in newly saved replays.</small></section><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Best grade</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best accuracy</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
+<div id="profileModal" aria-hidden="true"><div class="pmodal" role="dialog" aria-modal="true" aria-label="Player profile"><div class="phead"><div class="pavatar" id="pAvatar">P</div><div class="pidentity"><h2 id="pName">Player</h2><small id="pTotal">0 RP</small></div><button class="pclose" id="pClose" aria-label="Close profile">✕</button></div><section class="psection" id="profileEdit" style="padding:12px 16px;background:#101012;border:1px solid #ffffff20;border-radius:10px"><h3 style="margin:0 0 8px">Customize profile</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="profileNameInput" maxlength="16" placeholder="username" aria-label="Username" autocapitalize="none" autocomplete="off" spellcheck="false" style="flex:1;min-width:140px"><button type="button" id="profilePfpBtn">Change PFP</button><button type="button" id="profileSaveBtn">Save profile</button><button type="button" id="profilePfpClear">Remove PFP</button><input type="file" id="profilePfpFile" accept="image/*" hidden></div><small id="profileEditMsg" style="display:block;margin-top:7px;color:#aaa">Usernames are unique: 3–16 characters, lowercase a–z, 0–9 and _ only. Your name and picture are included in newly saved replays.</small></section><div class="pbody"><div class="pstats"><div class="pstat"><b id="pPlayCount">0</b><small>Plays recorded</small></div><div class="pstat"><b id="pBestGrade">—</b><small>Global</small></div><div class="pstat"><b id="pBestAcc">—</b><small>Best play</small></div></div><section class="psection"><h3>Top Scores</h3><div class="pplays" id="pTopScores"></div></section><section class="psection"><h3>Recent Scores</h3><div class="pplays" id="pRecentScores"></div></section></div></div></div>
 <div id="admin" hidden><div class="apanel"><div class="ahead"><b>Admin Panel</b><small>Temporary. Ranked status is saved in this browser only.</small><button id="aClose">Close</button></div>
 <div class="abar"><input id="aSearch" placeholder="Filter maps" aria-label="Filter maps"><label id="aAutoW" class="aauto" title="Every map you add from now on is ranked automatically"><input type="checkbox" id="aAuto"><span>Auto rank new maps</span></label><button id="aRankAll">Rank all</button><button id="aUnrankAll">Unrank all</button></div><div id="aList"></div></div></div>
 <canvas id="view"></canvas><canvas id="mc" aria-hidden="true"></canvas>
@@ -3666,17 +3666,19 @@ function setPlayerAvatarFile(file){
  };reader.readAsDataURL(file);
 }
 // Rhythia titles (names, RP ranges and colours); icon = images/<f>.png in the repository. Grandmaster (Top 30 global) needs a global leaderboard, so it can't be earned from local RP.
-const RANKS=[{n:'Novice',min:0,c:'#7cd44c',f:'novice'},{n:'Expert',min:1500,c:'#04a4b4',f:'expert'},{n:'Candidate Master',min:2500,c:'#c46c3c',f:'candidate_master'},{n:'Master',min:5000,c:'#b4443c',f:'master'},{n:'Candidate Grandmaster',min:10001,c:'#8c4ca4',f:'candidate_grandmaster'}];
-function rankOf(rp){let i=0;for(let k=0;k<RANKS.length;k++)if(rp>=RANKS[k].min)i=k;return{...RANKS[i],next:RANKS[i+1]||null}}
+const RANKS=[{n:'Novice',min:0,c:'#7cd44c',f:'novice'},{n:'Expert',min:500,c:'#04a4b4',f:'expert'},{n:'Candidate Master',min:1000,c:'#c46c3c',f:'candidate_master'},{n:'Master',min:2000,c:'#b4443c',f:'master'},{n:'Candidate Grandmaster',min:3500,c:'#8c4ca4',f:'candidate_grandmaster'},{n:'Grandmaster',min:5000,c:'#ffffff',f:'grandmaster',gm:true}];
+// Grandmaster = 5,000+ RP AND a top-10 spot on the cloud leaderboard (window.webthiaTop10 is set by the account script).
+const GM_ICON='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144"><g transform="rotate(-20 72 72)" fill="none"><rect x="30" y="30" width="84" height="84" rx="26" stroke="#181818" stroke-width="40"/><rect x="30" y="30" width="84" height="84" rx="26" stroke="#fff" stroke-width="24"/></g></svg>');
+function rankOf(rp){const T=window.webthiaTop10,top=!!(T&&T.top);let i=0;for(let k=0;k<RANKS.length;k++){const r=RANKS[k];if(rp>=r.min&&(!r.gm||top))i=k}return{...RANKS[i],next:RANKS[i+1]||null}}
 function renderProfile(){
  const name=PLAYER_PROFILE.name||'Player',scores=allSavedScores();
  {let c=$('pRank');if(!c){c=document.createElement('div');c.id='pRank';c.innerHTML='<img alt="" width="56" height="56"><b></b><div><i></i><span></span></div>';c.querySelector('img').onerror=function(){this.style.visibility='hidden'};document.querySelector('#profileModal .pbody').prepend(c)}
- const rp=Number(($('total').textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));const rk=rankOf(rp),nx=rk.next;c.style.setProperty('--tc',rk.c);const im=c.querySelector('img');if(im.dataset.f!==rk.f){im.dataset.f=rk.f;im.style.visibility='';im.src=REPO_IMG+rk.f+'.png'}
- c.querySelector('b').textContent=rk.n;c.querySelector('i').style.width=(nx?Math.max(0,Math.min(100,(rp-rk.min)/(nx.min-rk.min)*100)):100)+'%';c.querySelector('span').textContent=nx?rp.toLocaleString()+' / '+nx.min.toLocaleString()+' RP • '+nx.n:rp.toLocaleString()+' RP • Top rank'}
+ const rp=Number(($('total').textContent.match(/[\d,]+/)||['0'])[0].replace(/,/g,''));const rk=rankOf(rp),nx=rk.next;c.style.setProperty('--tc',rk.c);const im=c.querySelector('img');if(im.dataset.f!==rk.f){im.dataset.f=rk.f;delete im.dataset.fb;im.style.visibility='';im.onerror=()=>{if(rk.f==='grandmaster'&&!im.dataset.fb){im.dataset.fb='1';im.src=GM_ICON}else im.style.visibility='hidden'};im.src=REPO_IMG+rk.f+'.png'}
+ c.querySelector('b').textContent=rk.n;c.querySelector('i').style.width=(nx?Math.max(0,Math.min(100,(rp-rk.min)/(nx.min-rk.min)*100)):100)+'%';{const T=window.webthiaTop10,n=rp.toLocaleString();c.querySelector('span').textContent=rk.gm?n+' RP • Top 10'+(T&&T.pos?' (#'+T.pos+')':''):nx&&rp>=nx.min?n+' RP • Top 10 for '+nx.n:nx?n+' / '+nx.min.toLocaleString()+' RP • '+nx.n:n+' RP • Top rank'}}
  $('pName').textContent=name;applyPlayerIdentity();$('pTotal').textContent=$('total').textContent||'0 RP';$('pPlayCount').textContent=scores.length;
- const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;$('pBestAcc').textContent=scores.length?bestAcc.toFixed(2)+'%':'—';
+ const bestAcc=scores.length?Math.max(...scores.map(p=>Number(p.acc)||0)):0;{const bp=Math.round(Math.max(0,...scores.map(p=>Number(p.rp)||0)));$('pBestAcc').textContent=bp>0?bp.toLocaleString()+' RP':'—'}
  const rank={SS:7,S:6,A:5,B:4,C:3,D:2,F:1};const best=scores.reduce((a,p)=>(rank[p.grade||gradeOf(Number(p.acc)||0)]||0)>(rank[a?.grade||'']||0)?p:a,null);
- $('pBestGrade').textContent=best?(best.grade||gradeOf(Number(best.acc)||0)):'—';
+ {const G=window.webthiaTop10;$('pBestGrade').textContent=G&&G.pos?'#'+G.pos.toLocaleString():'—'}
  const rows=(id,items,empty)=>{const root=$(id);root.textContent='';if(!items.length){const e=document.createElement('div');e.className='pempty';e.textContent=empty;root.append(e);return}
  items.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='pplay';const grade=p.grade||gradeOf(Number(p.acc)||0);b.style.setProperty('--grade',GRADE_COL[grade]||'#777');const g=document.createElement('span');g.className='pg';g.textContent=grade;g.style.color=GRADE_COL[grade]||'#fff';const d=document.createElement('span');d.className='pdetail';const title=document.createElement('b');title.textContent=p.mapName||([...DEMOS,...library].find(m=>m.id===p.mapId)?.name)||'Unknown map';const sub=document.createElement('small');sub.textContent=(p.synthetic?'Best play on this map':Number(p.acc||0).toFixed(2)+'% • '+Number(p.score||0).toLocaleString()+' score'+(p.date?' • '+new Date(p.date).toLocaleDateString():''));d.append(title,sub);const rp=document.createElement('span');rp.className='prp';
   // Rhythia-style chip: left = what the play adds to your total (weighted), right (blue) = the play's own RP
@@ -3698,6 +3700,7 @@ function renderProfile(){
   const e=entryOf.get(p.mapId);if(!e||(Number(p.rp)||0)<=0)return p;
   return bestPlay.get(p.mapId)===p?{...p,rp:e.rp,wRP:e.weighted,wW:e.weight,wN:e.n}:{...p,rpNote:'below your best'}}),'Play a map to start building your recent scores.');
 }
+window.renderProfile=renderProfile; // lets the account script refresh the card (Refresh button, leaderboard result)
 function openProfile(){$('profileNameInput').value=PLAYER_PROFILE.name||'Player';renderProfile();$('profileModal').classList.add('open');$('profileModal').setAttribute('aria-hidden','false')}
 function closeProfile(){$('profileModal').classList.remove('open');$('profileModal').setAttribute('aria-hidden','true')}
 
@@ -5700,6 +5703,27 @@ async function ensureName(s){ // after a sync: make sure the account owns the us
  if(!r.ok){toast('“'+cand+'”: '+r.msg+' Change it in your profile.');return}
  if(cand!==raw){p.name=cand;const v=JSON.stringify(p);ls.set(PK,v);const n=await pushKey(PK,v,(s.kv[PK]&&s.kv[PK].n)||0);s.kv[PK]={h:h53(v),n};needReload=true}
 }
+let lastPub='';
+async function refreshBoard(){ // publish this player's RP, then work out whether they are in the global top 10
+ if(!user||!fb)return;
+ try{
+  const rp=Number(((document.getElementById('total')||{}).textContent||'').match(/[\d,]+/)?.[0].replace(/,/g,'')||0);
+  let p={};try{p=JSON.parse(ls.get(PK)||'{}')||{}}catch{}
+  const name=String(p.name||'').toLowerCase();
+  if(rp>0&&p.name!=='Player'&&NAME_RE.test(name)){
+   const sig=user.uid+'|'+name+'|'+rp;
+   if(sig!==lastPub){await F().setDoc(F().doc(fb.db,'leaderboard',user.uid),{name,rp,t:Date.now()});lastPub=sig}
+  }
+  let pos=0;const lb=F().collection(fb.db,'leaderboard');
+  if(lastPub&&lastPub.startsWith(user.uid+'|')){ // on the board: place = number of players with more RP, plus one
+   const mine=Number(lastPub.split('|')[2]);
+   try{const c=await F().getCountFromServer(F().query(lb,F().where('rp','>',mine)));pos=c.data().count+1}
+   catch{const snap=await F().getDocs(F().query(lb,F().orderBy('rp','desc'),F().limit(10)));pos=snap.docs.map(d=>d.id).indexOf(user.uid)+1}
+  }
+  window.webthiaTop10={top:pos>0&&pos<=10,pos};
+  try{if(typeof renderProfile==='function')renderProfile()}catch{}
+ }catch(e){console.warn('[Webthia cloud] leaderboard',e)}
+}
 window.webthiaUsername={signedIn:()=>!!(user&&fb),claim:n=>user&&fb?claimName(n):Promise.resolve({ok:true})};
 
 async function fullSync(){
@@ -5730,7 +5754,7 @@ async function fullSync(){
   const r=await syncPlays(s,true);
   if(r.down||r.del)changed=true;
   s.t=Date.now();
-  setStatus('ok');
+  setStatus('ok');refreshBoard();
  }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
  finally{saveSt(s);busy=false;applying=false;ready=status==='ok'||status==='syncing'}
  if(status==='ok')ready=true;
@@ -5752,7 +5776,7 @@ async function pushAll(){
  try{
   for(const k of KEYS){const L=ls.get(k);if(L==null)continue;const hh=h53(L);if(s.kv[k]&&s.kv[k].h===hh)continue;const n=await pushKey(k,L,s.kv[k]&&s.kv[k].n);s.kv[k]={h:hh,n}}
   await syncPlays(s,false);
-  s.t=Date.now();setStatus('ok');
+  s.t=Date.now();setStatus('ok');refreshBoard();
  }catch(e){console.warn('[Webthia cloud]',e);setStatus('err',errText(e))}
  finally{saveSt(s);busy=false}
  if(again){again=false;schedulePush(1500)}
@@ -5887,7 +5911,7 @@ function showAuth(on){
  if(on&&!user)try{(configured?E.email:E.google).focus({preventScroll:true})}catch{}
 }
 function resetAcctUI(){q('aLogConf').hidden=true;resetDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
-pb.addEventListener('click',render);
+let lastBoard=0;pb.addEventListener('click',()=>{render();if(user&&Date.now()-lastBoard>20000){lastBoard=Date.now();refreshBoard()}});
 new MutationObserver(()=>{if(!q('profileModal').classList.contains('open'))resetAcctUI()}).observe(q('profileModal'),{attributes:true,attributeFilter:['class']});
 q('pChange').onclick=()=>{
  pEdit.hidden=!pEdit.hidden;q('pChange').setAttribute('aria-expanded',String(!pEdit.hidden));
@@ -5959,6 +5983,7 @@ q('aDelete').onclick=async()=>{
  try{
   try{const m=await F().getDoc(dref('meta','username'));if(m.exists()){const r=F().doc(fb.db,'usernames',m.data().name);const d=await F().getDoc(r);if(d.exists()&&d.data().uid===user.uid)await F().deleteDoc(r)}}catch(e){console.warn(e)}
   for(const c of ['kv','plays','replays','meta'])for(const d of (await F().getDocs(col(c))).docs)await F().deleteDoc(d.ref);
+  try{await F().deleteDoc(F().doc(fb.db,'leaderboard',user.uid))}catch(e){console.warn(e)}
   const uid=user.uid;await A().deleteUser(user);ls.del('webthiaCloud:'+uid);
   resetAcctUI();toast('Account deleted. Your data stays on this device.');
  }catch(e){msg(errText(e),'err');ready=true}
@@ -5979,7 +6004,7 @@ async function boot(){
     if(!was){authOpen=false;msg('')}
     await sleep(was?0:1200); // let the game finish loading its own saves first
     await fullSync();
-   }else{setStatus('off');render()}
+   }else{window.webthiaTop10=null;setStatus('off');render()}
   });
  }catch(e){console.warn('[Webthia cloud] could not load Firebase',e);E.note.hidden=false;E.note.textContent='Couldn’t load the sign-in service ('+errText(e)+'). Check your connection and reload.'}
 }
