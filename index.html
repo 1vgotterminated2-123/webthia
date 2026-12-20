@@ -6057,6 +6057,36 @@ css.textContent=`#profileBtn{position:relative}
 #pAcct .amsg{min-height:0;text-align:center;font-size:13px;font-weight:800;color:#a8a8ae}
 #pAcct .amsg:empty{display:none}
 #pAcct .amsg.err{color:#ff6b86}#pAcct .amsg.ok{color:#6fe39a}
+#sDanger{margin:28px 0 10px}
+#sDanger[hidden]{display:none!important}
+#sDanger h3{color:#ff6b86;border-bottom-color:#ff2a6d55!important}
+#sDanger .sdz{display:flex;align-items:center;gap:14px;margin-top:8px;padding:12px 14px;border:1px solid #ff2a6d55;border-radius:10px;background:#ff2a6d0f}
+#sDanger .sdz>div{flex:1;min-width:0}
+#sDanger .sdz b{display:block;font-size:15px}
+#sDanger .sdz small{display:block;margin-top:2px;color:#b99aa3;font-weight:700;line-height:1.35}
+#sDanger #sDelBtn{flex:none;padding:9px 14px;border-radius:9px;border:2px solid #ff2a6d88;background:transparent;color:#ff8da6;font-weight:900;cursor:pointer}
+#sDanger #sDelBtn:hover,#sDanger #sDelBtn:focus-visible{background:#ff2a6d;border-color:#ff2a6d;color:#fff;outline:0}
+#delDlg{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:16px;background:#000d;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);font-family:Nunito,system-ui,sans-serif;text-align:left}
+#delDlg *{box-sizing:border-box}
+#delDlg .dd{width:min(460px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:16px;background:#101012;border:2px solid #ff2a6d88;color:#f2f2f4;box-shadow:0 30px 80px #000c}
+#delDlg h3{margin:0 0 10px;font-size:22px;font-weight:900;color:#ff6b86}
+#delDlg p{margin:0 0 8px;font-size:14px;font-weight:700;color:#cfcfd6;line-height:1.4}
+#delDlg ul{margin:0 0 12px;padding-left:20px;display:grid;gap:4px;font-size:14px;font-weight:700;color:#e4e4ea}
+#delDlg .ddn{padding:10px 12px;border-radius:10px;background:#ff2a6d14;border:1px solid #ff2a6d44;color:#ffb3c6}
+#delDlg .ddc{display:flex;gap:10px;align-items:flex-start;margin:14px 0 12px;font-size:14px;font-weight:800;cursor:pointer;line-height:1.35}
+#delDlg .ddc input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:#ff2a6d}
+#delDlg .ddi{display:grid;gap:6px;font-size:13px;font-weight:800;color:#a8a8ae}
+#delDlg .ddi b{color:#fff;overflow-wrap:anywhere;user-select:all}
+#delDlg .ddi input{width:100%;padding:10px 12px;border-radius:10px;border:2px solid #ffffff1f;background:#1c1c20;color:#fff;font:700 15px inherit;font-family:inherit}
+#delDlg .ddi input:focus{outline:0;border-color:#ff2a6d}
+#delDlg .dde{min-height:0;margin-top:10px;color:#ff6b86;font-size:13px;font-weight:800;line-height:1.35}
+#delDlg .dde:empty{display:none}
+#delDlg .ddb{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+#delDlg .ddb button{padding:12px 0;border-radius:11px;border:2px solid #ffffff1f;background:#181818;color:#e8e8ec;font:900 15px inherit;font-family:inherit;cursor:pointer}
+#delDlg .ddb button:hover:not(:disabled){border-color:#b45cff}
+#delDlg .ddb #delGo{background:#c9143f;border-color:#c9143f;color:#fff}
+#delDlg .ddb #delGo:hover:not(:disabled){background:#ff2a6d;border-color:#ff2a6d}
+#delDlg .ddb button:disabled{opacity:.4;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){#profileBtn::after,#pAcct .astat .adot{animation:none}}`;
 document.head.append(css);
 
@@ -6065,8 +6095,7 @@ const GOOGLE='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d
 const pbody=document.querySelector('#profileModal .pbody'),pb=q('profileBtn'),pEdit=q('profileEdit');
 const pa=document.createElement('div');pa.id='pAcct';
 pa.innerHTML=`<div class="pabtns"><button type="button" id="pChange" aria-expanded="false">Change profile</button><button type="button" id="pAuthBtn">Sign in</button><button type="button" id="pRefresh">Refresh</button></div>
-<div class="astat" id="aStat" data-s="off" hidden><div class="row"><span class="adot"></span><span id="aStatT">Not synced</span></div><small id="aStatS"></small><small id="aWho"></small>
-<button type="button" class="alink adanger" id="aDelete">Delete account &amp; cloud data</button></div>
+<div class="astat" id="aStat" data-s="off" hidden><div class="row"><span class="adot"></span><span id="aStatT">Not synced</span></div><small id="aStatS"></small><small id="aWho"></small></div>
 <div id="aVerify" class="anote" hidden>Your email isn’t verified yet. <button type="button" class="alink" id="aResend">Resend verification email</button></div>
 <div class="aconf" id="aLogConf" hidden><span id="aLogTxt"></span><div class="abtns"><button type="button" id="aLogNo">Cancel</button><button type="button" class="aprimary" id="aLogYes">Log out</button></div></div>
 <div class="pauth" id="aOut" hidden><h4 id="acctTitle">Log in</h4><p class="asub" id="aSub"></p>
@@ -6102,7 +6131,7 @@ function setStatus(s,m=''){status=s;statusMsg=m;render()}
 function fmtTime(t){return t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):''}
 let authOpen=false;
 function render(){
- const signed=!!user;
+ const signed=!!user;syncDz();
  pb.dataset.s=signed?status:'';
  q('pAuthBtn').textContent=signed?'Sign out':'Sign in';
  E.out.hidden=signed||!authOpen;
@@ -6122,7 +6151,7 @@ function showAuth(on){
  authOpen=on;if(on&&!user)setMode(mode==='reset'?'login':mode);render();
  if(on&&!user)try{(configured?E.email:E.google).focus({preventScroll:true})}catch{}
 }
-function resetAcctUI(){q('aLogConf').hidden=true;resetDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
+function resetAcctUI(){q('aLogConf').hidden=true;closeDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
 let lastBoard=0;pb.addEventListener('click',()=>{render();if(user&&Date.now()-lastBoard>20000){lastBoard=Date.now();refreshBoard()}});
 new MutationObserver(()=>{if(!q('profileModal').classList.contains('open'))resetAcctUI()}).observe(q('profileModal'),{attributes:true,attributeFilter:['class']});
 q('pChange').onclick=()=>{
@@ -6187,11 +6216,76 @@ q('aLogYes').onclick=async()=>{
  try{const uid=user.uid;await wipeLocal();ls.del('webthiaCloud:'+uid);await A().signOut(fb.auth)}catch(e){msg(errText(e),'err');q('aLogYes').disabled=false;return}
  location.reload();
 };
-let delTimer=0;
-function resetDel(){clearTimeout(delTimer);delTimer=0;q('aDelete').textContent='Delete account & cloud data'}
-q('aDelete').onclick=async()=>{
- if(!delTimer){q('aDelete').textContent='Click again to permanently delete';delTimer=setTimeout(resetDel,4000);return}
- resetDel();msg('Deleting…');ready=false;clearTimeout(pushT);
+/* ---- delete account: sits at the very bottom of Settings (Danger zone) and needs several deliberate confirmations ---- */
+var dz=null,sGrid=null;
+function syncDz(){if(dz)dz.hidden=!user||!!(sGrid&&sGrid.hidden)} // shown on the main Settings page only (not inside a tab or a search)
+{
+ const box=document.getElementById('settings');
+ if(box){
+  dz=document.createElement('section');dz.id='sDanger';dz.hidden=true;
+  dz.innerHTML='<h3>Danger zone</h3><div class="sdz"><div><b>Delete account</b><small>Permanently erase your account and everything saved to the cloud. Data on this device is kept.</small></div><button type="button" id="sDelBtn">Delete account\u2026</button></div>';
+  box.append(dz);sGrid=box.querySelector('.stiles');
+  if(sGrid)new MutationObserver(syncDz).observe(sGrid,{attributes:true,attributeFilter:['hidden']});
+  dz.querySelector('#sDelBtn').onclick=()=>openDel();
+ }
+}
+let delDlg=null,delBusy=false,delTick=0;
+function delKey(e){
+ if(!delDlg)return;
+ if(e.key==='Escape'){e.stopPropagation();e.preventDefault();if(!delBusy)closeDel();return}
+ if(e.key==='Tab'){ // keep keyboard focus inside the dialog
+  const f=[...delDlg.querySelectorAll('input,button')].filter(x=>!x.disabled);if(!f.length)return;
+  const i=f.indexOf(document.activeElement);
+  if(e.shiftKey&&(i<=0)){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}
+ }
+}
+function closeDel(){
+ clearInterval(delTick);delTick=0;delBusy=false;removeEventListener('keydown',delKey,true);
+ if(delDlg){delDlg.remove();delDlg=null}
+}
+function openDel(){
+ if(!user||delDlg)return;
+ const who=String(user.email||user.displayName||'').trim()||'DELETE';
+ const d=document.createElement('div');d.id='delDlg';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','delTitle');
+ d.innerHTML='<div class="dd"><h3 id="delTitle">Delete your account?</h3><p>This will permanently erase:</p>'+
+  '<ul><li>Your account and sign-in</li><li>Your cloud-saved settings, scores, plays and replays</li><li>Your leaderboard entry and any maps you published</li><li>Your reserved username</li></ul>'+
+  '<p class="ddn">Maps and data stored on this device are kept. <b>This cannot be undone.</b></p>'+
+  '<label class="ddc"><input type="checkbox" id="delChk"><span>I understand my account and cloud data will be deleted forever.</span></label>'+
+  '<label class="ddi"><span>To confirm, type <b></b> below</span><input id="delIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type your account name to confirm"></label>'+
+  '<div class="dde" id="delErr" role="alert"></div>'+
+  '<div class="ddb"><button type="button" id="delNo">Keep my account</button><button type="button" id="delGo" disabled></button></div></div>';
+ d.querySelector('.ddi b').textContent=who;
+ document.body.append(d);delDlg=d;addEventListener('keydown',delKey,true);
+ const chk=d.querySelector('#delChk'),inp=d.querySelector('#delIn'),go=d.querySelector('#delGo'),no=d.querySelector('#delNo'),err=d.querySelector('#delErr');
+ let left=5;
+ const sync=()=>{
+  const ok=chk.checked&&inp.value.trim().toLowerCase()===who.toLowerCase();
+  go.disabled=delBusy||!ok||left>0;
+  go.textContent=delBusy?'Deleting\u2026':left>0?'Delete forever ('+left+')':'Delete forever';
+  no.disabled=delBusy;chk.disabled=inp.disabled=delBusy;
+ };
+ chk.onchange=inp.oninput=()=>{err.textContent='';sync()};
+ delTick=setInterval(()=>{if(left>0)left--;if(!left)clearInterval(delTick);sync()},1000);sync();
+ no.onclick=()=>{if(!delBusy)closeDel()};
+ d.onclick=e=>{if(e.target===d&&!delBusy)closeDel()};
+ go.onclick=async()=>{
+  if(go.disabled||delBusy)return;
+  delBusy=true;err.textContent='';sync();
+  try{await deleteAccount();closeDel()}
+  catch(e){
+   delBusy=false;if(!delDlg)return;
+   const code=String(e&&e.code||'');
+   err.textContent=(code==='auth/requires-recent-login'?'For your security, sign out, sign back in, then try deleting again. ':'')+errText(e);
+   sync();
+  }
+ };
+ setTimeout(()=>no.focus(),0);
+}
+async function deleteAccount(){
+ // Firebase refuses to delete an account whose sign-in is older than a few minutes. Check first, so nothing is erased when it would fail.
+ {const ts=Date.parse(user&&user.metadata&&user.metadata.lastSignInTime||'');
+  if(Number.isFinite(ts)&&Date.now()-ts>4*60*1000){const e=new Error('Nothing was deleted.');e.code='auth/requires-recent-login';throw e}}
+ msg('Deleting…');ready=false;clearTimeout(pushT);
  try{
   try{const m=await F().getDoc(dref('meta','username'));if(m.exists()){const r=F().doc(fb.db,'usernames',m.data().name);const d=await F().getDoc(r);if(d.exists()&&d.data().uid===user.uid)await F().deleteDoc(r)}}catch(e){console.warn(e)}
   for(const c of ['kv','plays','replays','meta'])for(const d of (await F().getDocs(col(c))).docs)await F().deleteDoc(d.ref);
@@ -6199,8 +6293,8 @@ q('aDelete').onclick=async()=>{
   try{await F().deleteDoc(F().doc(fb.db,'leaderboard',user.uid))}catch(e){console.warn(e)}
   const uid=user.uid;await A().deleteUser(user);ls.del('webthiaCloud:'+uid);
   resetAcctUI();toast('Account deleted. Your data stays on this device.');
- }catch(e){msg(errText(e),'err');ready=true}
-};
+ }catch(e){msg(errText(e),'err');ready=true;throw e}
+}
 
 /* =====================  BOOT  ===================== */
 async function boot(){
