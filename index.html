@@ -6046,6 +6046,7 @@ css.textContent=`#profileBtn{position:relative}
 #pAcct .astat small{color:#85858c;font-weight:800;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pAcct .alink{background:none;border:0;padding:0;color:#aaa;font-weight:800;font-size:13px;text-decoration:underline;cursor:pointer;border-radius:0}
 #pAcct .alink:hover{color:#fff}
+#pAcct #aWho{display:flex;align-items:center;gap:8px;min-width:0}#pAcct #aWhoT{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pAcct #aEmailBtn{flex:none;font-size:12px}
 #pAcct .adanger{justify-self:start;margin-top:4px;color:#c98a97}
 #pAcct .aconf{padding:12px 14px;border-radius:12px;background:#ff2a6d12;border:1px solid #ff2a6d55;font-size:13px;font-weight:800;color:#ffb3c6;line-height:1.35}
 #pAcct .aconf .abtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
@@ -6107,7 +6108,7 @@ const GOOGLE='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d
 const pbody=document.querySelector('#profileModal .pbody'),pb=q('profileBtn'),pEdit=q('profileEdit');
 const pa=document.createElement('div');pa.id='pAcct';
 pa.innerHTML=`<div class="pabtns"><button type="button" id="pChange" aria-expanded="false">Change profile</button><button type="button" id="pAuthBtn">Sign in</button><button type="button" id="pRefresh">Refresh</button></div>
-<div class="astat" id="aStat" data-s="off" hidden><div class="row"><span class="adot"></span><span id="aStatT">Not synced</span></div><small id="aStatS"></small><small id="aWho"></small></div>
+<div class="astat" id="aStat" data-s="off" hidden><div class="row"><span class="adot"></span><span id="aStatT">Not synced</span></div><small id="aStatS"></small><small id="aWho"><span id="aWhoT"></span> <button type="button" class="alink" id="aEmailBtn" hidden></button></small></div>
 <div id="aVerify" class="anote" hidden>Your email isn’t verified yet. <button type="button" class="alink" id="aResend">Resend verification email</button></div>
 <div class="aconf" id="aLogConf" hidden><span id="aLogTxt"></span><div class="abtns"><button type="button" id="aLogNo">Cancel</button><button type="button" class="aprimary" id="aLogYes">Log out</button></div></div>
 <div class="pauth" id="aOut" hidden><h4 id="acctTitle">Log in</h4><p class="asub" id="aSub"></p>
@@ -6152,7 +6153,10 @@ function render(){
  if(!signed){q('aVerify').hidden=true;q('aLogConf').hidden=true;return}
  const name=user.displayName||(user.email||'Player').split('@')[0];
  const prov=(user.providerData||[]).map(p=>p.providerId==='google.com'?'GOOGLE':p.providerId==='password'?'EMAIL':p.providerId.split('.')[0].toUpperCase());
- q('aWho').textContent='Signed in as '+(user.email||name)+(prov.length?' · '+prov.join(' · '):'');
+ {const em=user.email||'',shown=!!E.showEm&&!!em; // the email stays hidden until "Show email" is clicked
+ const who=shown?em:(user.displayName||(em?'':name));
+ q('aWhoT').textContent='Signed in'+(who?' as '+who:'')+(prov.length?' · '+prov.join(' · '):'');
+ const eb=q('aEmailBtn');eb.hidden=!em;eb.textContent=shown?'Hide email':'Show email';eb.setAttribute('aria-pressed',String(shown))}
  q('aVerify').hidden=!((user.providerData||[]).some(p=>p.providerId==='password')&&!user.emailVerified);
  const st=q('aStat');st.dataset.s=status;
  const last=loadSt().t;
@@ -6163,9 +6167,10 @@ function showAuth(on){
  authOpen=on;if(on&&!user)setMode(mode==='reset'?'login':mode);render();
  if(on&&!user)try{(configured?E.email:E.google).focus({preventScroll:true})}catch{}
 }
-function resetAcctUI(){q('aLogConf').hidden=true;closeDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
+function resetAcctUI(){E.showEm=false;q('aLogConf').hidden=true;closeDel();authOpen=false;pEdit.hidden=true;q('pChange').setAttribute('aria-expanded','false');msg('');render()}
 let lastBoard=0;pb.addEventListener('click',()=>{render();if(user&&Date.now()-lastBoard>20000){lastBoard=Date.now();refreshBoard()}});
 new MutationObserver(()=>{if(!q('profileModal').classList.contains('open'))resetAcctUI()}).observe(q('profileModal'),{attributes:true,attributeFilter:['class']});
+q('aEmailBtn').onclick=()=>{E.showEm=!E.showEm;render()};
 q('pChange').onclick=()=>{
  pEdit.hidden=!pEdit.hidden;q('pChange').setAttribute('aria-expanded',String(!pEdit.hidden));
  if(!pEdit.hidden)try{q('profileNameInput').focus({preventScroll:true})}catch{}
