@@ -1608,42 +1608,71 @@ self.onmessage=e=>{const{id,buffer}=e.data;try{const a=new Float64Array(buffer),
  }catch{return null}
 }
 const isDodgeNote=n=>!!(n&&(n.dodge||n.d));
-// Dodge notes are not ordinary hit circles: their difficulty comes from how often the cursor
-// must leave a location and how tightly those avoidance windows are packed together.
+// Dodge notes are judged tighter than normal notes: a smaller hitbox and half the timing leniency (hit window and early hit).
+const DODGE_HIT=.7,DODGE_TIME=.5;
+// Dodge notes are not ordinary hit circles. A dodge is only hard when the cursor's natural route between
+// the normal notes around it passes through its square (so the player must detour), and it gets harder the
+// less time there is to detour and the more dodge squares are bunched together. A dodge that sits away from
+// the route costs almost nothing. The bonus saturates and is capped relative to the map's base rating so a
+// handful of dodges can never turn an easy map into a hard one.
 function dodgeStarBonus(notes,base){
- const ds=notes.filter(isDodgeNote);if(!ds.length)return 0;
- const sorted=[...ds].sort((a,b)=>a.t-b.t),span=Math.max(60000,(notes.at(-1)?.t||0)-(notes[0]?.t||0));
- const minutes=span/60000,density=ds.length/minutes;
- let pressured=0,spacePressure=0,edgePressure=0;
- // Estimate the usable cursor area on the actual playfield. A dodge near an edge
- // removes more of the already-limited safe area than one in the middle.
- const B=1.36875,half=.25,steps=31,total=steps*steps;
- for(const n of ds){
-  let safe=0,nearest=Infinity;
-  for(let iy=0;iy<steps;iy++)for(let ix=0;ix<steps;ix++){
-   const x=-B+2*B*ix/(steps-1),y=-B+2*B*iy/(steps-1);
-   const dx=Math.abs(x-(n.x-1)),dy=Math.abs(y-(n.y-1));
-   if(dx>half+.10||dy>half+.10){safe++;nearest=Math.min(nearest,Math.hypot(dx,dy));}
+ const D=notes.filter(isDodgeNote).sort((a,b)=>a.t-b.t);if(!D.length)return 0;
+ const N=notes.filter(n=>!isDodgeNote(n)).sort((a,b)=>a.t-b.t);
+ const reach=(1.1375/2+.13125)*DODGE_HIT; // default dodge reach (rating does not depend on the player's settings)
+ const tMin=Math.min(D[0].t,N.length?N[0].t:Infinity),tMax=Math.max(D.at(-1).t,N.length?N.at(-1).t:-Infinity);
+ const minutes=Math.max(20000,tMax-tMin)/60000; // very short maps are judged over 20 s so two dodges can't look insanely dense
+ const half=reach+.04; // how far (per axis) the cursor must stay from a dodge centre
+ const cheb=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+ const segCheb=(a,b,p)=>{let m=Infinity;for(let k=0;k<=8;k++){const u=k/8;m=Math.min(m,Math.max(Math.abs(a.x+(b.x-a.x)*u-p.x),Math.abs(a.y+(b.y-a.y)*u-p.y)))}return m};
+ const after=t=>{let lo=0,hi=N.length;while(lo<hi){const m=(lo+hi)>>1;if(N[m].t<=t)lo=m+1;else hi=m}return lo}; // first normal note strictly after t
+ // (1) route term: dodges that sit on the cursor's path between the normal notes around them
+ let total=0,j0=0;
+ for(let i=0;i<D.length;i++){
+  const d=D[i],k=after(d.t),prev=k>0?N[k-1]:null,next=k<N.length?N[k]:null;
+  let hard=0;
+  if(prev&&next&&d.t-prev.t<=1500&&next.t-d.t<=1500){
+   const dist=segCheb(prev,next,d),gap=next.t-prev.t;
+   const depth=dist<half?1-dist/half:dist<half+.3?.25*(1-(dist-half)/.3):0; // 1 = the route runs straight through its centre
+   const tight=clamp(1.15-gap/800,0,1); // little time to detour = harder
+   hard=depth*(.45+.55*tight);
   }
-  const free=safe/total;
-  spacePressure+=Math.max(0,.88-free)/.88;
-  edgePressure+=clamp((nearest-.35)/1.1,0,1);
+  for(let m=Math.max(0,k-3);m<Math.min(N.length,k+3);m++){ // a normal note right next to the square forces a close pass
+   const q=N[m];if(Math.abs(q.t-d.t)>350)continue;const c=cheb(q,d);
+   if(c<half+.2)hard=Math.max(hard,.1+.4*(1-c/(half+.2)));
+  }
+  while(j0<D.length&&D[j0].t<d.t-500)j0++;
+  let near=0;for(let j=j0;j<D.length&&D[j].t<=d.t+500;j++)if(j!==i&&cheb(D[j],d)<1.1)near++;
+  total+=.1+.7*hard+.25*Math.min(1,near*.35);
  }
- spacePressure/=ds.length;edgePressure/=ds.length;
- for(let i=1;i<sorted.length;i++){
-  const gap=sorted[i].t-sorted[i-1].t;
-  if(gap<650)pressured+=1;
-  else if(gap<1300)pressured+=.45;
+ const route=Math.min(2*(1-Math.exp(-(total/minutes)/20)),Math.min(2,.5+.5*base))*clamp(.85+base*.04,.8,1.2);
+ // (2) field term: how much the player has to MOVE to stay clear of the dodge squares. A simulated avoider only moves
+ // when a square about to go live covers it, and counts how far it had to go and how much of the playfield is blocked.
+ // Averaged over the whole map, so a few dodges in a long map add little while a full dodge map scores on its own.
+ const R=reach+.08,pre=5,post=27.5,H=200,step=25,G=19,B=1.36875,P=D.map(n=>({t:n.t,x:n.x-1,y:n.y-1}));
+ const t0=P[0].t-500,t1=P.at(-1).t+500;let cx=0,cy=0,travel=0,sq=0,stuck=0,j=0,steps=0;
+ for(let t=t0;t<=t1;t+=step){
+  while(j<P.length&&P[j].t+post<t)j++;
+  const live=[];for(let i=j;i<P.length&&P[i].t-pre<=t+H;i++)live.push(P[i]);
+  if(!live.length)continue;
+  let free=0,best=null,bd=Infinity;const inside=live.some(q=>Math.max(Math.abs(cx-q.x),Math.abs(cy-q.y))<R);
+  for(let iy=0;iy<G;iy++)for(let ix=0;ix<G;ix++){const x=-B+2*B*ix/(G-1),y=-B+2*B*iy/(G-1);
+   let ok=true;for(const q of live)if(Math.max(Math.abs(x-q.x),Math.abs(y-q.y))<R){ok=false;break}
+   if(!ok)continue;free++;
+   if(inside){const dd=Math.hypot(x-cx,y-cy);if(dd<bd){bd=dd;best=[x,y]}}}
+  sq+=1-free/(G*G);
+  if(inside){if(best){travel+=bd;cx=best[0];cy=best[1]}else stuck++}
  }
- const pressureRate=pressured/minutes;
- return Math.min(2.0,.14*Math.sqrt(density)+.25*Math.sqrt(pressureRate)+.48*spacePressure+.16*edgePressure)*Math.max(.7,Math.min(1.25,.82+base*.055));
+ const secs=Math.max(20,(tMax-tMin)/1000),slots=secs*1000/step,load=travel/secs+3*(sq/slots)+10*(stuck/slots); // whole-map average
+ const field=8.5*(1-Math.exp(-load/3.2));
+ return route+field;
 }
 function starsWithDodges(notes,base){return base+dodgeStarBonus(notes,base)}
 function rateAsync(notes){
  const cached=rateCache.get(notes);if(cached!==undefined)return Promise.resolve(cached);
  const pending=rateJobs.get(notes);if(pending)return pending;
  const worker=getStarWorker();let job;const src=notes.some(isDodgeNote)?notes.filter(q=>!isDodgeNote(q)):notes;
- if(worker){
+ if(!src.length)job=Promise.resolve(0);
+ else if(worker){
   job=new Promise((resolve,reject)=>{
    const id=++starWorkerId,a=new Float64Array(src.length*3);
    for(let i=0,j=0;i<src.length;i++){const n=src[i];a[j++]=n.t;a[j++]=n.x;a[j++]=n.y}
@@ -1653,7 +1682,7 @@ function rateAsync(notes){
  job=job.then(v=>{v=starsWithDodges(notes,v);rateCache.set(notes,v);return v}).finally(()=>rateJobs.delete(notes));rateJobs.set(notes,job);return job;
 }
 // Synchronous path retained for tiny built-in previews and legacy result records only.
-function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=starsWithDodges(notes,window.osuStars(notes.some(isDodgeNote)?notes.filter(q=>!isDodgeNote(q)):notes,1)));return base*speed}
+function rate(notes,speed){let base=rateCache.get(notes);if(base===undefined)rateCache.set(notes,base=starsWithDodges(notes,(q=>q.length?window.osuStars(q,1):0)(notes.some(isDodgeNote)?notes.filter(q=>!isDodgeNote(q)):notes)));return base*speed}
 /* ---------- per-map difficulty (fixed per map, drives health) ---------- */
 const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a',Medium:'#c9a227',Hard:'#a3151f',Logic:'#8b3fb0',Tasukete:'#666'};
 // health per difficulty. base = damage of an isolated miss, grow = how much each consecutive miss compounds it (capped at cap),
@@ -1813,6 +1842,8 @@ function showStars(el,m,row){diffInfo(m).then(i=>{const r=i.stars,info=el.closes
 
 /* ---------- speed mods ---------- */
 const MODS=[['S---',.75],['S--',.8],['S-',.87],['S',1],['S+',1.15],['S++',1.25],['S+++',1.35],['S++++',1.45]];
+// Only the named speeds (S--- ... S++++) are official. Plays on any other (custom) speed never earn RP.
+const officialSpeed=v=>MODS.some(m=>Math.abs(m[1]-(+v||1))<.001);
 const modName=v=>MODS.find(m=>Math.abs(m[1]-v)<.001)?.[0]||(+v.toFixed(2))+'x';
 const MOD_COL=['#4fe3ff','#4fe36b','#b6f04a','#ffffff','#ffd34d','#ff9b4f','#ff5a5a','#c45cff'],NF_COL='#4fa8ff';
 const modColor=v=>MOD_COL[MODS.reduce((best,m,i)=>Math.abs(m[1]-v)<Math.abs(MODS[best][1]-v)?i:best,0)];
@@ -1827,7 +1858,7 @@ const RP_PIVOT=6,RP_E_PIVOT=17,RP_HIGH_SLOPE=5.5,RP_LOW_SLOPE=1;
 const RP_STRICT=0.55;
 // Setting "RP calculation": 'web' = the tuned curve above (Webthia, default); 'rhythia' = the unmodified server curve e = max(5, 100 - 12*S), which is far harsher on missed accuracy.
 const rpE=s=>S.rpMode==='rhythia'?Math.max(5,100-12*s):RP_STRICT*(s>=RP_PIVOT?Math.max(5,RP_E_PIVOT-RP_HIGH_SLOPE*(s-RP_PIVOT)):RP_E_PIVOT+RP_LOW_SLOPE*(RP_PIVOT-s));
-function rpFor(stars,acc,speed=1){const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
+function rpFor(stars,acc,speed=1){if(!officialSpeed(speed))return 0;const s=stars*speed,x=clamp(acc/100,0,1),e=rpE(s),ease=x===0?0:Math.pow(2,e*x-e);return Math.round(Math.pow(s*ease*100/2,2)/1000)*2}
 // Rhythia's weighting: only your best play on each ranked map counts; sorted by RP, the n-th best is worth rp * 0.97^(n-1)
 // (the best keeps 100%, the 2nd 97%, ...). Unranked maps never count. No cutoff: every ranked map contributes, ever more faintly.
 const RP_DECAY=.97;
@@ -2374,7 +2405,13 @@ function drawShareBar(){
  const n=shareSel.size,info=document.createElement('span');info.className='dinfo';info.textContent=n?n+' selected':'Pick maps to export';
  const btn=(t,fn,off)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!off;b.onclick=e=>{e.stopPropagation();fn()};return b};
  const vis=delVisible().filter(id=>library.some(m=>m.id===id&&canShareMap(m))),all=vis.length>0&&vis.every(id=>shareSel.has(id));
- shareBar.textContent='';shareBar.append(info,btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),btn('Cancel',()=>setShareMode(false)),btn(n?'Export ('+n+')':'Export',()=>exportSelectedMaps([...shareSel]),!n));
+ const picked=[...shareSel].map(id=>library.find(m=>m.id===id)).filter(Boolean);
+ const idCount=picked.filter(m=>rhythiaMapId(m)!=null).length;
+ shareBar.textContent='';shareBar.append(info,
+  btn(all?'Clear':'Select all',()=>{vis.forEach(id=>all?shareSel.delete(id):shareSel.add(id));syncShareRows();drawShareBar()},!vis.length),
+  btn('Export map files ('+n+')',()=>exportSelectedMaps([...shareSel]),!n),
+  btn('Export Rhythia IDs ('+idCount+')',()=>exportSelectedRhythiaIds([...shareSel]),!idCount),
+  btn('Cancel',()=>setShareMode(false)));
 }
 function setShareMode(on){
  if(on&&delMode)setDelMode(false);
@@ -2385,6 +2422,19 @@ function setShareMode(on){
  drawShareBar();
 }
 function toggleShareSel(id,row){const m=library.find(x=>x.id===id);if(!canShareMap(m))return;shareSel.has(id)?shareSel.delete(id):shareSel.add(id);row.classList.toggle('dsel',shareSel.has(id));drawShareBar()}
+function rhythiaMapId(m){
+ if(!m)return null;
+ const raw=m.rhId??m.rhythiaId??m.onlineId;
+ const id=raw!=null?Number(raw):rhmOnlineId(m.id);
+ return Number.isSafeInteger(id)&&id>0?id:null;
+}
+function exportSelectedRhythiaIds(ids){
+ const found=ids.map(id=>library.find(m=>m.id===id)).filter(canShareMap);
+ const values=[...new Set(found.map(rhythiaMapId).filter(id=>id!=null))];
+ if(!values.length){say('None of the selected maps have a Rhythia.com map ID.');return}
+ download(new Blob([values.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}),'Webthia_Rhythia_Map_IDs.txt');
+ setShareMode(false);say('Exported '+values.length+' Rhythia map ID'+(values.length===1?'.':'s.'));
+}
 async function exportSelectedMaps(ids){
  const maps=ids.map(id=>library.find(m=>m.id===id)).filter(m=>m&&m.kind==='sspm'&&m.file&&typeof m.file.arrayBuffer==='function');
  if(!maps.length){say('These maps no longer have their imported files available. Re-import the maps, then try Share again.');return}
@@ -2555,10 +2605,10 @@ function judgeAt(g,t,x,y){
  const win=g.win*g.speed,early=(g.early||0)*g.speed,p=g.last||{t,x,y};t=Math.max(t,p.t);const q=g.last={t,x,y};let hit=0;
  for(let i=g.head;i<g.notes.length&&g.notes[i].t-early<=t;i++){
   const n=g.notes[i];if(n.done)continue;
-  const u=sweep(p,q,n.t-early,n.t+win,n.x-1,n.y-1,g.half);
-  if(n.dodge){ // dodge note: touching it is a miss, leaving it alone until it passes is a hit
+  const dw=win*DODGE_TIME,u=n.dodge?sweep(p,q,n.t-early*DODGE_TIME,n.t+dw,n.x-1,n.y-1,g.half*DODGE_HIT):sweep(p,q,n.t-early,n.t+win,n.x-1,n.y-1,g.half);
+  if(n.dodge){ // dodge note: touching it is a miss, leaving it alone until it passes is a hit (smaller hitbox, half the timing leniency)
    if(u!==null){n.done=2;n.hx=p.x+(x-p.x)*u;n.hy=p.y+(y-p.y)*u;dodgeMiss(g)}
-   else if(t>n.t+win){n.done=1;n.hx=n.x-1;n.hy=n.y-1;g.lastHitNote=null;dodgeHit(g)} // no hit sound or hit effect
+   else if(t>n.t+dw){n.done=1;n.hx=n.x-1;n.hy=n.y-1;g.lastHitNote=null;dodgeHit(g)} // no hit sound or hit effect
    continue;
   }
   if(u!==null){
@@ -2707,72 +2757,104 @@ function withTarget(cv,w,h,g,fn){
  const sv=[ctx,W,H,G,trail];ctx=cv.getContext('2d');W=w;H=h;G=g;trail=g.trail;const k=cv.id==='sprev'?cv.width/w:1;ctx.setTransform(k,0,0,k,0,0);
  try{fn()}finally{[ctx,W,H,G,trail]=sv}
 }
-function bot(notes){ // deterministic, window-aware auto cursor with planned dodge-safe holds
- const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,half=(S.hitbox||.5)/2;
- const src=[...notes].sort((a,b)=>a.t-b.t),B=1.36875,margin=half+.16;
+// Dodge maps: plan the whole cursor path at once (dynamic programming over a grid of positions and time steps) so the hand leaves for a safe spot
+// early and every move is spread over the time available. Hand speed is hard-capped (no teleporting); if a pattern is physically impossible at that
+// speed the plan accepts touching a dodge / missing a note instead of jumping.
+function botDP(notes){
+ const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,hb=(S.hitbox||.5)/2;
+ const src=[...notes].sort((a,b)=>a.t-b.t),B=BOUND;if(!src.length)return new Float64Array(0);
+ const D=src.filter(isDodgeNote).map(n=>({t0:n.t-early*DODGE_TIME,t1:n.t+win*DODGE_TIME,x:n.x-1,y:n.y-1})),N=src.filter(n=>!isDodgeNote(n));
+ const G=21,C=G*G,R=2,cell=2*B/(G-1),stepT=16*speed,pad=4*speed,mg=(hb+CR)*DODGE_HIT+.1,tol=hb*.85;
+ const gx=i=>-B+cell*(i%G),gy=i=>-B+cell*Math.floor(i/G);
+ const t0=src[0].t-700*speed,tEnd=Math.max(src.at(-1).t,D.length?D.at(-1).t1:0)+stepT*3,K=Math.ceil((tEnd-t0)/stepT)+1;
+ const pen=new Float32Array(K*C); // per step, per cell: penalty for standing there
+ const mgc=Math.ceil(mg/cell);
+ for(const d of D){ // cells too close to a live dodge square, for every step it is live (plus one step either side: moves between steps)
+  const a=Math.max(0,Math.floor((d.t0-pad-t0)/stepT)-1),b=Math.min(K-1,Math.ceil((d.t1+pad-t0)/stepT)+1);
+  const cx=Math.round((d.x+B)/cell),cy=Math.round((d.y+B)/cell),cells=[];
+  for(let iy=Math.max(0,cy-mgc-1);iy<=Math.min(G-1,cy+mgc+1);iy++)for(let ix=Math.max(0,cx-mgc-1);ix<=Math.min(G-1,cx+mgc+1);ix++)if(Math.max(Math.abs(-B+cell*ix-d.x),Math.abs(-B+cell*iy-d.y))<mg)cells.push(iy*G+ix);
+  for(let k=a;k<=b;k++)for(const c of cells)pen[k*C+c]+=800;
+ }
+ const wantX=new Float32Array(K),wantY=new Float32Array(K);let ni=0;
+ for(let k=0;k<K;k++){const t=t0+k*stepT;while(ni<N.length&&N[ni].t<=t)ni++;const a=ni>0?N[ni-1]:null,b=ni<N.length?N[ni]:null;
+  if(a&&b){let u=clamp((t-a.t)/Math.max(1,b.t-a.t),0,1);u=u*u*(3-2*u);wantX[k]=a.x-1+(b.x-a.x)*u;wantY[k]=a.y-1+(b.y-a.y)*u}else{const c=a||b;wantX[k]=c?c.x-1:0;wantY[k]=c?c.y-1:0}}
+ for(const n of N){ // be inside the note's hitbox on the first step inside its hit window
+  const k=Math.min(K-1,Math.max(0,Math.ceil((n.t-t0)/stepT)));const nx=n.x-1,ny=n.y-1;
+  for(let c=0;c<C;c++){const o=Math.max(Math.abs(gx(c)-nx),Math.abs(gy(c)-ny))-tol;if(o>0)pen[k*C+c]+=2000*o+50}
+ }
+ const offs=[];for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++)offs.push([dx,dy,(dx*dx+dy*dy)*cell*cell*1.2]);
+ let cur=new Float32Array(C).fill(1e30),nxt=new Float32Array(C);const par=new Uint8Array(K*C);
+ cur[Math.round((G-1)/2)*G+Math.round((G-1)/2)]=0;
+ for(let k=1;k<K;k++){
+  for(let j=0;j<C;j++){
+   const jx=j%G,jy=(j-jx)/G;let best=1e30,bo=0;
+   for(let o=0;o<offs.length;o++){const sx=jx-offs[o][0],sy=jy-offs[o][1];if(sx<0||sy<0||sx>=G||sy>=G)continue;
+    const v=cur[sy*G+sx]+offs[o][2];if(v<best){best=v;bo=o}}
+   const ddx=gx(j)-wantX[k],ddy=gy(j)-wantY[k];
+   nxt[j]=best+pen[k*C+j]+.04*(ddx*ddx+ddy*ddy);par[k*C+j]=bo;
+  }
+  [cur,nxt]=[nxt,cur];
+ }
+ let bj=0;for(let j=1;j<C;j++)if(cur[j]<cur[bj])bj=j;
+ const px=new Float64Array(K),py=new Float64Array(K);let j=bj;
+ for(let k=K-1;k>=0;k--){px[k]=gx(j);py[k]=gy(j);if(k>0){const o=offs[par[k*C+j]],jx=j%G,jy=(j-jx)/G;j=(jy-o[1])*G+(jx-o[0])}}
+ for(let pass=0;pass<2;pass++){let ax=px[0],ay=py[0];for(let k=1;k<K-1;k++){const x=px[k],y=py[k];px[k]=.25*ax+.5*x+.25*px[k+1];py[k]=.25*ay+.5*y+.25*py[k+1];ax=x;ay=y}} // soften the grid's corners
+ const rec=new Float64Array(K*3);for(let k=0;k<K;k++){rec[k*3]=t0+k*stepT;rec[k*3+1]=px[k];rec[k*3+2]=py[k]}
+ return rec;
+}
+function bot(notes){return notes.some(isDodgeNote)?botDP(notes):botGreedy(notes)}
+function botGreedy(notes){ // deterministic auto cursor (maps without dodge notes): steps through time, hits every normal note it can and keeps clear of every live dodge square
+ const speed=S.speed||1,early=(S.early||0)*speed,win=(S.window||90)*speed,hb=(S.hitbox||.5)/2;
+ const src=[...notes].sort((a,b)=>a.t-b.t),B=BOUND,margin=(hb+CR)*DODGE_HIT+.07; // same dodge reach the game judges with, plus a small safety gap
  if(!src.length)return new Float64Array(0);
- // Merge overlapping dodge windows into one avoidance interval. The cursor must be
- // outside every square for the entire interval, not merely at the dodge timestamp.
- const clusters=[];
- for(const n of src){if(!isDodgeNote(n))continue;const start=n.t-early,end=n.t+win,prev=clusters.at(-1);
-  if(prev&&start<=prev.end+1){prev.end=Math.max(prev.end,end);prev.notes.push(n)}else clusters.push({start,end,notes:[n]});
- }
- const way=[],add=(t,x,y)=>way.push({t,x,y});let px=0,py=0;
- const safePoint=(cluster,from)=>{
-  let best=null,bestCost=Infinity;
-  // Search densely enough to find safe pockets even when several dodge squares overlap.
-  for(let iy=0;iy<=40;iy++)for(let ix=0;ix<=40;ix++){
-   const x=-B+2*B*ix/40,y=-B+2*B*iy/40;let clearance=Infinity,ok=true;
-   for(const n of cluster.notes){const dx=Math.abs(x-(n.x-1)),dy=Math.abs(y-(n.y-1));
-    const c=Math.max(dx,dy)-margin;if(c<=0){ok=false;break}clearance=Math.min(clearance,c);
+ const D=src.filter(isDodgeNote).map(n=>({t0:n.t-early*DODGE_TIME,t1:n.t+win*DODGE_TIME,x:n.x-1,y:n.y-1})),N=src.filter(n=>!isDodgeNote(n));
+ const pad=4*speed,life=(early+win)*DODGE_TIME+2*pad;
+ const lb=t=>{let lo=0,hi=D.length;while(lo<hi){const m=(lo+hi)>>1;if(D[m].t0<t)lo=m+1;else hi=m}return lo};
+ const active=(t0,t1)=>{const out=[];for(let i=lb(t0-life);i<D.length&&D[i].t0-pad<=t1;i++)if(D[i].t1+pad>=t0)out.push(D[i]);return out}; // dodges live at some point in [t0,t1]
+ // exact: the straight move a->b must not enter any dodge square while that square is live (same test the game uses)
+ const segSafe=(a,b,ds,mg)=>{for(const d of ds)if(sweep(a,b,d.t0-pad,d.t1+pad,d.x,d.y,mg)!==null)return false;return true};
+ // where the hand would like to be: a smooth line through the normal notes (stays put when there are none)
+ let ni=0;const base=t=>{while(ni<N.length&&N[ni].t<=t)ni++;const a=ni>0?N[ni-1]:null,b=ni<N.length?N[ni]:null;
+  if(a&&b){let k=clamp((t-a.t)/Math.max(1,b.t-a.t),0,1);k=k*k*(3-2*k);return[a.x-1+(b.x-a.x)*k,a.y-1+(b.y-a.y)*k]}
+  const c=a||b;return c?[c.x-1,c.y-1]:null};
+ const G=27,grid=[];for(let iy=0;iy<G;iy++)for(let ix=0;ix<G;ix++)grid.push([-B+2*B*ix/(G-1),-B+2*B*iy/(G-1)]);
+ const tol=hb*.85,vmax=.045/speed; // tol: stay well inside a normal note's hitbox; vmax: a believable hand speed (units per song ms)
+ let nj=0;let cur={t:src[0].t-700*speed,x:0,y:0};const rec=[cur.t,0,0];
+ const mgs=[margin,(hb+CR)*DODGE_HIT+.02],PLAN=[];for(const boost of[1,1.4,2,2.8,4,5.5,8,Infinity])for(const mg of mgs)for(const H of[320,180,90,40,0])PLAN.push([mg,H,boost]);
+ const pick=(t,hit)=>{
+  const dt=t-cur.t,dsB=active(cur.t,t),want=base(t)||[cur.x,cur.y],W=active(t,t+500*speed);
+  for(const[mg,H,boost]of PLAN){ // every hand-speed-limited option (comfortable gap, then the real hitbox) is tried before any faster move; a jump is the very last resort
+   const limited=boost<Infinity,A=active(t,t+H*speed),reach=vmax*dt*boost;
+   const nx=N[nj],lead=nx?vmax*(nx.t-t)*.85+tol*.5:Infinity; // lookahead: never wander somewhere the hand couldn't get back from in time for the next note
+    const ok=(x,y)=>{if(Math.hypot(x-cur.x,y-cur.y)>reach)return false;
+    if(limited&&nx&&Math.hypot(x-(nx.x-1),y-(nx.y-1))>lead)return false;
+    if(hit&&Math.max(Math.abs(x-hit.x),Math.abs(y-hit.y))>tol)return false;
+    for(const q of A)if(Math.max(Math.abs(x-q.x),Math.abs(y-q.y))<mg)return false;return true};
+   const to=(x,y)=>({t,x,y});
+   if(ok(want[0],want[1])&&segSafe(cur,to(want[0],want[1]),dsB,mg))return to(want[0],want[1]); // the easy case: go where we wanted
+   const cand=[];
+   const add=(x,y)=>{if(!ok(x,y))return;let clr=1;for(const q of W)clr=Math.min(clr,Math.max(Math.abs(x-q.x),Math.abs(y-q.y))-mg); // room to spare against squares coming up
+    cand.push([x,y,Math.hypot(x-want[0],y-want[1])+.35*Math.hypot(x-cur.x,y-cur.y)+Math.max(0,.3-clr)*2.5])};
+   add(cur.x,cur.y);if(hit)add(hit.x,hit.y);for(const g of grid)add(g[0],g[1]);
+   for(let tries=0;tries<14&&cand.length;tries++){
+    let bi=0;for(let i=1;i<cand.length;i++)if(cand[i][2]<cand[bi][2])bi=i;
+    const c=cand.splice(bi,1)[0],p=to(c[0],c[1]);if(segSafe(cur,p,dsB,mg))return p;
    }
-   if(!ok)continue;
-   const dist=Math.hypot(x-from[0],y-from[1]);
-   // Prefer a reachable point, but favor extra clearance when distances are similar.
-   const cost=dist+Math.max(0,.32-clearance)*1.8;
-   if(cost<bestCost){bestCost=cost;best=[x,y]}
+   // nowhere safe is within one step: start retreating toward the nearest safe spot now, as far as a hand can go
+   if(limited&&!hit&&A.length&&A.some(q=>Math.max(Math.abs(cur.x-q.x),Math.abs(cur.y-q.y))<mg)){
+    let sx=0,sy=0,sd=Infinity;
+    for(const g of grid){let free=true;for(const q of A)if(Math.max(Math.abs(g[0]-q.x),Math.abs(g[1]-q.y))<mg){free=false;break}
+     if(!free)continue;const d=Math.hypot(g[0]-cur.x,g[1]-cur.y);if(d<sd){sd=d;sx=g[0];sy=g[1]}}
+    if(sd<Infinity){const f=Math.min(1,reach/Math.max(sd,1e-9)),p=to(cur.x+(sx-cur.x)*f,cur.y+(sy-cur.y)*f);if(segSafe(cur,p,dsB,mg))return p}
+   }
   }
-  if(best)return best;
-  // No common safe pocket: choose the point maximizing minimum distance from all hazards.
-  let far=[0,0],score=-Infinity;
-  for(let iy=0;iy<=40;iy++)for(let ix=0;ix<=40;ix++){
-   const x=-B+2*B*ix/40,y=-B+2*B*iy/40;
-   const c=Math.min(...cluster.notes.map(n=>Math.max(Math.abs(x-(n.x-1)),Math.abs(y-(n.y-1)))));
-   const v=c-Math.hypot(x-from[0],y-from[1])*.025;if(v>score){score=v;far=[x,y]}
-  }
-  return far;
+  return null;
  };
- // Plan each cluster in chronological order. Notes that would pull the cursor back
- // through an avoidance interval (including notes during the approach) are skipped.
- let cursor=[0,0],lastT=-700*speed;
- for(const cl of clusters){
-  const approach=cl.start-1000*speed;
-  for(const n of src){if(isDodgeNote(n)||n.t<lastT||n.t>=approach)continue;
-   const inside=clusters.some(c=>n.t>=c.start-320*speed&&n.t<=c.end+1);
-   if(inside)continue;cursor=[n.x-1,n.y-1];add(n.t,cursor[0],cursor[1]);lastT=n.t;
-  }
-  const safe=safePoint(cl,cursor),dist=Math.hypot(safe[0]-cursor[0],safe[1]-cursor[1]);
-  const travel=Math.max(280*speed,dist/(.006/Math.max(.65,speed))); 
-  const moveAt=cl.start-travel;
-  // Keep the previous location until the planned departure, then arrive before the
-  // first active frame. This avoids reacting at the dodge timestamp itself.
-  add(moveAt,cursor[0],cursor[1]);add(cl.start,safe[0],safe[1]);add(cl.end+2,safe[0],safe[1]);
-  cursor=safe;lastT=cl.end+2;
- }
- // Normal notes after the final dodge cluster remain ordinary targets.
- for(const n of src){if(isDodgeNote(n)||n.t<lastT)continue;const blocked=clusters.some(c=>n.t>=c.start-1&&n.t<=c.end+1);if(blocked)continue;add(n.t,n.x-1,n.y-1);cursor=[n.x-1,n.y-1];lastT=n.t}
- if(!way.length)return new Float64Array(0);
- way.sort((a,b)=>a.t-b.t);const ordered=[];
- for(const p of way){if(ordered.length&&p.t<=ordered.at(-1).t)ordered[ordered.length-1]=p;else ordered.push(p)}
- // Sample the planned trajectory at a fixed cadence. Linear interpolation keeps
- // timing deterministic and prevents frame-rate-dependent dodge reactions.
- const rec=[],step=Math.max(4,6*speed),ease=u=>u*u*(3-2*u);
- const put=(t,x,y)=>rec.push(t,x,y);
- put(ordered[0].t-700*speed,0,0);
- for(let i=0;i<ordered.length;i++){
-  const a=ordered[i],b=ordered[i+1];put(a.t,a.x,a.y);
-  if(!b)continue;const d=b.t-a.t;if(d<=0)continue;
-  for(let t=step;t<d;t+=step){const u=ease(t/d);put(a.t+t,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u)}
+ const advance=(t,hit)=>{if(t<=cur.t)return;let p=pick(t,hit);if(!p&&hit)p=pick(t,null);if(!p)p={t,x:cur.x,y:cur.y};cur=p;rec.push(p.t,p.x,p.y)};
+ const step=Math.max(6,8*speed),tEnd=Math.max(src.at(-1).t,D.length?D.at(-1).t1:0)+step*3;
+ for(let tg=cur.t+step;;tg+=step){
+  while(nj<N.length&&N[nj].t<=tg){const n=N[nj++];advance(n.t,{x:n.x-1,y:n.y-1})} // sample exactly at each note's time so it is hit
+  if(tg>tEnd)break;advance(tg,null);
  }
  return Float64Array.from(rec);
 }
@@ -3034,7 +3116,7 @@ function hud(t){
  if(S.showGrade)L.push(gradeItem);
  if(S.showAcc)L.push(cell('ACCURACY',!judged?'--':(acc===100?'100':acc.toFixed(2))+'%'));
  if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed)*(G.hits?1:0)+''));
+ if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':!officialSpeed(G.speed)?'N/A':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed)*(G.hits?1:0)+''));
  if(S.showMisses)R.push(cell('MISSES',G.miss+''));
  if(S.showScore)R.push(cell('SCORE',G.score.toLocaleString()));
  if(S.showNotes)R.push(cell('NOTES',G.hits+'/'+judged));
@@ -3814,7 +3896,7 @@ function testMods(rec,go){
   for(const[b,v]of spBtns)b.classList.toggle('on',Math.abs(v-S.speed)<.001);
   if(document.activeElement!==cs)cs.value=+S.speed.toFixed(2);
   for(const[b,id,get]of tgBtns){const on=!!get();b.innerHTML=$(id).innerHTML;b.title=$(id).title||'';b.setAttribute('aria-label',b.title);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
-  q('#tpRp').textContent=S.noFail?'No Fail: no RP':stars==null?'':'Max RP: '+rpFor(stars,100,S.speed);
+  q('#tpRp').textContent=S.noFail?'No Fail: no RP':!officialSpeed(S.speed)?'Custom speed: no RP':stars==null?'':'Max RP: '+rpFor(stars,100,S.speed);
  }
  let done=false;
  const close=()=>{done=true;removeEventListener('keydown',guard,true);el.remove()};
@@ -3968,7 +4050,14 @@ function menuCursor(){
 menuCursor();
 loadBg();
 setSpeed(S.speed);
-Promise.all([initDB(),initPlays()]).then(()=>loadRepositoryBuiltIns());
+// One-time cleanup: plays saved on a custom (unofficial) speed used to earn RP. If any are stored, strip that RP and rebuild each map's best.
+function hasCustomSpeedRP(){
+ const bad=p=>p&&Number(p.rp)>0&&!officialSpeed(p.speed||1);
+ for(const arr of Object.values(savedPlays()||{}))if(Array.isArray(arr)&&arr.some(bad))return true;
+ for(const arr of Object.values(load('rhythiaScores')||{}))if(Array.isArray(arr)&&arr.some(bad))return true;
+ return false;
+}
+Promise.all([initDB(),initPlays()]).then(async()=>{try{await loadRepositoryBuiltIns()}finally{try{if(hasCustomSpeedRP())await recalcRP()}catch{}}});
 
 /* ---------- organised settings, Rhythia style ---------- */
 {const box=$('settings'),GROUPS=[['Notes',/^(ar|ad|window|early|hitbox|note|noteOpacity|fade|ghost|pushback|colors|dodgeShape)$/],['Cursor',/^(sens|cursor|trail|lock)/],['Camera',/^(para|spin|fov|gridParallax)/],['Audio',/^(offset|volume|hits)$/],['Effects',/^(hit|splash|break|miss|vignette)/],['Background',/^(accent|tunnel|sine|chev|ray|bg)/],['Interface',/^(show|rp|ring|combo|text|font|hud|health|bar|grid|panel|guiOff|replayUI|border)/],['System',/./]];
@@ -4049,13 +4138,14 @@ const notes=generate(120,30),end=notes.at(-1).t+1000,rec=bot(notes),m={id:'sp',n
 const mk=(id,title,d,fn)=>{const b=$(id)||document.createElement('button');b.id=id;b.className='hic';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=ic(d);if(fn)b.onclick=fn;return b};
 const SORTS=['default','name','mapper','difficulty','stars'];
 const av=document.createElement('span');av.id='av';hd.prepend(av);
-const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.placeholder='Paste rhythia.com link(s) or map ID(s) — downloads automatically';ml.setAttribute('aria-label','Rhythia map link or ID');ml.autocomplete='off';
+const ml=document.createElement('input');ml.id='mapLink';ml.hidden=true;ml.placeholder='Paste Rhythia map ID(s) or rhythia.com link(s), separated by spaces or new lines';ml.setAttribute('aria-label','Import Rhythia map IDs or links');ml.autocomplete='off';
 ml.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){const v=ml.value;ml.value='';ml.hidden=true;getRhythiaMap(v)}else if(e.key==='Escape'){ml.value='';ml.hidden=true}};
 $('search').after(ml);
 const icons=document.createElement('div');icons.id='hicons';
 icons.append(mk('hFav','Show my collection','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 12 5.3 5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z',()=>$(onlyMarks?'allTab':'colTab').click()),
  mk('opt','Settings','M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
  mk('hLink','Download a map from a rhythia.com link or ID','M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
+ mk('hIds','Import Rhythia IDs','M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01',()=>{ml.hidden=!ml.hidden;if(!ml.hidden)ml.focus()}),
  mk('imp','Import maps','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'),
  mk('hSort','Sort maps','M4 4v16M1 17l3 3 3-3M12 5h9M12 12h6M12 19h3',()=>{S.sort=SORTS[(SORTS.indexOf(S.sort||'default')+1)%SORTS.length];save('rhythiaSettings',S);render();say('Sorted by '+S.sort)}),
  mk('hMark','Add to collection','M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6',()=>$('mark').click()),
@@ -4516,7 +4606,7 @@ const BOX_OFF=[[1,1],[-1,1],[-1,-1],[1,-1]];
 function readGS(){
  let s={};try{s=JSON.parse(localStorage.getItem('rhythiaSettings'))||{}}catch{}
  const n=(k,d)=>{const v=+s[k];return s[k]==null||s[k]===''||!isFinite(v)?d:v},b=(k,d)=>s[k]==null?d:!!s[k],c=(k,d)=>typeof s[k]==='string'&&s[k]?s[k]:d;
- GS={ar:Math.max(1,n('ar',32)),ad:Math.max(1,n('ad',16)),note:n('note',.875),fade:n('fade',50),ghost:b('ghost',false),para:n('para',3),noteOpacity:n('noteOpacity',1),shape:c('noteShape','Rounded'),
+ GS={hitbox:n('hitbox',1.1375),ar:Math.max(1,n('ar',32)),ad:Math.max(1,n('ad',16)),note:n('note',.875),fade:n('fade',50),ghost:b('ghost',false),para:n('para',3),noteOpacity:n('noteOpacity',1),shape:c('noteShape','Rounded'),
   bg:c('bg','#333333'),borderColor:c('borderColor','#ffffff'),borderOpacity:n('borderOpacity',.11),grid:b('grid',false),gridColor:c('gridColor','#ffffff'),gridOpacity:n('gridOpacity',1),gridWidth:n('gridWidth',2),gridParallax:n('gridParallax',0),
   trail:b('trail',true),trailTime:n('trailTime',.12),trailOpacity:n('trailOpacity',.28),trailColor:c('trailColor','#ffffff'),trailInherit:b('trailInherit',true),trailShrink:b('trailShrink',false),
   cursor:n('cursor',1),cursorColor:c('cursorColor','#ffffff'),cursorOpacity:n('cursorOpacity',1),cursorRot:n('cursorRot',0)};
@@ -4528,14 +4618,43 @@ function syncView(){
  $('edView').textContent='View: '+(g?'My settings':'Editor');$('edView').classList.toggle('on',g);
  $('edCur').classList.toggle('on',!!P.prefs.cur);$('edSnapT').classList.toggle('on',!!P.prefs.snapT);gcv.classList.toggle('edNoCur',!!P.prefs.cur);
 }
-/* where the preview cursor is, in game units (-1.5..1.5): the mouse if it is over the grid, otherwise it glides between notes while playing */
+/* where the preview cursor is, in game units (-1.5..1.5): the mouse if it is over the grid, otherwise it glides between the NORMAL notes while playing
+   and steps around any dodge note that is about to be live (dodge notes are never targets) */
+let edSm=null,edSmT=0,edSmPlay=-1;
+function edAutoTarget(t){
+ const ns=P.notes;let a=lowerBound(t+.001)-1,b=a+1;
+ while(a>=0&&ns[a].d)a--;while(b<ns.length&&ns[b].d)b++;
+ const pv=a>=0?ns[a]:null,nx=b<ns.length?ns[b]:null;let x=1,y=1;
+ if(pv&&nx){let k=clamp((t-pv.t)/Math.max(1,nx.t-pv.t),0,1);k=k*k*(3-2*k);x=pv.x+(nx.x-pv.x)*k;y=pv.y+(nx.y-pv.y)*k}
+ else if(pv||nx){x=(pv||nx).x;y=(pv||nx).y}
+ if(edSm&&!(pv||nx)){x=edSm.x;y=edSm.y} // only dodge notes: stay where we are unless we must move
+ const reach=((GS.hitbox||1.1375)/2+.13125)*.7+.06; // dodge reach: 70% of the normal hitbox (same as the game), plus a small gap
+ // squares that are live from a little before to a little after their time; if nothing is clear, look at fewer of them
+ for(const[pre,post,extra]of[[300,150,.1],[150,100,.05],[60,60,0],[10,30,0]]){
+  const m=reach+extra,live=[];
+  for(let i=Math.max(0,lowerBound(t-post)-1);i<ns.length&&ns[i].t<=t+pre;i++)if(ns[i].d&&ns[i].t>=t-post)live.push(ns[i]);
+  const inside=(px,py)=>live.some(d=>Math.max(Math.abs(px-d.x),Math.abs(py-d.y))<m);
+  if(!inside(x,y))return{x:clamp(x,-.5,2.5),y:clamp(y,-.5,2.5)};
+  const ex=edSm?edSm.x:x,ey=edSm?edSm.y:y;let best=null,bc=Infinity;
+  for(let iy=0;iy<=60;iy++)for(let ix=0;ix<=60;ix++){const px=-.5+3*ix/60,py=-.5+3*iy/60;
+   if(inside(px,py))continue;
+   const c=Math.hypot(px-x,py-y)+.5*Math.hypot(px-ex,py-ey);if(c<bc){bc=c;best={x:px,y:py}}}
+  if(best)return best;
+ }
+ return{x:clamp(x,-.5,2.5),y:clamp(y,-.5,2.5)};
+}
 function curPos(){
  if(!P||!P.prefs.cur)return null;
  if(hv)return{x:hv.x-1,y:hv.y-1};
- if(!playing||!P.notes.length)return null;
- const i=lowerBound(playT+.001),nx=P.notes[i],pv=P.notes[i-1];
- let q;if(!pv)q=nx;else if(!nx)q=pv;else{let k=clamp((playT-pv.t)/Math.max(1,nx.t-pv.t),0,1);k=k*k*(3-2*k);return{x:clamp(pv.x+(nx.x-pv.x)*k,-.5,2.5)-1,y:clamp(pv.y+(nx.y-pv.y)*k,-.5,2.5)-1}}
- return{x:q.x-1,y:q.y-1};
+ if(!playing||!P.notes.length){edSm=null;return null}
+ const now=performance.now();
+ if(edSm&&now-edSmT<2)return{x:edSm.x-1,y:edSm.y-1}; // several draws per frame share one position
+ const tg=edAutoTarget(playT);
+ if(!edSm||Math.abs(playT-edSmPlay)>400||now-edSmT>250)edSm={...tg};
+ else{const k=1-Math.exp(-Math.min(80,now-edSmT)/4); // nearly direct: any easing lets the cursor lag into a dodge square
+  edSm={x:edSm.x+(tg.x-edSm.x)*k,y:edSm.y+(tg.y-edSm.y)*k}}
+ edSmT=now;edSmPlay=playT;
+ return{x:edSm.x-1,y:edSm.y-1};
 }
 function drawPreviewCursor(x,u,cx,cy,game){
  const cp=curPos();const now=performance.now();
@@ -4753,7 +4872,7 @@ function toolsHTML(){
  '<h4>Transform</h4>'+g(b('fh','Flip horizontal')+b('fv','Flip vertical')+b('rcw','Rotate 90° ⟳')+b('rccw','Rotate 90° ⟲'))+
  '<div class="edrow"><input type="number" id="tScale" value="1.2" step=".05" min=".1" max="3" aria-label="Scale factor"><button data-t="scale">Scale</button></div>'+
  '<div class="edrow"><input type="number" id="tRot" value="15" step="1" aria-label="Rotation in degrees"><button data-t="rot">Rotate °</button></div>'+
- (P.format==='whm'?'<h4>Dodge notes</h4>'+g(b('dodge','Toggle dodge on selected')+b('pdodge','Place as dodge: '+(P.prefs.pd?'ON':'OFF')))+'<p class="edhint"><small>A dodge note counts as a miss if you hit it, and as a hit if you leave it alone.</small></p>':'')+
+ (P.format==='whm'?'<h4>Dodge notes</h4>'+g(b('dodge','Toggle dodge on selected')+b('pdodge','Place as dodge: '+(P.prefs.pd?'ON':'OFF')))+'<p class="edhint"><small>A dodge note counts as a miss if you hit it, and as a hit if you leave it alone. Dodge notes use a smaller hitbox (70%) and half the hit-window timing of normal notes.</small></p>':'')+
  '<h4>Timing</h4>'+g(b('quant','Snap to beat grid')+b('rev','Reverse order'))+
  '<div class="edrow"><input type="number" id="tShift" value="10" step="1" aria-label="Shift in milliseconds"><button data-t="shift">Shift ms</button></div>';
 }
