@@ -2541,8 +2541,10 @@ async function wsPreview(id,cv){
  const buf=await wsMapBuf(id),pm=await parseMapBuf(buf),notes=mirrorNotes(pm.notes||[]);
  if(!notes.length)throw new Error('this map has no notes');
  const stars=await rateAsync(notes).catch(()=>0),end=notes.at(-1).t+1000;
- const g=mkState({id:'ws:'+id,name:pm.name||''},notes,{stars,speed:S.speed,end,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:await botAsync(notes),perfect:true,label:pm.name||''});
- g.noBoard=true;
+ // If this map is already in your maps, borrow its id so the leaderboard HUD lists your saved runs on it; otherwise it is just the live Auto row.
+ const lib=library.find(m=>rhythiaMapId(m)===id);
+ const g=mkState({id:lib?lib.id:'ws:'+id,name:pm.name||''},notes,{stars,speed:S.speed,diffMode:curDiffMode(),end,win:S.window,early:S.early,half:S.hitbox/2+CR,rec:await botAsync(notes),perfect:true,label:pm.name||''});
+ g.ws=true; // workshop preview: the HUD shows the RP counter and the leaderboard like the menu viewer does (both still obey the RP counter / Hide leaderboard settings)
  let abuf=null;try{if(pm.audio)abuf=await decodeBytes(await pm.audio.arrayBuffer())}catch{}
  const c={end,notes,pos:Math.max(0,notes[0].t-400),on:false,hasAudio:!!abuf,name:pm.name||'',mapper:pm.mapper||'',onUpdate:null,onState:null,
   fmt:ms=>mmss(Math.max(0,ms)/1000/S.speed)};
@@ -3312,7 +3314,7 @@ function hud(t){
  if(S.showGrade)L.push(gradeItem);
  if(S.showAcc)L.push(cell('ACCURACY',!judged?'--':(acc===100?'100':acc.toFixed(2))+'%'));
  if(S.showPoints)R.push(cell('POINTS',G.score.toLocaleString()));
- if(S.showRP&&!G.viewerHideRP&&(!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':!officialSpeed(G.speed)?'N/A':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed,G.diffMode)*(G.hits?1:0)+''));
+ if(S.showRP&&!G.viewerHideRP&&(G.ws||!G.m?.id||isRanked(G.m)))R.push(cell('RP',G.pauses?'DQ':!officialSpeed(G.speed)?'N/A':rpFor(G.stars>0?G.stars:(G.stars=rate(G.notes,1)),acc,G.speed,G.diffMode)*(G.hits?1:0)+''));
  if(S.showMisses)R.push(cell('MISSES',G.miss+''));
  if(S.showScore)R.push(cell('SCORE',G.score.toLocaleString()));
  if(S.showNotes)R.push(cell('NOTES',G.hits+'/'+judged));
@@ -3338,7 +3340,7 @@ function hud(t){
  $('vWho').style.visibility=S.hideBoard?'hidden':'';
  if(pl)L.forEach((it,i)=>it.draw(lx,pl.tops[i],pl.s));
  if(pr)R.forEach((it,i)=>it.draw(rx,pr.tops[i],pr.s));
- if(!S.hideBoard&&!G.noBoard)drawHudBoard(u,lx); // noBoard: embedded previews have no room for it (it would be pinned to a corner)
+ if(!S.hideBoard&&!G.noBoard)drawHudBoard(u,lx); // noBoard: opt-out flag for embedded renderers that have no room for the board
  // Song information and progress are sized against the centered game layout.
  if(S.showInfo)tx(G.label||G.m.name,center,H*.09,17*u,'#fff','center',800);
  if(G.hint)tx('←/→ seek 5s  ·  Space pause',center,H*.975,11*u,'#ffffff80','center',700);
@@ -3373,9 +3375,9 @@ function drawHudBoard(u,lx){
       (String(p.date||'')===String(replayEntry.date||'')&&Number(p.score||0)===Number(replayEntry.score||0))))return false;
    return true;
   }).map((p,i)=>({k:'o'+i,speed:Number(p.speed)||1,tiles:boardTiles(Number(p.speed)||1,!!p.noFail,p.mods),name:nm(p.playerName)||nm(p.username)||name,avatar:p.playerAvatar||'',rp:Number(p.rp)||0,acc:p.acc===null||p.acc===undefined?null:Number(p.acc),miss:Number(p.miss)||0}));
-  G.boardName=(G.viewer||G.replay)&&G.from!=='results'?'Auto':name}
- const auto=G.from==='menu'; // the Auto viewer is a no-fail run, but it still earns RP like a normal play
- const eligible=(auto||!G.noFail)&&!G.pauses&&(G.viewer||G.replay||isRanked(G.m));
+  G.boardName=(G.viewer||G.replay||G.ws)&&G.from!=='results'?'Auto':name}
+ const auto=G.from==='menu'||!!G.ws; // the Auto viewer is a no-fail run, but it still earns RP like a normal play
+ const eligible=(auto||!G.noFail)&&!G.pauses&&(G.viewer||G.replay||G.ws||isRanked(G.m));
  if(!(G.stars>0))G.stars=rate(G.notes,1); // saved replays can carry 0 stars
  const live={k:'live',none:!judged,name:G.boardName,avatar:G.boardName==='You'?(LAST?.entry?.playerAvatar||PLAYER_PROFILE.avatar||''):(G.boardName===name?PLAYER_PROFILE.avatar||'':''),rp:eligible&&G.hits?rpFor(G.stars,acc,G.speed,G.diffMode):0,speed:G.speed||1,tiles:boardTiles(G.speed||1,!!G.noFail&&!auto,G.mods||curMods()),acc,miss:G.miss,combo:G.combo,live:true};
  const all=[live,...G.boardOld].sort((a,b)=>b.rp-a.rp||(b.acc??-1)-(a.acc??-1));
