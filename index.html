@@ -1317,7 +1317,7 @@ SliderTickRate:1
 </script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),canvas=$('view');let ctx=canvas.getContext('2d',{alpha:false});
+const $=id=>document.getElementById(id),canvas=$('view');let ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),say=t=>$('msg').textContent=t;
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
@@ -4466,7 +4466,9 @@ function settle(nxt,out){
 function feed(dx,dy,ts,out){
  const s={dx,dy,ts,m:Math.hypot(dx,dy),at:performance.now()};
  if(held&&settle(s,out))return;
- if(s.m>SPIKE)held=s;else{out.push(s);prevMag=s.m;prevAt=s.at}
+ // a big sample right after movement of a similar size is part of a real flick, not an outlier: apply it now instead of holding it back (the hold made fast moves arrive late, then jump)
+ const cont=s.m>SPIKE&&prevAt>0&&s.at-prevAt<=40&&prevMag>=s.m*.35;
+ if(s.m>SPIKE&&!cont)held=s;else{out.push(s);prevMag=s.m;prevAt=s.at}
 }
 function commit(ts,t,ms){
  if(!Number.isFinite(cur.x))cur.x=0;if(!Number.isFinite(cur.y))cur.y=0;
