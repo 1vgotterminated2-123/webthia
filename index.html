@@ -1737,7 +1737,8 @@ const hpOf=h=>RHYTHIA_HEALTH?RH_HP:(h||HP.Hard);
 // Casual keeps the original per-tier health curve. Competitive retains Rhythia's
 // global health model. This makes sustained low-accuracy sweeping unsustainable
 // without changing Casual timing windows or hitboxes.
-const hpFor=g=>g?.diffMode==='casual'?(g.hp||HP.Hard):hpOf(g?.hp);
+const casualHp=h=>{const p=h||HP.Hard;return{...p,base:p.base*.9,grow:1+(p.grow-1)*.9,heal:p.heal*.85}};
+const hpFor=g=>g?.diffMode==='casual'?casualHp(g.hp):hpOf(g?.hp);
 const hpGain=(g,hp)=>RHYTHIA_HEALTH&&g?.diffMode!=='casual'?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST;
 const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:100,heal:3.5},Hard:{base:9,grow:1.18,cap:100,heal:4},Logic:{base:13,grow:1.2,cap:100,heal:4.5},Tasukete:{base:15,grow:1.2,cap:100,heal:5}};
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
@@ -3204,7 +3205,7 @@ async function begin(noFail,quick=false){
   const at=ac.currentTime+2; // same 2s lead-in for normal starts and quick retries
   master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=plBuf?1:S.speed;source.connect(master);source.start(at,from/1000/(plBuf?S.speed:1))}
-  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(curDiffMode()==='casual'?hp:hpOf(hp)).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:from>0?S.window:Math.min(S.window,JUDGE_MAX.window),early:from>0?S.early:Math.min(S.early,JUDGE_MAX.early),half:(from>0?S.hitbox:Math.min(S.hitbox,JUDGE_MAX.hitbox))/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
+  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(curDiffMode()==='casual'?casualHp(hp):hpOf(hp)).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:from>0?S.window:Math.min(S.window,JUDGE_MAX.window),early:from>0?S.early:Math.min(S.early,JUDGE_MAX.early),half:(from>0?S.hitbox:Math.min(S.hitbox,JUDGE_MAX.hitbox))/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
    end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(','),diffMode:curDiffMode()};
   if(from<=0&&(S.window>JUDGE_MAX.window||S.early>JUDGE_MAX.early||S.hitbox>JUDGE_MAX.hitbox)&&!begin.warned){begin.warned=true;say('Hit window, early hit and hitbox are capped at the default values in scored plays.')}
   Object.assign(G,{from,at:at-from/1000/S.speed,nextLog:from,beat:m.kind==='demo'?Math.ceil(from/1000*m.bpm/60):0});
@@ -3315,7 +3316,7 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{diffMode:o.diffMode||o.entry?.diffMode||'',m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(o.diffMode==='casual'?(o.hp||HP.Hard):hpOf(o.hp)).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function mkState(m,notes,o){return{diffMode:o.diffMode||o.entry?.diffMode||'',m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(o.diffMode==='casual'?casualHp(o.hp):hpOf(o.hp)).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
 function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpFor(g).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
