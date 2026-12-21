@@ -1729,10 +1729,16 @@ const TIERS=['Easy','Medium','Hard','Logic','Tasukete'],TIER_COL={Easy:'#3fae5a'
 // (Scaling recovery with the compounded step made the first hits after a streak heal huge, so ~1 miss in 3 was survivable forever.)
 // Resulting sustained miss rate at which a run is a coin flip to die: Easy ~22%, Medium ~19%, Hard ~16%, Logic ~13%, Tasukete ~11%.
 // Rhythia's own health model (from the client's HealthJudgment.cs). true = use it for every difficulty; false = the old per-tier values below.
+const JUDGE_MAX={window:55,early:10,hitbox:1.1375}; // scored plays never judge more leniently than this (the in-game defaults); wider values only apply to practice starts
 const RHYTHIA_HEALTH=true;
 const RH_HP={base:15,grow:1.2,cap:100,heal:1.75,decay:1.45}; // start/floor step 15; miss: -step then step*=1.2 (max 100); hit: step=max(step/1.45,15) then +step/1.75
 const HEAL_BOOST=1; // only used when RHYTHIA_HEALTH is false
 const hpOf=h=>RHYTHIA_HEALTH?RH_HP:(h||HP.Hard);
+// Casual keeps the original per-tier health curve. Competitive retains Rhythia's
+// global health model. This makes sustained low-accuracy sweeping unsustainable
+// without changing Casual timing windows or hitboxes.
+const hpFor=g=>g?.diffMode==='casual'?(g.hp||HP.Hard):hpOf(g?.hp);
+const hpGain=(g,hp)=>RHYTHIA_HEALTH&&g?.diffMode!=='casual'?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST;
 const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:100,heal:3.5},Hard:{base:9,grow:1.18,cap:100,heal:4},Logic:{base:13,grow:1.2,cap:100,heal:4.5},Tasukete:{base:15,grow:1.2,cap:100,heal:5}};
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
 const DIP=new Map(),DI=new Map();
@@ -3198,8 +3204,9 @@ async function begin(noFail,quick=false){
   const at=ac.currentTime+2; // same 2s lead-in for normal starts and quick retries
   master.gain.value=S.volume;
   if(buffer){source=ac.createBufferSource();source.buffer=buffer;source.playbackRate.value=plBuf?1:S.speed;source.connect(master);source.start(at,from/1000/(plBuf?S.speed:1))}
-  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(hp).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:S.window,early:S.early,half:S.hitbox/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
+  G={m,stars:info.stars,tier:info.tier,hp,notes,noFail,at,speed:S.speed,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(curDiffMode()==='casual'?hp:hpOf(hp)).base,hits:0,miss:0,paused:false,pauses:0,hlog:[],nextLog:0,beat:0,rec:[],last:null,jumped:false,breaks:new Set(),buffer,pl:!!plBuf,win:from>0?S.window:Math.min(S.window,JUDGE_MAX.window),early:from>0?S.early:Math.min(S.early,JUDGE_MAX.early),half:(from>0?S.hitbox:Math.min(S.hitbox,JUDGE_MAX.hitbox))/2*(S.hardrock?.8:1)+CR,mods:{...curMods(),practice:from>0},off:S.offset,
    end:Math.max(notes.at(-1).t+1000,bufRaw?bufRaw.duration*1000:0),colors:S.colors.split(','),diffMode:curDiffMode()};
+  if(from<=0&&(S.window>JUDGE_MAX.window||S.early>JUDGE_MAX.early||S.hitbox>JUDGE_MAX.hitbox)&&!begin.warned){begin.warned=true;say('Hit window, early hit and hitbox are capped at the default values in scored plays.')}
   Object.assign(G,{from,at:at-from/1000/S.speed,nextLog:from,beat:m.kind==='demo'?Math.ceil(from/1000*m.bpm/60):0});
   cur.x=cur.y=0;trail=[];
   $('menu').style.display=$('pause').style.display=$('results').style.display='none';canvas.style.display='block';document.activeElement?.blur();
@@ -3274,8 +3281,8 @@ function sweep(a,b,from,to,cx,cy,h){
  if(!dy){if(Math.abs(sy-cy)>h)return null}else{let u=(cy-h-sy)/dy,v=(cy+h-sy)/dy;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v)}
  return lo<=hi?lo:null;
 }
-function dodgeMiss(g){g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);const hp=hpOf(g.hp);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap)}
-function dodgeHit(g){g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST))}
+function dodgeMiss(g){g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);const hp=hpFor(g);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap)}
+function dodgeHit(g){g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}const hp=hpFor(g);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(hpGain(g,hp)))}
 function judgeAt(g,t,x,y){
  const win=g.win*g.speed,early=(g.early||0)*g.speed,p=g.last||{t,x,y};t=Math.max(t,p.t);const q=g.last={t,x,y};let hit=0;
  for(let i=g.head;i<g.notes.length&&g.notes[i].t-early<=t;i++){
@@ -3291,10 +3298,10 @@ function judgeAt(g,t,x,y){
    n.done=1;n.hx=fh?n.x-1:p.x+(x-p.x)*u;n.hy=fh?n.y-1:p.y+(y-p.y)*u;g.lastHitNote=n;g.lastHitIndex=i;g.hits++;g.combo++;g.max=Math.max(g.max,g.combo);hit++;
       g.score+=Math.floor(100*g.mult*((g.speed-1)/2.5+1));
    if(++g.prog>=g.inc&&g.mult<8){g.mult++;g.prog=g.mult===8?g.inc:0}
-   const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST)); // Rhythia: gain = step/1.75 after the step decays
+   const hp=hpFor(g);g.step=Math.max(g.step/(hp.decay||1.45),hp.base);g.health=Math.min(100,g.health+(hpGain(g,hp))); // Rhythia: gain = step/1.75 after the step decays
   }else if(t>n.t+win){
    n.done=2;g.miss++;g.combo=g.prog=0;g.mult=Math.max(1,g.mult-1);
-   const hp=hpOf(g.hp);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap);
+   const hp=hpFor(g);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap);
   }
  }
  while(g.head<g.notes.length&&g.notes[g.head].done)g.head++;
@@ -3308,8 +3315,8 @@ function judge(t){
 
 /* ---------- replay engine (also drives the map preview) ---------- */
 let LAST=null;
-function mkState(m,notes,o){return{diffMode:o.diffMode||o.entry?.diffMode||'',m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:hpOf(o.hp).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
-function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpOf(g.hp).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
+function mkState(m,notes,o){return{diffMode:o.diffMode||o.entry?.diffMode||'',m,mods:o.mods,stars:o.stars,hp:o.hp||HP.Hard,tier:o.tier,notes:notes.map(n=>({t:n.t,x:n.x,y:n.y,dodge:!!(n.dodge||n.d),done:0})),noFail:o.noFail,speed:o.speed,at:0,head:0,score:0,combo:0,max:0,mult:1,prog:0,inc:Math.max(2,Math.floor(notes.length/200)),health:100,step:(o.diffMode==='casual'?(o.hp||HP.Hard):hpOf(o.hp)).base,hits:0,miss:0,pauses:o.pauses||0,hlog:[],nextLog:0,beat:0,paused:false,end:o.end,endT:o.endT||o.end,colors:S.colors.split(','),buffer:o.buffer,pl:o.pl,rec:o.rec,idx:0,win:o.win,early:o.early,half:o.half,off:o.off||0,replay:true,perfect:!!o.perfect,label:o.label,trail:[],breaks:o.breaks,last:null}}
+function reset(g){Object.assign(g,{head:0,score:0,combo:0,max:0,mult:1,prog:0,health:100,step:hpFor(g).base,hits:0,miss:0,hlog:[],nextLog:0,idx:0,trail:[],last:null});g.notes.forEach(n=>n.done=0)}
 function stepReplay(g,t,snd){
  const r=g.rec;let i=g.idx,hit=0;
  while(i<r.length&&r[i]<=t){if(g.breaks?.has(i))g.last=null;hit+=judgeAt(g,r[i],r[i+1],r[i+2]);cur.x=r[i+1];cur.y=r[i+2];i+=3}
