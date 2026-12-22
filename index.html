@@ -1734,27 +1734,14 @@ const RHYTHIA_HEALTH=true;
 const RH_HP={base:15,grow:1.2,cap:100,heal:1.75,decay:1.45}; // start/floor step 15; miss: -step then step*=1.2 (max 100); hit: step=max(step/1.45,15) then +step/1.75
 const HEAL_BOOST=1; // only used when RHYTHIA_HEALTH is false
 const hpOf=h=>RHYTHIA_HEALTH?RH_HP:(h||HP.Hard);
-/* ---------- Casual recovery rule (anti-sweep) ----------
-   Rhythia's model heals >= 8.6 HP per hit and costs 15 HP per isolated miss, so isolated misses never compound and a run can
-   miss ~1 note in 3 forever. Casual's wide hit window + a cursor that just sweeps over the notes exploits that: a 77%-accuracy
-   run on an 11-star map never failed. Fix: on Casual, how much each hit heals shrinks as the *long-run* miss rate climbs.
-   mr = slow moving average of misses (~100 notes, so ordinary bad patterns don't move it); recovery is 100% while mr <= m0,
-   falls linearly to 0% at mr >= m1. Players missing <= ~12% are unaffected; a sustained ~20%+ miss rate can no longer heal
-   its way out. Competitive (Rhythia's own windows) keeps the plain Rhythia model. */
-const CASUAL_HP={m0:.15,m1:.25,alpha:.01};
-const RH_WINDOW=55; // Rhythia's own hit window (ms); anything wider than this is lenient timing
-const lenientHP=g=>g.diffMode==='casual'||(g.win||0)>RH_WINDOW;
-const casualRecovery=mr=>mr<=CASUAL_HP.m0?1:mr>=CASUAL_HP.m1?0:1-(mr-CASUAL_HP.m0)/(CASUAL_HP.m1-CASUAL_HP.m0);
 // one place for every health change (normal notes and dodge notes both use these)
 function hpHit(g){
  const hp=hpOf(g.hp);g.step=Math.max(g.step/(hp.decay||1.45),hp.base); // Rhythia: gain = step/1.75 after the step decays
  let heal=RHYTHIA_HEALTH?g.step/hp.heal:hp.base/hp.heal*HEAL_BOOST;
- if(lenientHP(g)){g.mr=(g.mr||0)*(1-CASUAL_HP.alpha);heal*=casualRecovery(g.mr)}
  g.health=Math.min(100,g.health+heal);
 }
 function hpMiss(g){
  const hp=hpOf(g.hp);g.health=Math.max(0,g.health-g.step);g.step=Math.min(g.step*hp.grow,hp.cap);
- if(lenientHP(g)){const m=g.mr||0;g.mr=m+(1-m)*CASUAL_HP.alpha}
 }
 const HP={Easy:{base:6,grow:1.12,cap:100,heal:3},Medium:{base:7.5,grow:1.16,cap:100,heal:3.5},Hard:{base:9,grow:1.18,cap:100,heal:4},Logic:{base:13,grow:1.2,cap:100,heal:4.5},Tasukete:{base:15,grow:1.2,cap:100,heal:5}};
 const tierFromStars=r=>r<2?'Easy':r<2.75?'Medium':r<3.5?'Hard':r<5?'Logic':'Tasukete';
