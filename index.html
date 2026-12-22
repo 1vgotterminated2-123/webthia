@@ -1317,7 +1317,7 @@ SliderTickRate:1
 </script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),canvas=$('view');let ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
+const $=id=>document.getElementById(id),canvas=$('view');let ctx=canvas.getContext('2d',{alpha:false});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),say=t=>$('msg').textContent=t;
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return{}}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
@@ -3938,7 +3938,7 @@ function drawHudBoard(u,lx){
   let avatarImage=avatarUrl?hudAvatarImages.get(avatarUrl):null;
   if(avatarUrl&&!avatarImage){
    avatarImage=new Image();hudAvatarImages.set(avatarUrl,avatarImage);
-   avatarImage.onload=()=>{if(G)draw(now())};avatarImage.onerror=()=>hudAvatarImages.delete(avatarUrl);
+   avatarImage.onload=()=>{if(G)draw(now())};
    avatarImage.src=avatarUrl;
   }
   if(avatarImage?.complete&&avatarImage.naturalWidth){
